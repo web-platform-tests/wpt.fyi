@@ -23,6 +23,7 @@ from werkzeug.datastructures.structures import MultiDict
 from werkzeug.http import parse_options_header
 
 import config
+import gcs_upload
 import gsutil
 import wptreport
 from wptscreenshot import WPTScreenshot
@@ -292,17 +293,18 @@ class Processor(object):
             gzipped=True)
 
         # 2. Copy the individual results recursively if there is any (i.e. if
-        # the report is not empty).
+        # the report is not empty). A full run has over a hundred thousand of
+        # them, so they are uploaded in-process (see gcs_upload) rather than
+        # with gsutil, which spent most of a run's processing time on them.
         results_dir = os.path.join(
             self._upload_dir, self.report.sha_product_path)
         if os.path.exists(results_dir):
-            # gs://wptd/[SHA] is guaranteed to exist after 1, so copying foo to
-            # gs://wptd/[SHA] will create gs://wptd/[SHA]/foo according to
-            # `gsutil cp --help`.
-            gsutil.copy(
+            # Like `gsutil cp -r foo gs://wptd/[SHA]`, this creates
+            # gs://wptd/[SHA]/foo/... .
+            gcs_upload.upload_directory(
                 results_dir,
                 self.results_gs_url[:self.results_gs_url.rfind('/')],
-                gzipped=True)
+                content_encoding='gzip')
 
     def create_run(
         self,
