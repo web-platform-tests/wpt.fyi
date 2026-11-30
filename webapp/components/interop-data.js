@@ -1837,7 +1837,9 @@ export const interopData = {
       {
         'name': 'Mobile testing',
         'url': 'https://github.com/web-platform-tests/interop-mobile-testing',
-        'scores_over_time': []
+        'scores_over_time': [
+          { 'date': '2026-11-30', 'score': 300 }
+        ]
       },
       {
         'name': 'WebVTT',
