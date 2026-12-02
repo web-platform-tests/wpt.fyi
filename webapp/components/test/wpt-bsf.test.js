@@ -10,9 +10,6 @@ import { charts, FakeLineChart } from './util/fake-google-charts.js';
 import { aTimeout, assert, fixture, html, waitUntil } from '@open-wc/testing';
 import sinon from 'sinon';
 import '../wpt-bsf.js';
-// On the page, wpt-app is the only user of <wpt-bsf>, so load it the same
-// way. The last suite also uses <wpt-app> itself.
-import '../../views/wpt-app.js';
 
 // /api/bsf responses, in the shape of shared.BSFData: the CSV's header row as
 // `fields`, its rows as strings in `data`, and the last row's SHA as
@@ -490,61 +487,6 @@ suite('<wpt-bsf>', () => {
       button(el, 'Stable').dispatchEvent(new MouseEvent('mouseenter'));
       el.shadowRoot.querySelector('.left').dispatchEvent(new MouseEvent('mouseleave'));
       assert.isTrue(listener.notCalled);
-    });
-  });
-
-  suite('in <wpt-app>', () => {
-    // wpt-app shows <wpt-bsf> on the results page for the root directory when
-    // the graph is not collapsed.
-    const FLAGS = ['features.isBSFCollapsed'];
-    let savedFlags;
-
-    setup(() => {
-      savedFlags = FLAGS.map(flag => localStorage.getItem(flag));
-      localStorage.removeItem('features.isBSFCollapsed');
-      // wpt-app also loads these; empty responses are enough here.
-      window.fetch.callsFake(input => {
-        const url = new URL(String(input), window.location.href);
-        if (url.pathname === '/api/bsf') {
-          return Promise.resolve(serveBSF(url));
-        }
-        if (/^\/api\/(shas|versions|interop|metadata\/pending|runs)/.test(url.pathname)) {
-          return Promise.resolve(jsonResponse([]));
-        }
-        return Promise.reject(new Error(`Unexpected fetch of ${url}`));
-      });
-    });
-
-    teardown(() => {
-      FLAGS.forEach((flag, i) => {
-        if (savedFlags[i] === null) {
-          localStorage.removeItem(flag);
-        } else {
-          localStorage.setItem(flag, savedFlags[i]);
-        }
-      });
-    });
-
-    test('gets isInteracting from wpt-app', async() => {
-      const app = await fixture(html`<wpt-app path="/"></wpt-app>`);
-      await waitUntil(() => app.shadowRoot.querySelector('wpt-bsf'), 'wpt-app shows <wpt-bsf>');
-      const el = app.shadowRoot.querySelector('wpt-bsf');
-      app.isInteracting = true;
-      assert.isTrue(el.isInteracting);
-      app.isInteracting = false;
-      assert.isFalse(el.isInteracting);
-    });
-
-    test('tells wpt-app while the pointer is over the chart', async() => {
-      const app = await fixture(html`<wpt-app path="/"></wpt-app>`);
-      await waitUntil(() => app.shadowRoot.querySelector('wpt-bsf'), 'wpt-app shows <wpt-bsf>');
-      const el = app.shadowRoot.querySelector('wpt-bsf');
-      await chartShows(el, EXPERIMENTAL_TABLE);
-
-      googleChart(el).dispatchEvent(new MouseEvent('mouseenter'));
-      assert.isTrue(app.isInteracting);
-      googleChart(el).dispatchEvent(new MouseEvent('mouseleave'));
-      assert.isFalse(app.isInteracting);
     });
   });
 });

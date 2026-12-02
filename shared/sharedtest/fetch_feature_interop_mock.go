@@ -55,3 +55,18 @@ func (mr *MockFetchFeatureInteropMockRecorder) Fetch(ctx, isExperimental any) *g
 	mr.mock.ctrl.T.Helper()
 	return mr.mock.ctrl.RecordCallWithMethodType(mr.mock, "Fetch", reflect.TypeOf((*MockFetchFeatureInterop)(nil).Fetch), ctx, isExperimental)
 }
+
+// FetchTrack mocks base method.
+func (m *MockFetchFeatureInterop) FetchTrack(ctx context.Context, isExperimental bool, scope, metric string) ([][]string, error) {
+	m.ctrl.T.Helper()
+	ret := m.ctrl.Call(m, "FetchTrack", ctx, isExperimental, scope, metric)
+	ret0, _ := ret[0].([][]string)
+	ret1, _ := ret[1].(error)
+	return ret0, ret1
+}
+
+// FetchTrack indicates an expected call of FetchTrack.
+func (mr *MockFetchFeatureInteropMockRecorder) FetchTrack(ctx, isExperimental, scope, metric any) *gomock.Call {
+	mr.mock.ctrl.T.Helper()
+	return mr.mock.ctrl.RecordCallWithMethodType(mr.mock, "FetchTrack", reflect.TypeOf((*MockFetchFeatureInterop)(nil).FetchTrack), ctx, isExperimental, scope, metric)
+}
