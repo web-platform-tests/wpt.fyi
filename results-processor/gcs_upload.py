@@ -100,13 +100,34 @@ def _upload_one(path: str, name: str, content_encoding: Optional[str]) -> None:
         path, content_type=content_type(path), retry=UPLOAD_RETRY)
 
 
+class UploadError(Exception):
+    """An object failed to upload.
+
+    Raised in a worker process instead of the original exception, which isn't
+    always picklable: google.api_core's RetryError (raised when an upload runs
+    out of retries) can't be unpickled in the parent, which would then only
+    report a BrokenProcessPool. The original exception and its traceback are
+    kept in the worker's traceback that the parent re-raises.
+    """
+
+
 def _upload_chunk(chunk: Sequence[Tuple[str, str]], threads: int,
                   content_encoding: Optional[str]) -> int:
     with concurrent.futures.ThreadPoolExecutor(max_workers=threads) as pool:
-        futures = [pool.submit(_upload_one, path, name, content_encoding)
-                   for path, name in chunk]
+        futures = {pool.submit(_upload_one, path, name, content_encoding): name
+                   for path, name in chunk}
         for future in concurrent.futures.as_completed(futures):
-            future.result()  # Re-raises the first failure.
+            try:
+                future.result()
+            except Exception as e:
+                # Don't start the rest of the chunk's uploads; the task fails
+                # (and is retried) anyway. Uploads in progress still finish.
+                pool.shutdown(wait=False, cancel_futures=True)
+                # RetryError keeps the last error it retried in .cause.
+                cause = getattr(e, 'cause', None)
+                raise UploadError('Failed to upload %s: %r%s' % (
+                    futures[future], e,
+                    ' (last error: %r)' % cause if cause else '')) from e
     return len(chunk)
 
 
