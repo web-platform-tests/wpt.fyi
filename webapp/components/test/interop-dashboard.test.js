@@ -208,7 +208,7 @@ suite('<interop-dashboard>', () => {
       const el = await createDashboard();
       const link = scoreTables(el)[0].querySelector('tbody tr a');
       const url = new URL(link.href);
-      assert.equal(url.pathname, '/results/css/css-backgrounds');
+      assert.equal(url.pathname, '/results/css/css-borders');
       assert.deepEqual(url.searchParams.getAll('label'), ['master', 'experimental']);
       assert.equal(url.searchParams.get('q'), 'label:interop-2023-cssborderimage');
     });
