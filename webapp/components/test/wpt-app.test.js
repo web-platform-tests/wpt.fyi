@@ -501,11 +501,86 @@ suite('<wpt-app> page', () => {
       return graphBanner(el).textContent.replace(/\s+/g, ' ').trim();
     }
 
-    test('shows the Browser Specific Failures graph at the root', async() => {
+    test('shows the Interop Track graph at the root and toggles to All Web Features', async() => {
       const el = await createApp('/results/', HOME);
       await waitUntil(() => graphBanner(el), 'expected the graph banner');
-      assert.equal(bannerText(el), 'Browser Specific Failures graph (click the arrow to collapse)');
-      await waitUntil(() => isShown(el.shadowRoot.querySelector('wpt-bsf')), 'expected the BSF graph');
+      assert.equal(bannerText(el), 'Feature Interop: Interop Track (click the arrow to collapse)');
+      const graph = el.shadowRoot.querySelector('wpt-interop-graph');
+      await waitUntil(() => isShown(graph), 'expected the interop graph');
+      assert.equal(graph.scope, 'interop-track');
+      assert.isFalse(graph.allowBsf);
+      assert.equal(graph.effectiveMetric(), 'pass');
+      assert.equal(graph.chartOptions.vAxis.title, 'Feature Pass Rate (%)');
+
+      el.shadowRoot.querySelector('wpt-button[data-track="all-features"]').click();
+      await nextFrame();
+      assert.equal(bannerText(el), 'Feature Interop: All Web Features (click the arrow to collapse)');
+      assert.equal(graph.scope, 'all-features');
+      assert.isTrue(graph.allowBsf);
+      assert.equal(graph.effectiveMetric(), 'pass');
+      assert.equal(graph.chartOptions.vAxis.title, 'Feature Pass Rate (%)');
+
+      graph.metric = 'bsf';
+      await graph.updateComplete;
+      await nextFrame();
+      assert.equal(graph.effectiveMetric(), 'bsf');
+      assert.equal(graph.chartOptions.vAxis.title, 'Browser-Specific Failures (%)');
+
+      graph.buildTable([], [], 'pass');
+      assert.isNotEmpty(graph.errorMessage);
+
+      const fields = ['date', 'manifest', 'chrome-version', 'chrome', 'interop', 'features', 'tests', 'total-tests'];
+      const rows = [['2026-10-06', 'merge_pr_63299', '157', '90.0', '75.0', '100', '400', '500']];
+      graph.buildTable(fields, rows, 'pass');
+      assert.equal(graph.errorMessage, '');
+      assert.equal(graph.data[0][3], 'Interop');
+      assert.equal(graph.data[1][1], 90);
+      assert.equal(graph.data[1][3], 75);
+      assert.isTrue(graph.data[1][2]);
+
+      const bsfFields = ['date', 'manifest', 'chrome-version', 'chrome', 'total-bsf', 'features', 'tests', 'total-tests'];
+      const bsfRows = [['2025-12-31', 'projected:merge_pr_57392', '145', '10.0', '25.0', '100', '400', '500']];
+      graph.buildTable(bsfFields, bsfRows, 'bsf');
+      assert.equal(graph.data[0][3], 'Total BSF');
+      assert.equal(graph.data[1][1], 10);
+      assert.equal(graph.data[1][3], 25);
+      assert.isFalse(graph.data[1][2]);
+
+      const cohortFields = [
+        'date', 'manifest', 'total-tests',
+        'y2025-chrome', 'y2025-firefox', 'y2025-safari', 'y2025-interop', 'y2025-features', 'y2025-tests',
+        'y2026-chrome', 'y2026-firefox', 'y2026-safari', 'y2026-interop', 'y2026-features', 'y2026-tests',
+      ];
+      const cohortRows = [
+        ['2025-12-31', 'projected:merge_pr_57392', '500', '90.0', '85.0', '80.0', '75.0', '100', '350', '', '', '', '', '', ''],
+        ['2026-01-31', 'merge_pr_57392', '500', '91.0', '86.0', '81.0', '76.0', '100', '350', '89.1', '83.6', '80.0', '72.7', '110', '390'],
+      ];
+      graph.timeRange = 'all';
+      graph.buildTable(cohortFields, cohortRows, 'pass');
+      assert.include(graph.data[0], '2025 Interop (overlap)');
+      assert.include(graph.data[0], '2025 Interop');
+      assert.include(graph.data[0], '2026 Interop');
+      const tailInteropIdx = graph.data[0].indexOf('2025 Interop (overlap)');
+      const active26InteropIdx = graph.data[0].indexOf('2026 Interop');
+      assert.equal(graph.data[1][tailInteropIdx], 75);
+      assert.equal(graph.data[2][tailInteropIdx], 76);
+      assert.isNull(graph.data[1][active26InteropIdx]);
+      assert.equal(graph.data[2][active26InteropIdx], 72.7);
+      assert.include(graph.denomBadge, '2026: 110 features');
+
+      const stableOptions = graph.chartOptions;
+      graph.endLabels = [{ label: 'Interop', score: '72.7', color: '#333', extraClass: '', labelY: 50, leftX: 674 }];
+      await graph.updateComplete;
+      assert.strictEqual(graph.chartOptions, stableOptions);
+
+      const chart = graph.shadowRoot.querySelector('google-chart');
+      chart.dispatchEvent(new MouseEvent('mouseenter'));
+      assert.isTrue(el.isInteracting);
+      chart.dispatchEvent(new MouseEvent('mouseleave'));
+      assert.isFalse(el.isInteracting);
+
+      graph.metric = 'pass';
+      assert.notStrictEqual(graph.chartOptions, stableOptions);
     });
 
     test('collapses the graph and remembers it', async() => {
@@ -514,23 +589,23 @@ suite('<wpt-app> page', () => {
       const arrow = graphBanner(el).querySelector('wpt-icon-button');
       assert.equal(arrow.src, '/static/expand_less.svg');
       arrow.click();
-      assert.equal(bannerText(el), 'Browser Specific Failures graph (click the arrow to expand)');
+      assert.equal(bannerText(el), 'Feature Interop: Interop Track (click the arrow to expand)');
       assert.equal(arrow.src, '/static/expand_more.svg');
       assert.equal(localStorage.getItem('features.isBSFCollapsed'), 'true');
       await nextFrame();
-      assert.isFalse(isShown(el.shadowRoot.querySelector('wpt-bsf')));
+      assert.isFalse(isShown(el.shadowRoot.querySelector('wpt-interop-graph')));
 
       arrow.click();
       assert.equal(localStorage.getItem('features.isBSFCollapsed'), 'false');
-      await waitUntil(() => isShown(el.shadowRoot.querySelector('wpt-bsf')), 'expected the graph');
+      await waitUntil(() => isShown(el.shadowRoot.querySelector('wpt-interop-graph')), 'expected the graph');
     });
 
     test('opens collapsed if it was collapsed before', async() => {
       localStorage.setItem('features.isBSFCollapsed', 'true');
       const el = await createApp('/results/', HOME);
       await waitUntil(() => graphBanner(el), 'expected the graph banner');
-      assert.equal(bannerText(el), 'Browser Specific Failures graph (click the arrow to expand)');
-      assert.isFalse(isShown(el.shadowRoot.querySelector('wpt-bsf')));
+      assert.equal(bannerText(el), 'Feature Interop: Interop Track (click the arrow to expand)');
+      assert.isFalse(isShown(el.shadowRoot.querySelector('wpt-interop-graph')));
     });
 
     for (const [name, url, attributes] of [
