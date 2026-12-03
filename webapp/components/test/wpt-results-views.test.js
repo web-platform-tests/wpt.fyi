@@ -226,7 +226,10 @@ suite('<wpt-results> views', () => {
       assert.equal(timeline.path, '/dom/nodes/Node-cloneNode.html');
       assert.isTrue(timeline.showTestHistory);
       assert.isFalse(isShown(el.shadowRoot.querySelector('#show-history')));
-      assert.lengthOf(requestsTo('/api/history'), 1);
+      // The timeline asks for the history once it has rendered, and again
+      // whenever the test's subtest rows are reported again.
+      await waitUntil(() => requestsTo('/api/history').length, 'expected the history request');
+      assert.isTrue(requestsTo('/api/history').every(r => JSON.parse(r.options.body).test_name === timeline.path));
     });
 
     test('hides the history again for another test', async() => {

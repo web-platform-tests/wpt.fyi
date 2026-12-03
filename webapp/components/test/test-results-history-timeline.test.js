@@ -537,4 +537,65 @@ suite('<test-results-history-timeline>', () => {
       await chartsDrawn(el);
     });
   });
+
+  suite('properties', () => {
+    async function rendered(el) {
+      await el.updateComplete;
+      await nextFrame();
+    }
+
+    test('reads its properties from attributes', async() => {
+      const el = await fixture(html`
+        <test-results-history-timeline path="/dom/nodes/Node-cloneNode.html" show-test-history
+                                       subtest-names='["", "Node.cloneNode copies attributes"]'>
+        </test-results-history-timeline>`);
+      await chartsDrawn(el);
+      assert.equal(el.path, PATH);
+      assert.isTrue(el.showTestHistory);
+      assert.deepEqual(el.subtestNames, ['', SUBTEST_A]);
+      assert.deepEqual(requestedTestNames(), [PATH]);
+      assert.lengthOf(drawnRowsFor(el, 'chrome'), 5);
+    });
+
+    test('doesn\'t show the history by default', async() => {
+      const el = await fixture(html`<test-results-history-timeline .path=${PATH} .subtestNames=${SUBTEST_NAMES}>
+        </test-results-history-timeline>`);
+      await rendered(el);
+      assert.isFalse(el.showTestHistory);
+      assert.isFalse(window.fetch.called);
+    });
+
+    test('loads the history again for a new list of subtest names, not for the same list', async() => {
+      const el = await createTimeline();
+      await chartsDrawn(el);
+      const sameList = el.subtestNames;
+      el.subtestNames = sameList;
+      await rendered(el);
+      assert.equal(window.fetch.callCount, 1);
+      el.subtestNames = [...SUBTEST_NAMES];
+      await chartsDrawn(el, 2);
+      assert.equal(window.fetch.callCount, 2);
+    });
+
+    test('keeps the charts when the history is hidden again', async() => {
+      const el = await createTimeline({ subtestNames: [SUBTEST_A] });
+      await chartsDrawn(el, 1, ['chrome', 'edge']);
+      el.showTestHistory = false;
+      await rendered(el);
+      assert.equal(window.fetch.callCount, 1);
+      assert.equal(container(el, 'safari').textContent, 'No browser historical data found for this test.');
+      assert.equal(chartsFor(el, 'chrome').length, 1);
+    });
+
+    test('keeps what it drew when another property changes', async() => {
+      const el = await createTimeline({ subtestNames: [SUBTEST_A] });
+      await chartsDrawn(el, 1, ['chrome', 'edge']);
+      const before = containers(el);
+      el.runIDs = ['5001'];
+      await rendered(el);
+      assert.isTrue(containers(el).every((c, i) => c === before[i]), 'the same containers');
+      assert.equal(container(el, 'safari').textContent, 'No browser historical data found for this test.');
+      assert.equal(window.fetch.callCount, 1);
+    });
+  });
 });
