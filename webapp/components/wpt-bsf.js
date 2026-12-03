@@ -5,77 +5,96 @@
  */
 
 import '../node_modules/@google-web-components/google-chart/google-chart.js';
-import '../node_modules/@polymer/polymer/lib/elements/dom-if.js';
-import '../node_modules/@polymer/polymer/lib/elements/dom-repeat.js';
-import {
-  html,
-  PolymerElement
-} from '../node_modules/@polymer/polymer/polymer-element.js';
-import { LoadingState } from './loading-state.js';
+import { LitElement, css, html, nothing } from 'lit';
+import { LitLoadingState } from './loading-state.js';
 import './wpt-button.js';
 
-class WPTBSF extends LoadingState(PolymerElement) {
-  static get template() {
+// The chart options, shared by every <wpt-bsf>.
+const CHART_OPTIONS = {
+  width: 800,
+  height: 350,
+  chartArea: {
+    height: '80%',
+  },
+  hAxis: {
+    title: 'Date',
+    format: 'MMM-YYYY',
+  },
+  vAxis: {
+    title: 'Tests that fail in exactly 1 browser',
+  },
+  explorer: {
+    actions: ['dragToZoom', 'rightClickToReset'],
+    axis: 'horizontal',
+    keepInBounds: true,
+    maxZoomIn: 4.0,
+  },
+  colors: ['#fbc013', '#fc7a3a', '#148cda'],
+};
+
+class WPTBSF extends LitLoadingState(LitElement) {
+  static styles = css`
+    .bsf {
+      display: inline-flex;
+    }
+    .left {
+      width: 20%;
+      margin-top: 10px;
+      margin-left: 10px;
+      font-size: 13px;
+    }
+    .chart {
+      height: 350px;
+      width: 800px;
+    }
+    h5 {
+      margin-top: 20px;
+      margin-left: 8px;
+    }
+    .toggle {
+      display: inline-flex;
+      align-items: center;
+    }
+    .link {
+      text-decoration: none;
+      font-size: 12px;
+    }
+    .unselected {
+      background-color: white;
+    }
+    .selected{
+      background-color: var(--wpt-blue-100);
+    }
+    wpt-button {
+      color: black;
+      text-transform: none;
+    }
+  `;
+
+  render() {
     return html`
-      <style>
-        .bsf {
-          display: inline-flex;
-        }
-        .left {
-          width: 20%;
-          margin-top: 10px;
-          margin-left: 10px;
-          font-size: 13px;
-        }
-        .chart {
-          height: 350px;
-          width: 800px;
-        }
-        h5 {
-          margin-top: 20px;
-          margin-left: 8px;
-        }
-        .toggle {
-          display: inline-flex;
-          align-items: center;
-        }
-        .link {
-          text-decoration: none;
-          font-size: 12px;
-        }
-        .unselected {
-          background-color: white;
-        }
-        .selected{
-          background-color: var(--wpt-blue-100);
-        }
-        wpt-button {
-          color: black;
-          text-transform: none;
-        }
-      </style>
       <div class="bsf">
         <div class="left">
           <h5>Browser-specific failures are the number of WPT tests which fail in exactly one browser. This graph shows the BSF scores for Chrome, Firefox and Safari.</h5>
           <h5>Channel</h5>
           <div class="toggle">
-            <wpt-button class\$="[[experimentalButtonClass(isExperimental)]]" onclick="[[clickExperimental]]">Experimental</wpt-button>
-            <wpt-button class\$="[[stableButtonClass(isExperimental)]]" onclick="[[clickStable]]">Stable</wpt-button>
+            <wpt-button class=${this.experimentalButtonClass(this.isExperimental)} @click=${this.clickExperimental}>Experimental</wpt-button>
+            <wpt-button class=${this.stableButtonClass(this.isExperimental)} @click=${this.clickStable}>Stable</wpt-button>
           </div>
           <h5>Test scope</h5>
           <div class="toggle">
-            <wpt-button class\$="[[firstPartyButtonClass(includeThirdParty)]]" onclick="[[clickFirstParty]]">WPT</wpt-button>
-            <wpt-button class\$="[[includeThirdPartyButtonClass(includeThirdParty)]]" onclick="[[clickIncludeThirdParty]]">WPT + Test262</wpt-button>
+            <wpt-button class=${this.firstPartyButtonClass(this.includeThirdParty)} @click=${this.clickFirstParty}>WPT</wpt-button>
+            <wpt-button class=${this.includeThirdPartyButtonClass(this.includeThirdParty)} @click=${this.clickIncludeThirdParty}>WPT + Test262</wpt-button>
           </div>
-          <h5>Last update: <a class="link" href="[[githubHref]]" target="_blank">[[shortSHA]]</a></h5>
+          <h5>Last update: <a class="link" href=${this.githubHref ?? nothing} target="_blank">${this.shortSHA}</a></h5>
           <h5>Click + drag on graph to zoom, right click to un-zoom</h5>
         </div>
         <google-chart type="line"
                       class="chart"
-                      data="[[data]]"
-                      options="[[chartOptions]]"
-                      onmouseenter="[[enterChart]]"
-                      onmouseleave="[[exitChart]]"></google-chart>
+                      .data=${this.data}
+                      .options=${this.chartOptions}
+                      @mouseenter=${this.enterChart}
+                      @mouseleave=${this.exitChart}></google-chart>
       </div>
     `;
   }
@@ -84,58 +103,36 @@ class WPTBSF extends LoadingState(PolymerElement) {
     return 'wpt-bsf';
   }
 
-  static get properties() {
-    return {
-      data: Array,
-      sha: String,
-      isInteracting: {
-        type: Boolean,
-      },
-      shortSHA: {
-        type: String,
-        computed: 'computeShortSHA(sha)',
-      },
-      githubHref: {
-        type: String,
-        computed: 'computeGitHubHref(sha)',
-      },
-      isExperimental: {
-        type: Boolean,
-        value: true,
-      },
-      includeThirdParty: {
-        type: Boolean,
-        value: false,
-      },
-      chartOptions: {
-        type: Object,
-        value: {
-          width: 800,
-          height: 350,
-          chartArea: {
-            height: '80%',
-          },
-          hAxis: {
-            title: 'Date',
-            format: 'MMM-YYYY',
-          },
-          vAxis: {
-            title: 'Tests that fail in exactly 1 browser',
-          },
-          explorer: {
-            actions: ['dragToZoom', 'rightClickToReset'],
-            axis: 'horizontal',
-            keepInBounds: true,
-            maxZoomIn: 4.0,
-          },
-          colors: ['#fbc013', '#fc7a3a', '#148cda'],
-        }
-      },
-    };
-  }
+  static properties = {
+    data: {
+      type: Array,
+    },
+    sha: {
+      type: String,
+    },
+    isInteracting: {
+      type: Boolean,
+      attribute: 'is-interacting',
+    },
+    isExperimental: {
+      type: Boolean,
+      attribute: 'is-experimental',
+    },
+    includeThirdParty: {
+      type: Boolean,
+      attribute: 'include-third-party',
+    },
+    chartOptions: {
+      type: Object,
+      attribute: 'chart-options',
+    },
+  };
 
   constructor() {
     super();
+    this.isExperimental = true;
+    this.includeThirdParty = false;
+    this.chartOptions = CHART_OPTIONS;
     this.clickStable = () => {
       if (!this.isExperimental) {
         return;
@@ -179,6 +176,14 @@ class WPTBSF extends LoadingState(PolymerElement) {
       this.dispatchEvent(event);
     };
     this.loadBSFData();
+  }
+
+  get shortSHA() {
+    return this.sha === undefined ? undefined : this.computeShortSHA(this.sha);
+  }
+
+  get githubHref() {
+    return this.sha === undefined ? undefined : this.computeGitHubHref(this.sha);
   }
 
   computeGitHubHref(sha) {

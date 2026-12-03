@@ -284,6 +284,23 @@ suite('<wpt-bsf>', () => {
       assert.equal(link.getAttribute('target'), '_blank');
     });
 
+    test('counts the request as loading, and leaves the last update empty until it ends', async() => {
+      let respond;
+      window.fetch.callsFake(input => new Promise(resolve => {
+        respond = () => resolve(serveBSF(new URL(String(input), window.location.href)));
+      }));
+      const el = await fixture(html`<wpt-bsf></wpt-bsf>`);
+      assert.strictEqual(el.loadingCount, 1);
+      assert.isTrue(el.isLoading);
+      assert.equal(lastUpdateLink(el).textContent.trim(), '');
+      assert.isFalse(lastUpdateLink(el).hasAttribute('href'));
+      respond();
+      await chartShows(el, EXPERIMENTAL_TABLE);
+      assert.strictEqual(el.loadingCount, 0);
+      assert.isFalse(el.isLoading);
+      assert.equal(lastUpdateLink(el).textContent.trim(), '203c34855f');
+    });
+
     test('selects the Experimental channel and the WPT test scope', async() => {
       const el = await createBSF();
       assert.deepEqual(selectedButtons(el), ['Experimental', 'WPT']);
@@ -476,6 +493,16 @@ suite('<wpt-bsf>', () => {
           localStorage.setItem(flag, savedFlags[i]);
         }
       });
+    });
+
+    test('gets isInteracting from wpt-app', async() => {
+      const app = await fixture(html`<wpt-app path="/"></wpt-app>`);
+      await waitUntil(() => app.shadowRoot.querySelector('wpt-bsf'), 'wpt-app shows <wpt-bsf>');
+      const el = app.shadowRoot.querySelector('wpt-bsf');
+      app.isInteracting = true;
+      assert.isTrue(el.isInteracting);
+      app.isInteracting = false;
+      assert.isFalse(el.isInteracting);
     });
 
     test('tells wpt-app while the pointer is over the chart', async() => {
