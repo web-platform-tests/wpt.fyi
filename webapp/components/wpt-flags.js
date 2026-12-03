@@ -26,7 +26,7 @@
  * and do not interact with localStorage.
  */
 
-import { html, PolymerElement } from '../node_modules/@polymer/polymer/polymer-element.js';
+import { LitElement, css, html } from 'lit';
 import { WPTEnvironmentFlags } from '../dynamic-components/wpt-env-flags.js';
 import './wpt-checkbox.js';
 
@@ -157,15 +157,60 @@ const LitWPTFlags = (superClass) => {
 // The environmentFlags argument controls whether the class will read/write
 // from localStorage (if environmentFlags is false) or the backing datastore
 // (if environmentFlags is true).
-const FlagsEditorClass = (environmentFlags) =>
-  class extends wpt.FlagsClass(PolymerElement, /*readOnly*/ false, /*useLocalStorage*/ !environmentFlags) {
-    ready() {
-      super.ready();
-      const features = wpt.ClientSideFeatures;
-      for (const feature of features) {
-        this._createMethodObserver(`valueChanged(${feature}, '${feature}')`);
+//
+// Each feature flag (client-side and server-side) is a property, whose value is
+// read when the element class is defined. Once the element has been connected,
+// setting a flag that the editor observes (see observedFlags) saves it at once,
+// as does toggling its checkbox.
+const FlagsEditorClass = (environmentFlags) => {
+  const useLocalStorage = !environmentFlags;
+  const features = () => [...wpt.ClientSideFeatures, ...wpt.ServerSideFeatures];
+  const FlagsEditor = class extends FlagsMethods(LitElement) {
+    static styles = css`
+      /* A row with paper-item's look: Roboto, at least 48px high. */
+      .item {
+        display: flex;
+        flex-direction: row;
+        align-items: center;
+        position: relative;
+        min-height: 48px;
+        padding: 0 16px;
+        font-family: 'Roboto', 'Noto', sans-serif;
+        -webkit-font-smoothing: antialiased;
+        font-size: 16px;
+        font-weight: 400;
+        line-height: 24px;
       }
+    `;
 
+    // The flags that are saved when they change.
+    static get observedFlags() {
+      return wpt.ClientSideFeatures;
+    }
+
+    // Lit finalizes an element class when it's defined.
+    static finalize() {
+      if (!Object.prototype.hasOwnProperty.call(this, 'flagDefaults')) {
+        this.flagDefaults = {};
+        for (const feature of features()) {
+          this.flagDefaults[feature] = featureFlagValue(feature, useLocalStorage);
+        }
+      }
+      super.finalize();
+    }
+
+    constructor() {
+      super();
+      this._flags = { ...this.constructor.flagDefaults };
+      this._ready = false;
+    }
+
+    connectedCallback() {
+      super.connectedCallback();
+      this._ready = true;
+    }
+
+    firstUpdated() {
       for (const nestedA of this.shadowRoot.querySelectorAll('wpt-checkbox a')) {
         nestedA.onclick = e => {
           e.stopPropagation();
@@ -173,13 +218,19 @@ const FlagsEditorClass = (environmentFlags) =>
       }
     }
 
-    static get properties() {
-      const useLocalStorage = !environmentFlags;
-      const readOnly = false;
-      const props = {};
-      makeFeatureProperties(props, wpt.ClientSideFeatures, readOnly, useLocalStorage);
-      makeFeatureProperties(props, wpt.ServerSideFeatures, readOnly, useLocalStorage);
-      return props;
+    renderClientFlags() {
+      return html`
+        <div class="item">
+          <wpt-checkbox id="colorHomepage" .checked=${this.colorHomepage} @change=${this.handleChange}>
+            Use pass-rate colors on the homepage
+          </wpt-checkbox>
+        </div>
+        <div class="item">
+          <wpt-checkbox id="showMobileScoresView" .checked=${this.showMobileScoresView} @change=${this.handleChange}>
+            Enable mobile results view on Interop dashboard
+          </wpt-checkbox>
+        </div>
+      `;
     }
 
     valueChanged(value, feature) {
@@ -207,81 +258,81 @@ const FlagsEditorClass = (environmentFlags) =>
       this.valueChanged(e.target.checked, e.target.id);
     }
   };
+  const properties = {};
+  for (const feature of features()) {
+    properties[feature] = {
+      type: Boolean,
+      // The attribute names of the Polymer properties, e.g. color-homepage.
+      attribute: feature.replace(/[A-Z]/g, c => `-${c.toLowerCase()}`),
+      noAccessor: true,
+    };
+    Object.defineProperty(FlagsEditor.prototype, feature, {
+      get() {
+        return this._flags[feature];
+      },
+      set(value) {
+        const old = this._flags[feature];
+        // The same change check as Polymer's (NaN doesn't change to NaN).
+        if (value === old || (value !== value && old !== old)) {
+          return;
+        }
+        this._flags[feature] = value;
+        this.requestUpdate(feature, old);
+        if (this._ready && this.constructor.observedFlags.includes(feature)) {
+          this.valueChanged(value, feature);
+        }
+      },
+      configurable: true,
+    });
+  }
+  FlagsEditor.properties = properties;
+  return FlagsEditor;
+};
 
-// WPTFlagsEditor is a Polymer custom element for modifying client-side feature
+// WPTFlagsEditor is a custom element for modifying client-side feature
 // flags. It presents a set of checkboxes that the user can select/unselect to
 // override the feature flag value at the localStorage layer.
 class WPTFlagsEditor extends FlagsEditorClass(/*environmentFlags*/ false) {
-  static get template() {
-    return html`
-    <style>
-      /* A row with paper-item's look: Roboto, at least 48px high. */
-      .item {
-        display: flex;
-        flex-direction: row;
-        align-items: center;
-        position: relative;
-        min-height: 48px;
-        padding: 0 16px;
-        font-family: 'Roboto', 'Noto', sans-serif;
-        -webkit-font-smoothing: antialiased;
-        font-size: 16px;
-        font-weight: 400;
-        line-height: 24px;
-      }
-    </style>
-    <div class="item">
-      <wpt-checkbox id="colorHomepage" checked="[[colorHomepage]]" on-change="handleChange">
-        Use pass-rate colors on the homepage
-      </wpt-checkbox>
-    </div>
-    <div class="item">
-      <wpt-checkbox id="showMobileScoresView" checked="[[showMobileScoresView]]" on-change="handleChange">
-        Enable mobile results view on Interop dashboard
-      </wpt-checkbox>
-    </div>
-`;
-  }
-
   static get is() {
     return 'wpt-flags-editor';
+  }
+
+  render() {
+    return this.renderClientFlags();
   }
 }
 window.customElements.define(WPTFlagsEditor.is, WPTFlagsEditor);
 
-// WPTEnvironmentFlagsEditor is a Polymer custom element for modifying the
+// WPTEnvironmentFlagsEditor is a custom element for modifying the
 // default values for both client-side and server-side feature flags. It
 // presents a set of checkboxes that an authorized user can select/unselect to
 // override the feature flag value at the datastore layer.
 class WPTEnvironmentFlagsEditor extends FlagsEditorClass(/*environmentFlags*/ true) {
-  static get template() {
-    return html`
-    ${WPTFlagsEditor.template}
-
-    <h3>Server-side only features</h3>
-    <div class="item">
-      <wpt-checkbox id="ignoreHarnessInTotal" checked="[[ignoreHarnessInTotal]]" on-change="handleChange">
-        Ignore "OK" harness status in test summary numbers.
-      </wpt-checkbox>
-    </div>
-    <h4>GitHub Status Checks</h4>
-    <div class="item">
-      <wpt-checkbox id="failChecksOnRegression" checked="[[failChecksOnRegression]]" on-change="handleChange">
-        Set the wpt.fyi GitHub status check to action_required if regressions are found.
-      </wpt-checkbox>
-    </div>
-`;
-  }
-
   static get is() {
     return 'wpt-environment-flags-editor';
   }
 
-  ready() {
-    super.ready();
-    for (const feature of wpt.ServerSideFeatures) {
-      this._createMethodObserver(`valueChanged(${feature}, '${feature}')`);
-    }
+  static get observedFlags() {
+    return [...wpt.ClientSideFeatures, ...wpt.ServerSideFeatures];
+  }
+
+  render() {
+    return html`
+      ${this.renderClientFlags()}
+
+      <h3>Server-side only features</h3>
+      <div class="item">
+        <wpt-checkbox id="ignoreHarnessInTotal" .checked=${this.ignoreHarnessInTotal} @change=${this.handleChange}>
+          Ignore "OK" harness status in test summary numbers.
+        </wpt-checkbox>
+      </div>
+      <h4>GitHub Status Checks</h4>
+      <div class="item">
+        <wpt-checkbox id="failChecksOnRegression" .checked=${this.failChecksOnRegression} @change=${this.handleChange}>
+          Set the wpt.fyi GitHub status check to action_required if regressions are found.
+        </wpt-checkbox>
+      </div>
+    `;
   }
 }
 
