@@ -7,7 +7,8 @@
 /*
 `<path-part>` is a stateless component for displaying part of a test path.
 */
-import { html, PolymerElement } from '../node_modules/@polymer/polymer/polymer-element.js';
+import { LitElement, css, html } from 'lit';
+import { ifDefined } from 'lit/directives/if-defined.js';
 
 const PathInfo = (superClass) => class extends PathInfoMethods(superClass) {
   static get properties() {
@@ -152,26 +153,26 @@ const PathInfoMethods = (superClass) => class extends superClass {
   }
 };
 
-class PathPart extends PathInfo(PolymerElement) {
-  static get template() {
-    return html`
-    <style>
-      a {
-        text-decoration: none;
-        color: var(--wpt-blue-700);
-        font-family: monospace;
-      }
-      a:hover {
-        cursor: pointer;
-        color: var(--wpt-blue-900);
-      }
-      .dir-path {
-        font-weight: bold;
-      }
-    </style>
+class PathPart extends LitPathInfo(LitElement) {
+  static styles = css`
+    a {
+      text-decoration: none;
+      color: var(--wpt-blue-700);
+      font-family: monospace;
+    }
+    a:hover {
+      cursor: pointer;
+      color: var(--wpt-blue-900);
+    }
+    .dir-path {
+      font-weight: bold;
+    }
+  `;
 
-    <a class\$="{{ styleClass }}" href="{{ href }}" onclick="{{ navigate }}">
-      {{ relativePath }}
+  render() {
+    return html`
+    <a class=${ifDefined(this.styleClass)} href=${this.href} .onclick=${this.navigate}>
+      ${this.relativePath}
     </a>
 `;
   }
@@ -180,39 +181,44 @@ class PathPart extends PathInfo(PolymerElement) {
     return 'path-part';
   }
 
-  static get properties() {
-    return {
-      query: {
-        type: String
-      },
-      // Domain path-prefix, e.g. '/result/'
-      prefix: {
-        type: String,
-        default: '/'
-      },
-      isDir: {
-        type: Boolean
-      },
-      navigate: {
-        type: Function
-      },
-      relativePath: {
-        type: String,
-        computed: 'computeDisplayableRelativePath(path)'
-      },
-      href: {
-        type: Location,
-        computed: 'computeHref(prefix, path, query, isTriageMode)'
-      },
-      isTriageMode: {
-        type: Boolean,
-        value: false
-      },
-      styleClass: {
-        type: String,
-        computed: 'computePathClass(isDir)'
-      }
-    };
+  static properties = {
+    query: {
+      type: String
+    },
+    // Domain path-prefix, e.g. '/result/'. There's no default.
+    prefix: {
+      type: String,
+    },
+    isDir: {
+      type: Boolean,
+      attribute: 'is-dir',
+    },
+    navigate: {
+      type: Function
+    },
+    isTriageMode: {
+      type: Boolean,
+      attribute: 'is-triage-mode',
+    },
+  };
+
+  constructor() {
+    super();
+    this.isTriageMode = false;
+  }
+
+  // relativePath, href and styleClass are computed when they're read. Like
+  // the Polymer ones, relativePath waits for path, and styleClass for isDir.
+  get relativePath() {
+    return this.path === undefined ? undefined : this.computeDisplayableRelativePath(this.path);
+  }
+
+  get href() {
+    return this.computeHref(this.prefix, this.path, this.query, this.isTriageMode);
+  }
+
+  get styleClass() {
+    return this.isDir === undefined ? undefined : this.computePathClass(this.isDir);
   }
 
   computeHref(prefix, path, query, isTriageMode) {
