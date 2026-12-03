@@ -4,9 +4,9 @@
  * found in the LICENSE file.
  */
 
-import { PolymerElement, html } from '../node_modules/@polymer/polymer/polymer-element.js';
+import { LitElement, css, html } from 'lit';
 const pageStyle = getComputedStyle(document.body);
-import { PathInfo } from './path.js';
+import { LitPathInfo } from './path.js';
 
 const PASS_COLOR = pageStyle.getPropertyValue('--wpt-green-300');
 const FAIL_COLOR = pageStyle.getPropertyValue('--wpt-red-300');
@@ -37,18 +37,21 @@ const BROWSER_NAMES = [
   'safari'
 ];
 
-class TestResultsTimeline extends PathInfo(PolymerElement) {
-  static get template() {
+class TestResultsTimeline extends LitPathInfo(LitElement) {
+  static styles = css`
+    .chart rect, .chart text {
+      cursor: pointer;
+    }
+    .browser {
+      height: 2rem;
+      margin-bottom: -0.5rem;
+    }
+  `;
+
+  // The template has no bindings, so rendering again never touches the charts
+  // drawn into the containers.
+  render() {
     return html`
-        <style>
-          .chart rect, .chart text {
-            cursor: pointer;
-          }
-          .browser {
-            height: 2rem;
-            margin-bottom: -0.5rem;
-          }
-        </style>
         <h2>
           <img class="browser" alt="chrome chrome,canary,experimental,master,taskcluster,user:chromium-wpt-export-bot,prod logo" src="/static/chrome-canary_64x64.png">
           Chrome
@@ -75,24 +78,23 @@ class TestResultsTimeline extends PathInfo(PolymerElement) {
         `;
   }
 
-  static get properties() {
-    // this.dataTable, this.charts and this.chartRunIDs are plain fields, not
-    // properties: they're built and read by the code, never rendered.
-    return {
-      runIDs: Array,
-      path: String,
-      showTestHistory: {
-        type: Boolean,
-        value: false,
-      },
-      subtestNames: Array,
-    };
-  }
+  // this.dataTable, this.charts and this.chartRunIDs are plain fields, not
+  // properties: they're built and read by the code, never rendered.
+  static properties = {
+    // Not used. (Its attribute is run-i-ds, the name Polymer gave it.)
+    runIDs: { type: Array, attribute: 'run-i-ds' },
+    path: { type: String },
+    showTestHistory: { type: Boolean, attribute: 'show-test-history' },
+    subtestNames: { type: Array, attribute: 'subtest-names' },
+  };
 
-  static get observers() {
-    return [
-      'displayCharts(showTestHistory, path, subtestNames)',
-    ];
+  // Once the containers are rendered, the charts are shown again whenever
+  // showTestHistory, path or subtestNames change.
+  updated(changedProperties) {
+    super.updated(changedProperties);
+    if (['showTestHistory', 'path', 'subtestNames'].some(p => changedProperties.has(p))) {
+      this.displayCharts(this.showTestHistory, this.path, this.subtestNames);
+    }
   }
 
   static get is() {
@@ -101,6 +103,7 @@ class TestResultsTimeline extends PathInfo(PolymerElement) {
 
   constructor() {
     super();
+    this.showTestHistory = false;
     // Google Charts is not responsive, even if one sets a percentage-width, so
     // we redraw the charts when the window is resized.
     this.onWindowResize = () => {
@@ -165,7 +168,7 @@ class TestResultsTimeline extends PathInfo(PolymerElement) {
     // Fetching the data table first ensures that Google Charts has been loaded.
     // Using timeline chart
     // https://developers.google.com/chart/interactive/docs/gallery/timeline
-    const div = this.$[divID];
+    const div = this.renderRoot.querySelector(`#${divID}`);
     this.charts[chartIndex] = new window.google.visualization.Timeline(div);
 
     this.dataTable = new window.google.visualization.DataTable();
