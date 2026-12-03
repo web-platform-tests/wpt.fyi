@@ -4,7 +4,7 @@
  * found in the LICENSE file.
  */
 import { ProductInfo } from './product-info.js';
-import { QueryBuilder } from './results-navigation.js';
+import { LitQueryBuilder, QueryBuilder } from './results-navigation.js';
 import {
   emptyRunsState,
   isDefaultProductSpecs,
@@ -23,9 +23,9 @@ import {
 const testRunsQueryComputer =
   'computeTestRunQueryParams(shas, aligned, master, labels, productSpecs, to, from, maxCount, offset, view, productSpecs.*)';
 
-const TestRunsQuery = (superClass, opt_queryCompute) => class extends QueryBuilder(
+const TestRunsQuery = (superClass, opt_queryCompute) => class extends TestRunsQueryMethods(QueryBuilder(
   ProductInfo(superClass),
-  opt_queryCompute || testRunsQueryComputer) {
+  opt_queryCompute || testRunsQueryComputer)) {
 
   static get properties() {
     return {
@@ -85,7 +85,103 @@ const TestRunsQuery = (superClass, opt_queryCompute) => class extends QueryBuild
     // Force-trigger a channel label expansion.
     this.updateQueryParams(this.queryParams);
   }
+};
 
+// Reads a Date attribute as Polymer does: a number is a time in milliseconds,
+// anything else a date string.
+const dateAttribute = {
+  fromAttribute: value => new Date(isNaN(value) ? String(value) : Number(value)),
+};
+
+/**
+ * LitTestRunsQuery is TestRunsQuery for Lit elements, on LitQueryBuilder: its
+ * properties have their effects at once, as TestRunsQuery's do, and they are
+ * read from the same attributes (e.g. product-specs, max-count). The
+ * computed properties (isDefaultProducts, isLatest and resultsRangeMessage)
+ * are getters. Change productSpecs, products, labels, shas and runIds by
+ * setting a new array: in-place changes aren't followed.
+ */
+const LitTestRunsQuery = (superClass, opt_queryCompute) => class extends TestRunsQueryMethods(LitQueryBuilder(
+  ProductInfo(superClass),
+  opt_queryCompute || testRunsQueryComputer)) {
+
+  static properties = {
+    /* Parsed product objects, computed from the spec strings */
+    products: {
+      type: Array,
+      sync: { notify: true, observer: '_productsObserver' },
+    },
+    productSpecs: {
+      type: Array,
+      attribute: 'product-specs',
+      sync: { notify: true, observer: '_productSpecsObserver' },
+    },
+    labels: { type: Array, sync: true },
+    maxCount: { type: Number, attribute: 'max-count', sync: true },
+    offset: { type: Number, sync: true },
+    shas: { type: Array, sync: true },
+    aligned: { type: Boolean, sync: true },
+    master: { type: Boolean, sync: true },
+    from: { converter: dateAttribute, sync: true },
+    to: { converter: dateAttribute, sync: true },
+    view: {
+      type: String,
+      sync: { notify: true },
+    },
+    canViewInteropScores: { type: Boolean, attribute: 'can-view-interop-scores', sync: true },
+  };
+
+  // Whether products and productSpecs follow each other, which they do once
+  // the element is ready.
+  #productsObserved = false;
+
+  constructor() {
+    super();
+    this.labels = [];
+  }
+
+  _queryStateReady() {
+    super._queryStateReady();
+    // Convert any initial product specs to products, if provided.
+    if (this.productSpecs && this.productSpecs.length
+      && !(this.products && this.products.length)) {
+      this.products = this.productSpecs.map(p => this.parseProductSpec(p));
+    }
+    this.#productsObserved = true;
+    // Force-trigger a channel label expansion.
+    this.updateQueryParams(this.queryParams);
+  }
+
+  _productsObserver(products) {
+    if (this.#productsObserved) {
+      this.productsChanged(products);
+    }
+  }
+
+  _productSpecsObserver(productSpecs) {
+    if (this.#productsObserved) {
+      this.productSpecsChanged(productSpecs);
+    }
+  }
+
+  get isDefaultProducts() {
+    return this.computeIsDefaultProducts(this.productSpecs);
+  }
+
+  get isLatest() {
+    return this.computeIsLatest(this.shas);
+  }
+
+  get resultsRangeMessage() {
+    return this.computeResultsRangeMessage(
+      this.shas, this.productSpecs, this.from, this.to, this.maxCount, this.labels, this.master, this.runIds);
+  }
+};
+
+/**
+ * The logic shared by TestRunsQuery (Polymer) and LitTestRunsQuery (Lit).
+ */
+const TestRunsQueryMethods = (superClass) => class extends superClass {
   queryChanged(query, queryBefore) {
     if (!query || query === queryBefore || this._dontReact) {
       return;
@@ -188,9 +284,9 @@ const TestRunsQuery = (superClass, opt_queryCompute) => class extends QueryBuild
 const testRunsUIQueryComputer =
   'computeTestRunUIQueryParams(shas, aligned, master, labels, productSpecs, to, from, maxCount, offset, diff, search, pr, view, runIds, productSpecs.*)';
 
-const TestRunsUIQuery = (superClass, opt_queryCompute) => class extends TestRunsQuery(
+const TestRunsUIQuery = (superClass, opt_queryCompute) => class extends TestRunsUIQueryMethods(TestRunsQuery(
   superClass,
-  opt_queryCompute || testRunsUIQueryComputer) {
+  opt_queryCompute || testRunsUIQueryComputer)) {
 
   static get properties() {
     return {
@@ -216,7 +312,46 @@ const TestRunsUIQuery = (superClass, opt_queryCompute) => class extends TestRuns
       runIds: Array,
     };
   }
+};
 
+/**
+ * LitTestRunsUIQuery is TestRunsUIQuery for Lit elements, on
+ * LitTestRunsQuery.
+ */
+const LitTestRunsUIQuery = (superClass, opt_queryCompute) => class extends TestRunsUIQueryMethods(LitTestRunsQuery(
+  superClass,
+  opt_queryCompute || testRunsUIQueryComputer)) {
+
+  static properties = {
+    search: {
+      type: String,
+      sync: { notify: true },
+    },
+    diff: {
+      type: Boolean,
+      sync: { notify: true },
+    },
+    diffFilter: { type: String, attribute: 'diff-filter', sync: true },
+    pr: {
+      type: Number,
+      sync: { notify: true },
+    },
+    // Specific runs, listed by their IDs.
+    runIds: { type: Array, attribute: 'run-ids', sync: true },
+  };
+
+  constructor() {
+    super();
+    this.search = '';
+    this.diff = false;
+    this.diffFilter = 'ADC'; // Added, Deleted, Changed
+  }
+};
+
+/**
+ * The logic shared by TestRunsUIQuery (Polymer) and LitTestRunsUIQuery (Lit).
+ */
+const TestRunsUIQueryMethods = (superClass) => class extends superClass {
   computeTestRunUIQueryParams(shas, aligned, master, labels, productSpecs, to, from, maxCount, offset, diff, search, pr, view, runIds) {
     // diff and runIds are read from the properties as well as the arguments,
     // as this method always has. Polymer passes the current property values,
@@ -240,4 +375,4 @@ const TestRunsUIQuery = (superClass, opt_queryCompute) => class extends TestRuns
 TestRunsQuery.Computer = testRunsQueryComputer;
 TestRunsUIQuery.Computer = testRunsUIQueryComputer;
 
-export { TestRunsQuery, TestRunsUIQuery };
+export { LitTestRunsQuery, LitTestRunsUIQuery, TestRunsQuery, TestRunsUIQuery };

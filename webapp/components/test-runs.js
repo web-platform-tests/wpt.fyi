@@ -4,8 +4,9 @@
  * found in the LICENSE file.
  */
 
+import { LitElement } from 'lit';
 import { PolymerElement } from '../node_modules/@polymer/polymer/polymer-element.js';
-import { TestRunsQuery, TestRunsUIQuery } from './test-runs-query.js';
+import { LitTestRunsQuery, LitTestRunsUIQuery, TestRunsQuery, TestRunsUIQuery } from './test-runs-query.js';
 import { productFromRun } from './product-info.js';
 
 /**
@@ -13,7 +14,7 @@ import { productFromRun } from './product-info.js';
  * multi-item (wpt-results) and single-test (test-file-results) views.
  */
 const TestRunsQueryLoader = (superClass) =>
-  class extends superClass {
+  class extends TestRunsQueryLoaderMethods(superClass) {
     static get properties() {
       return {
         // Fetched + parsed JSON blobs for the runs
@@ -24,7 +25,27 @@ const TestRunsQueryLoader = (superClass) =>
         displayedProducts: Array,
       };
     }
+  };
 
+/**
+ * LitTestRunsQueryLoader is TestRunsQueryLoader for Lit elements.
+ */
+const LitTestRunsQueryLoader = (superClass) =>
+  class extends TestRunsQueryLoaderMethods(superClass) {
+    static properties = {
+      // Fetched + parsed JSON blobs for the runs
+      testRuns: { type: Array, attribute: 'test-runs' },
+      nextPageToken: { type: String, attribute: 'next-page-token' },
+      displayedProducts: { type: Array, attribute: 'displayed-products' },
+    };
+  };
+
+/**
+ * The logic shared by TestRunsQueryLoader (Polymer) and LitTestRunsQueryLoader
+ * (Lit).
+ */
+const TestRunsQueryLoaderMethods = (superClass) =>
+  class extends superClass {
     _fireTestRunsLoadEvent() {
       // Dispatch testrunsload event. Components that consume the event:
       // - wpt-permalinks
@@ -110,4 +131,16 @@ class TestRunsBase extends TestRunsQueryLoader(TestRunsQuery(PolymerElement, Tes
 
 class TestRunsUIBase extends TestRunsQueryLoader(TestRunsUIQuery(PolymerElement, TestRunsUIQuery.Computer)) {}
 
-export { TestRunsQueryLoader, TestRunsBase, TestRunsUIBase };
+// The Lit forms of TestRunsBase and TestRunsUIBase.
+class LitTestRunsBase extends LitTestRunsQueryLoader(LitTestRunsQuery(LitElement)) {}
+
+class LitTestRunsUIBase extends LitTestRunsQueryLoader(LitTestRunsUIQuery(LitElement)) {}
+
+export {
+  LitTestRunsBase,
+  LitTestRunsQueryLoader,
+  LitTestRunsUIBase,
+  TestRunsQueryLoader,
+  TestRunsBase,
+  TestRunsUIBase,
+};
