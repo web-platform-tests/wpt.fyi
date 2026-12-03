@@ -639,6 +639,7 @@ class WPTResults extends AmendMetadataMixin(Pluralizer(WPTColors(WPTFlags(PathIn
     this.testRuns = [];
     this.sortCol = [];
     this.searchResults = [];
+    this.diffResults = null;
     this.displayedTotals = [];
     this.refreshDisplayedNodes();
     this.loadData();
@@ -736,12 +737,7 @@ class WPTResults extends AmendMetadataMixin(Pluralizer(WPTColors(WPTFlags(PathIn
           }
           this.diffResults = json;
           this.refreshDisplayedNodes();
-        }),
-      () => {
-        if (call === this._loadDataCall) {
-          this.resultsLoadFailed = true;
-        }
-      }
+        })
     );
   }
 

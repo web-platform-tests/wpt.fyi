@@ -58,6 +58,10 @@ suite('<wpt-results> views', () => {
   let holdSearch;
   let heldSearches;
   let diffFails;
+  // What /api/diff answers with (when it isn't held back or failing).
+  let diffResponse;
+  // While set, /api/search finds nothing.
+  let searchEmpty;
   // Runs for label=slow are held back until the functions in heldRuns are
   // called; label=none has no runs.
   let heldRuns;
@@ -71,6 +75,8 @@ suite('<wpt-results> views', () => {
     holdSearch = null;
     heldSearches = [];
     diffFails = false;
+    diffResponse = DIFF;
+    searchEmpty = false;
     heldRuns = [];
     holdDiff = false;
     heldDiffs = [];
@@ -98,6 +104,9 @@ suite('<wpt-results> views', () => {
       }
       case '/api/search': {
         const body = JSON.parse(options.body);
+        if (searchEmpty) {
+          return json({ ...searchResponse(body.run_ids), results: [] });
+        }
         if (holdSearch && holdSearch(body)) {
           // A held response only has the first test.
           const response = searchResponse(body.run_ids);
@@ -113,7 +122,7 @@ suite('<wpt-results> views', () => {
         if (diffFails) {
           return Promise.resolve(new Response('', { status: 500 }));
         }
-        return json(DIFF);
+        return json(diffResponse);
       case '/api/history':
         // Never answers, so that the timeline isn't drawn.
         return new Promise(() => {});
@@ -327,11 +336,37 @@ suite('<wpt-results> views', () => {
       await waitUntil(() => rowPaths(el).length === 2, 'expected both rows again');
     });
 
-    test('shows an error when the differences fail to load', async() => {
+    function errorBanner(el) {
+      return el.shadowRoot.querySelector('info-banner[type="error"]');
+    }
+
+    test('still shows the differences, without an error, when the diff fails to load', async() => {
       diffFails = true;
       const el = await createResults('/dom', DIFF_QUERY);
-      await waitUntil(() => el.resultsLoadFailed, 'expected the error');
+      await waitUntil(() => requestsTo('/api/diff').length && el.loadingCount === 0, 'expected the diff to fail');
+      await nextFrame();
       assert.isNotOk(el.diffResults);
+      assert.isNotOk(el.resultsLoadFailed);
+      assert.isFalse(isShown(errorBanner(el)), 'expected no error banner');
+      // The differences are computed from the runs' results instead.
+      assert.deepEqual(cells(row(el, '/dom/historical.html')), ['6 / 6', '0 / 6', '0 / -6 / 0']);
+      assert.deepEqual(cells(row(el, '/dom/nodes')), ['6 / 8', '6 / 8', '+1 / -1 / 0']);
+    });
+
+    test('says there are no results when nothing matches and the diff fails to load', async() => {
+      diffFails = true;
+      searchEmpty = true;
+      window.history.replaceState(null, '', `/results/dom?${DIFF_QUERY}`);
+      const el = await fixture(html`<wpt-results .path=${'/dom'}></wpt-results>`);
+      el.query = DIFF_QUERY;
+      await waitUntil(() => requestsTo('/api/diff').length && requestsTo('/api/search').length
+        && el.loadingCount === 0, 'expected the search and the diff to finish');
+      await nextFrame();
+      assert.isTrue(el.noResults);
+      const banner = el.shadowRoot.querySelector('info-banner[type="info"]');
+      assert.isTrue(isShown(banner), 'expected the no results banner');
+      assert.equal(text(banner), 'No results.');
+      assert.isFalse(isShown(errorBanner(el)), 'expected no error banner');
     });
 
     test('warns that a diff needs exactly two runs', async() => {
@@ -390,6 +425,29 @@ suite('<wpt-results> views', () => {
       await new Promise(resolve => setTimeout(resolve, 50));
       await nextFrame();
       assert.isNotOk(el.diffResults, 'stale diff assigned for the newer query');
+    });
+
+    test('doesn\'t use the diff of an earlier query of other runs, even when it arrived first', async() => {
+      // The first diff renames /dom/historical.html, which hides its row.
+      diffResponse = { ...DIFF, renames: { '/dom/historical.html': '/dom/historical-renamed.html' } };
+      const el = await createResults('/dom', 'label=master&product=chrome&product=firefox&diff&filter=ADC');
+      await waitUntil(() => el.diffResults && !rowPaths(el).includes('/dom/historical.html'),
+        'expected the first diff');
+      holdDiff = true;
+      el.query = 'label=master&product=chrome&product=safari&diff&filter=ADC';
+      await waitUntil(() => heldDiffs.length === 1, 'expected the second diff request');
+      await waitUntil(() => el.testRuns.map(r => r.browser_name).join() === 'chrome,safari'
+        && el.searchResults.length === 3, 'expected the second results');
+      await nextFrame();
+      assert.isNotOk(el.diffResults, 'the earlier diff is still used');
+      assert.include(rowPaths(el), '/dom/historical.html', 'the earlier diff still hides a renamed row');
+      // Until its own diff loads, the differences are computed from the runs'
+      // results, not taken from the earlier diff.
+      assert.deepEqual(cells(row(el, '/dom/nodes')), ['6 / 8', '3 / 8', '0 / -3 / 0']);
+      heldDiffs[0]();
+      await waitUntil(() => el.diffResults, 'expected the second diff');
+      await nextFrame();
+      assert.deepEqual(cells(row(el, '/dom/nodes')), ['6 / 8', '3 / 8', '+1 / -2 / +1']);
     });
 
     test('ignores results that arrive after a newer query was loaded', async() => {
