@@ -1,4 +1,4 @@
-import { assert, expect, fixture, fixtureSync, html } from '@open-wc/testing';
+import { assert, expect, fixture, fixtureSync, html, nextFrame } from '@open-wc/testing';
 import { LitElement } from 'lit';
 import sinon from 'sinon';
 import { html as polymerHtml, PolymerElement } from '../../node_modules/@polymer/polymer/polymer-element.js';
@@ -185,6 +185,111 @@ suite('PathPart', () => {
         assert.equal(ppdir.styleClass, 'dir-path');
       });
     });
+  });
+});
+
+// What <path-part> shows: a link to the path, named after its last part.
+suite('<path-part> rendering', () => {
+  let originalUrl;
+  // Like the relativePath tests: a page path that isn't a prefix of the paths.
+  suiteSetup(() => {
+    originalUrl = window.location.href;
+    window.history.replaceState(null, '', `/components/test/path.html${window.location.search}`);
+  });
+  suiteTeardown(() => {
+    window.history.replaceState(null, '', originalUrl);
+  });
+
+  async function rendered(el) {
+    await el.updateComplete;
+    await nextFrame();
+  }
+
+  function link(el) {
+    return el.shadowRoot.querySelector('a');
+  }
+
+  function linkText(el) {
+    return link(el).textContent.trim();
+  }
+
+  test('links a test file to its results, with the query', async() => {
+    const el = await fixture(html`<path-part prefix="/results" path="/dom/a b.html?x=1" query="label=master&q=x"></path-part>`);
+    await rendered(el);
+    const href = new URL(link(el).getAttribute('href'));
+    assert.equal(href.origin, window.location.origin);
+    assert.equal(href.pathname, '/results/dom/a%20b.html%3Fx%3D1');
+    assert.equal(href.search, '?label=master&q=x');
+    assert.equal(linkText(el), 'a b.html?x=1');
+    assert.isFalse(link(el).hasAttribute('class'));
+  });
+
+  test('styles a folder and a file', async() => {
+    const dir = await fixture(html`<path-part path="/dom/nodes" is-dir></path-part>`);
+    const file = await fixture(html`<path-part path="/dom/a.html" .isDir=${false}></path-part>`);
+    await rendered(dir);
+    await rendered(file);
+    assert.equal(link(dir).getAttribute('class'), 'dir-path');
+    assert.equal(link(file).getAttribute('class'), 'file-path');
+    assert.equal(linkText(dir), '/dom/nodes/');
+    assert.equal(getComputedStyle(link(dir)).fontWeight, '700');
+    assert.equal(getComputedStyle(link(file)).fontFamily, 'monospace');
+  });
+
+  test('has no prefix by default', async() => {
+    const el = await fixture(html`<path-part path="/dom/a.html"></path-part>`);
+    await rendered(el);
+    assert.isUndefined(el.prefix);
+    assert.equal(new URL(link(el).getAttribute('href')).pathname, '/dom/a.html');
+  });
+
+  test('disables the link of a test file in triage mode', async() => {
+    const file = await fixture(html`<path-part path="/dom/a.html"></path-part>`);
+    const dir = await fixture(html`<path-part path="/dom" is-dir></path-part>`);
+    file.isTriageMode = true;
+    dir.isTriageMode = true;
+    await rendered(file);
+    await rendered(dir);
+    assert.equal(link(file).getAttribute('href'), 'javascript:void(0)');
+    assert.equal(new URL(link(dir).getAttribute('href')).pathname, '/dom');
+  });
+
+  test('disables the link of a test file that starts in triage mode', async() => {
+    const file = await fixture(html`<path-part path="/dom/a.html" is-triage-mode></path-part>`);
+    await rendered(file);
+    assert.equal(link(file).getAttribute('href'), 'javascript:void(0)');
+    file.path = '/dom/b';
+    await rendered(file);
+    assert.equal(new URL(link(file).getAttribute('href')).pathname, '/dom/b');
+  });
+
+  test('follows changes to the path, the query and triage mode', async() => {
+    const el = await fixture(html`<path-part prefix="/results" path="/dom/a.html"></path-part>`);
+    await rendered(el);
+    el.path = '/css/b.html';
+    el.query = 'label=beta';
+    await rendered(el);
+    const href = new URL(link(el).getAttribute('href'));
+    assert.equal(href.pathname + href.search, '/results/css/b.html?label=beta');
+    assert.equal(linkText(el), 'b.html');
+    el.isTriageMode = true;
+    await rendered(el);
+    assert.equal(link(el).getAttribute('href'), 'javascript:void(0)');
+  });
+
+  test('calls navigate when the link is clicked', async() => {
+    const navigate = sinon.spy(e => e.preventDefault());
+    const el = await fixture(html`<path-part path="/dom/a.html" .navigate=${navigate}></path-part>`);
+    await rendered(el);
+    link(el).click();
+    assert.isTrue(navigate.calledOnce);
+  });
+
+  test('shows an empty link without a path', async() => {
+    const el = await fixture(html`<path-part prefix="/results"></path-part>`);
+    await rendered(el);
+    assert.equal(linkText(el), '');
+    assert.equal(new URL(link(el).getAttribute('href')).pathname, '/results/');
   });
 });
 
