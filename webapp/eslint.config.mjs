@@ -24,7 +24,6 @@ const polymerFiles = [
     "components/github-login.js",
     "components/interop-dashboard.js",
     "components/interop-feature-chart.js",
-    "components/interop-summary.js",
     "components/path.js",
     "components/product-builder.js",
     "components/reftest-analyzer.js",

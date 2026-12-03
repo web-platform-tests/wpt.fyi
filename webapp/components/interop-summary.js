@@ -7,128 +7,132 @@
 import { browserIcon, browserIconName, isChromeEdgeCombo } from './interop-browser-info.js';
 import { calculateColor } from './utils.js';
 import { CountUp } from '../node_modules/countup.js/dist/countUp.js';
-import '../node_modules/@polymer/polymer/lib/elements/dom-if.js';
-import { html, PolymerElement } from '../node_modules/@polymer/polymer/polymer-element.js';
-import {afterNextRender} from  '../node_modules/@polymer/polymer/lib/utils/render-status.js';
+import { LitElement, css, html, nothing } from 'lit';
 
+// Runs the callback after the next frame is painted, as Polymer's
+// afterNextRender() did.
+function afterNextRender(callback) {
+  requestAnimationFrame(() => setTimeout(callback));
+}
 
-class InteropSummary extends PolymerElement {
-  static get template() {
+class InteropSummary extends LitElement {
+  static styles = css`
+    #interopSummary[data-year="2021"] {
+      display: none;
+    }
+    .summary-number-row {
+      display: flex;
+      justify-content: center;
+      gap: 30px;
+      margin-bottom: 20px;
+    }
+
+    .summary-container {
+      min-height: 380px;
+    }
+
+    .summary-number {
+      font-size: 4.5em;
+      width: 3ch;
+      height: 3ch;
+      padding: 10px;
+      font-family: 'Roboto Mono', monospace;
+      display: grid;
+      place-content: center;
+      aspect-ratio: 1;
+      border-radius: 50%;
+      margin-bottom: 10px;
+      margin-left: auto;
+      margin-right: auto;
+    }
+
+    .smaller-summary-number {
+      font-size: 3.5em;
+      width: 2.5ch;
+      height: 2.5ch;
+      padding: 8px;
+    }
+
+    .summary-browser-name {
+      text-align: center;
+      display: flex;
+      place-content: center;
+      justify-content: space-around;
+      gap: 2ch;
+    }
+
+    .summary-title {
+      margin: 10px 0;
+      text-align: center;
+      font-size: 1em;
+    }
+
+    .summary-browser-name > figure {
+      margin: 0;
+      flex: 1;
+    }
+
+    .summary-browser-name > figure > figcaption {
+      line-height: 1.1;
+    }
+
+    .summary-browser-name[data-stable-browsers] > :not(.stable) {
+      display: none;
+    }
+
+    .summary-browser-name:not([data-stable-browsers]) > .stable {
+      display: none;
+    }
+
+    .summary-container[data-year="2021"] {
+      min-height: 275px;
+    }
+
+    .summary-container[data-year="2022"],
+    .summary-container[data-year="2023"] {
+      min-height: 470px;
+    }
+
+    @media (max-width: 768px) {
+      .summary-container,
+      .summary-container[data-year="2022"],
+      .summary-container[data-year="2023"] {
+        min-height: 335px;
+      }
+      .summary-container[data-year="2021"] {
+        min-height: 185px;
+      }
+      .summary-number {
+        font-size: 2em;
+        width: 2.5ch;
+        height: 2.5ch;
+        padding: 5px;
+      }
+      #totalSummaryRow > .summary-flex-item > .summary-number {
+        font-size: 4em;
+        width: 2.5ch;
+        height: 2.5ch;
+        padding: 4px;
+      }
+      .browser-score {
+        font-size: 2em;
+      }
+      .summary-browser-name > figure > figcaption {
+        line-height: 1.1;
+        margin: 0 -10px;
+      }
+    }
+  `;
+
+  render() {
     return html`
       <link rel="preconnect" href="https://fonts.gstatic.com">
-      <link href="https://fonts.googleapis.com/css2?family=Roboto+Mono:wght@400&display=swap" rel="stylesheet">
+      <link href="https://fonts.googleapis.com/css2?family=Roboto+Mono:wght@400&amp;display=swap" rel="stylesheet">
 
-      <style>
-        #interopSummary[data-year="2021"] {
-          display: none;
-        }
-        .summary-number-row {
-          display: flex;
-          justify-content: center;
-          gap: 30px;
-          margin-bottom: 20px;
-        }
-
-        .summary-container {
-          min-height: 380px;
-        }
-
-        .summary-number {
-          font-size: 4.5em;
-          width: 3ch;
-          height: 3ch;
-          padding: 10px;
-          font-family: 'Roboto Mono', monospace;
-          display: grid;
-          place-content: center;
-          aspect-ratio: 1;
-          border-radius: 50%;
-          margin-bottom: 10px;
-          margin-left: auto;
-          margin-right: auto;
-        }
-
-        .smaller-summary-number {
-          font-size: 3.5em;
-          width: 2.5ch;
-          height: 2.5ch;
-          padding: 8px;
-        }
-
-        .summary-browser-name {
-          text-align: center;
-          display: flex;
-          place-content: center;
-          justify-content: space-around;
-          gap: 2ch;
-        }
-
-        .summary-title {
-          margin: 10px 0;
-          text-align: center;
-          font-size: 1em;
-        }
-
-        .summary-browser-name > figure {
-          margin: 0;
-          flex: 1;
-        }
-
-        .summary-browser-name > figure > figcaption {
-          line-height: 1.1;
-        }
-
-        .summary-browser-name[data-stable-browsers] > :not(.stable) {
-          display: none;
-        }
-
-        .summary-browser-name:not([data-stable-browsers]) > .stable {
-          display: none;
-        }
-
-        .summary-container[data-year="2021"] {
-          min-height: 275px;
-        }
-
-        .summary-container[data-year="2022"],
-        .summary-container[data-year="2023"] {
-          min-height: 470px;
-        }
-
-        @media (max-width: 768px) {
-          .summary-container,
-          .summary-container[data-year="2022"],
-          .summary-container[data-year="2023"] {
-            min-height: 335px;
-          }
-          .summary-container[data-year="2021"] {
-            min-height: 185px;
-          }
-          .summary-number {
-            font-size: 2em;
-            width: 2.5ch;
-            height: 2.5ch;
-            padding: 5px;
-          }
-          #totalSummaryRow > .summary-flex-item > .summary-number {
-            font-size: 4em;
-            width: 2.5ch;
-            height: 2.5ch;
-            padding: 4px;
-          }
-          .browser-score {
-            font-size: 2em;
-          }
-          .summary-browser-name > figure > figcaption {
-            line-height: 1.1;
-            margin: 0 -10px;
-          }
-        }
-      </style>
-      <div class="summary-container" data-year$="[[year]]">
+      <div class="summary-container" data-year=${this.year ?? nothing}>
         <div class="summary-number-row" id="totalSummaryRow">
           <!-- Interop -->
-          <div id="interopSummary" class="summary-flex-item" tabindex="0" data-year$="[[year]]">
+          <div id="interopSummary" class="summary-flex-item" tabindex="0" data-year=${this.year ?? nothing}>
             <div class="summary-number score-number smaller-summary-number">--</div>
             <h3 class="summary-title">INTEROP</h3>
           </div>
@@ -139,12 +143,12 @@ class InteropSummary extends PolymerElement {
           </div>
         </div>
         <div class="summary-number-row" id="browserSummaryRow">
-          <template is="dom-repeat" items="{{getYearProp('browserInfo')}}" as="browserInfo">
+          ${(this.getYearProp('browserInfo') || []).map(browserInfo => html`
             <div class="summary-flex-item" tabindex="0">
               <div class="summary-number score-number browser-score smaller-summary-number">--</div>
-              <template is="dom-if" if="{{isChromeEdgeCombo(browserInfo)}}">
+              ${this.isChromeEdgeCombo(browserInfo) ? html`
                 <!-- Chrome/Edge -->
-                <template is="dom-if" if="[[stable]]">
+                ${this.stable ? html`
                   <div class="summary-browser-name">
                     <figure>
                       <img src="/static/chrome_64x64.png" width="36" alt="Chrome" />
@@ -155,8 +159,7 @@ class InteropSummary extends PolymerElement {
                       <figcaption>Edge</figcaption>
                     </figure>
                   </div>
-                </template>
-                <template is="dom-if" if="[[!stable]]">
+                ` : html`
                   <div class="summary-browser-name">
                     <figure>
                       <img src="/static/chrome-dev_64x64.png" width="36" alt="Chrome Dev" />
@@ -167,73 +170,83 @@ class InteropSummary extends PolymerElement {
                       <figcaption>Edge<br>Dev</figcaption>
                     </figure>
                   </div>
-                </template>
-              </template>
-              <template is="dom-if" if="{{!isChromeEdgeCombo(browserInfo)}}">
+                `}
+              ` : html`
                 <div class="summary-browser-name">
                   <figure>
-                    <img src="[[getBrowserIcon(browserInfo, stable)]]" width="36" alt="[[getBrowserIconName(browserInfo, stable)]]" />
-                    <template is="dom-if" if="[[stable]]">
-                      <figcaption>[[browserInfo.tableName]]</figcaption>
-                    </template>
-                    <template is="dom-if" if="[[!stable]]">
+                    <img src=${this.getBrowserIcon(browserInfo, this.stable)} width="36" alt=${this.getBrowserIconName(browserInfo, this.stable)} />
+                    ${this.stable ? html`
+                      <figcaption>${browserInfo.tableName}</figcaption>
+                    ` : html`
                       <figcaption>
-                        <template is="dom-repeat" items="[[getBrowserNameParts(browserInfo)]]" as="namePart">
-                          [[namePart]]<br>
-                        </template>
+                        ${this.getBrowserNameParts(browserInfo).map(namePart => html`
+                          ${namePart}<br>
+                        `)}
                       </figcaption>
-                    </template>
+                    `}
                   </figure>
                 </div>
-              </template>
+              `}
             </div>
-          </template>
-          <template is="dom-if" if="{{isMobileScoresView}}">
+          `)}
+          ${this.isMobileScoresView ? html`
             <div class="summary-flex-item" tabindex="0">
               <div class="summary-number score-number browser-score smaller-summary-number">--</div>
               <div class="summary-browser-name">
                 <figure>
                   <img src="/static/wktr_64x64.png" width="36" alt="Safari iOS" />
-                  <template is="dom-if" if="[[stable]]">
+                  ${this.stable ? html`
                     <figcaption>Safari</figcaption>
-                  </template>
-                  <template is="dom-if" if="[[!stable]]">
+                  ` : html`
                     <figcaption>
                       Safari<br>iOS<br>
                     </figcaption>
-                  </template>
+                  `}
                 </figure>
               </div>
             </div>
-          </template>
+          ` : ''}
         </div>
       </div>
-`;
+    `;
   }
 
   static get is() {
     return 'interop-summary';
   }
 
-  static get properties() {
-    return {
-      year: String,
-      dataManager: Object,
-      scores: Object,
-      isMobileScoresView: Boolean,
-      stable: {
-        type: Boolean,
-        observer: '_stableChanged',
-      }
-    };
+  static properties = {
+    year: {
+      type: String,
+    },
+    dataManager: {
+      type: Object,
+      attribute: 'data-manager',
+    },
+    scores: {
+      type: Object,
+    },
+    isMobileScoresView: {
+      type: Boolean,
+      attribute: 'is-mobile-scores-view',
+    },
+    stable: {
+      type: Boolean,
+    },
+  };
+
+  #rendered = false;
+
+  updated(changed) {
+    // Show the other scores when stable changes after the first render. (The
+    // first scores are shown after the first render, below.)
+    if (this.#rendered && changed.has('stable')) {
+      this.updateSummaryScores();
+    }
+    this.#rendered = true;
   }
 
-  _stableChanged() {
-    this.updateSummaryScores();
-  }
-
-  ready() {
-    super.ready();
+  firstUpdated() {
     // Hide the top summary numbers if there is no investigation value.
     if (!this.shouldDisplayInvestigationNumber()) {
       const investigationDiv = this.shadowRoot.querySelector('#investigationSummary');
@@ -246,10 +259,11 @@ class InteropSummary extends PolymerElement {
       interopDiv.style.display = 'none';
     }
 
-    // The summary score elements are given class names asynchronously,
-    // so we have to wait until they've finished rendering to update them.
-    afterNextRender(this, this.updateSummaryScores);
-    afterNextRender(this, this.setSummaryNumberSizes);
+    // Show the scores (counting up) once the summary has been painted.
+    afterNextRender(() => {
+      this.updateSummaryScores();
+      this.setSummaryNumberSizes();
+    });
   }
 
   shouldDisplayInvestigationNumber() {
