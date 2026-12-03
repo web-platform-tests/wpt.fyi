@@ -210,6 +210,54 @@ suite('<interop-summary>', () => {
     });
   });
 
+  suite('layout', () => {
+    test('marks the summary and the Interop score with the year', async() => {
+      const el = await createSummary('2023');
+      assert.equal(el.shadowRoot.querySelector('.summary-container').dataset.year, '2023');
+      assert.equal(el.shadowRoot.querySelector('#interopSummary').dataset.year, '2023');
+      el.year = '2024';
+      await waitUntil(
+        () => el.shadowRoot.querySelector('.summary-container').dataset.year === '2024',
+        'expected the new year');
+      assert.equal(el.shadowRoot.querySelector('#interopSummary').dataset.year, '2024');
+    });
+
+    test('reserves the height the year needs', async() => {
+      for (const [year, height] of [['2021', '275px'], ['2023', '470px'], ['2024', '380px']]) {
+        const el = await createSummary(year);
+        assert.equal(getComputedStyle(el.shadowRoot.querySelector('.summary-container')).minHeight, height, year);
+      }
+    });
+
+    test('shows the browser names of the chosen scores when stable changes', async() => {
+      const el = await createSummary('2023');
+      // (Polymer hid what it had shown before; Lit removes it.)
+      const rendered = node => node.getClientRects().length > 0;
+      const shown = () => [...el.shadowRoot.querySelectorAll('#browserSummaryRow figure')]
+        .filter(rendered)
+        .map(figure => [
+          figure.querySelector('img').alt,
+          [...figure.querySelectorAll('figcaption')].find(rendered).innerText.replace(/\s+/g, ' ').trim(),
+        ]);
+      el.stable = true;
+      await waitUntil(() => shown()[0][0] === 'Chrome', 'expected the stable browsers');
+      assert.deepEqual(shown(), [['Chrome', 'Chrome'], ['Edge', 'Edge'], ['Firefox', 'Firefox'], ['Safari', 'Safari']]);
+      el.stable = false;
+      await waitUntil(() => shown()[0][0] === 'Chrome Dev', 'expected the experimental browsers');
+      assert.deepEqual(shown(), [
+        ['Chrome Dev', 'Chrome Dev'], ['Edge Dev', 'Edge Dev'], ['Firefox Nightly', 'Firefox Nightly'],
+        ['Safari Technology Preview', 'Safari Technology Preview']]);
+    });
+
+    test('lets each score be focused', async() => {
+      const el = await createSummary('2023');
+      const items = [...el.shadowRoot.querySelectorAll('.summary-flex-item')];
+      // Interop, investigations and 3 browsers.
+      assert.lengthOf(items, 5);
+      assert.isTrue(items.every(item => item.tabIndex === 0));
+    });
+  });
+
   suite('number size', () => {
     function smallerNumbers(el) {
       return el.shadowRoot.querySelectorAll('.summary-number.smaller-summary-number').length;
