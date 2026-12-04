@@ -39,7 +39,7 @@ import { LitElement, css, html } from 'lit';
 class WptDialog extends LitElement {
   static properties = {
     opened: { type: Boolean },
-    withBackdrop: { type: Boolean, attribute: 'with-backdrop' },
+    withBackdrop: { type: Boolean, attribute: 'with-backdrop', reflect: true },
   };
 
   // paper-dialog's look (paper-dialog-shared-styles), with its default theme:
@@ -164,7 +164,20 @@ class WptDialog extends LitElement {
     this.opened = false;
   }
 
+  disconnectedCallback() {
+    cancelAnimationFrame(this._openFrame);
+    this._removeListeners();
+    if (this._shown) {
+      this._shown = false;
+      if (this._dialog && this._dialog.open) {
+        this._dialog.close();
+      }
+    }
+    super.disconnectedCallback();
+  }
+
   updated(changed) {
+    super.updated(changed);
     if (!changed.has('opened')) {
       return;
     }
@@ -174,7 +187,7 @@ class WptDialog extends LitElement {
       // was set before opening it has rendered, so that it fits.
       cancelAnimationFrame(this._openFrame);
       this._openFrame = requestAnimationFrame(() => {
-        if (!this.opened) {
+        if (!this.opened || !this.isConnected) {
           return;
         }
         // Showing a <dialog> focuses its first focusable child. Like
@@ -217,6 +230,7 @@ class WptDialog extends LitElement {
   }
 
   _removeListeners() {
+    cancelAnimationFrame(this._fitFrame);
     this._resizeObserver.disconnect();
     document.removeEventListener('keydown', this._onDocumentKeyDown, true);
     document.removeEventListener('click', this._onDocumentClick, true);
