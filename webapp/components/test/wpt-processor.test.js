@@ -476,9 +476,23 @@ suite('<wpt-processor>', () => {
       tabs(el)[1].click();
       await waitUntil(() => rowTexts(getTable(el))[0][0] === String(INVALID_RUNS[0].id), 'invalid runs should load');
       await waitUntil(() => bodyRows(getTable(el)).every(row => detailsRow(row).hidden), 'details should close');
+      assert.deepEqual(el.shownErrors, []);
       assert.isFalse(showAllCheckbox(getTable(el)).checked);
       assert.isFalse(rowCheckbox(getTable(el), 0).checked);
       assert.isFalse(rowCheckbox(getTable(el), 1).checked);
+    });
+
+    test('clears shownErrors when loading another tab fails', async() => {
+      responses['/api/status/invalid'] = () => Promise.resolve(new Response('', {status: 500}));
+      const el = await fixture(html`<wpt-processor></wpt-processor>`);
+      const table = await rowsRendered(el, 2);
+      showAllCheckbox(table).click();
+      await waitUntil(() => bodyRows(table).every(row => !detailsRow(row).hidden));
+      assert.equal(el.shownErrors.length, 2);
+
+      tabs(el)[1].click();
+      await waitUntil(() => messages(el).includes('Failed to load runs.'), 'error should show');
+      assert.deepEqual(el.shownErrors, []);
     });
   });
 
