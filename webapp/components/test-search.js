@@ -6,6 +6,7 @@
 
 import './wpt-tooltip.js';
 import { LitElement, css, html } from 'lit';
+import { live } from 'lit/directives/live.js';
 import { PolymerNotify } from './polymer-notify.js';
 import { LitWPTFlags } from './wpt-flags.js';
 import './ohm.js';
@@ -412,7 +413,7 @@ class TestSearch extends PolymerNotify(LitWPTFlags(LitElement)) {
     return html`
     <div>
       <input class="query" list="query-list" aria-label="Search test files"
-             .value=${this.queryInput ?? ''} @input=${this.handleInput} placeholder=${this.placeholder}
+             .value=${live(this.queryInput ?? '')} @input=${this.handleInput} placeholder=${this.placeholder}
              .onchange=${this.onChange} .onkeyup=${this.onKeyUp} .onkeydown=${this.onKeyDown} .onfocus=${this.onFocus} .onblur=${this.onBlur}>
       <span class="help">
         For information on the search syntax, <a href="https://github.com/web-platform-tests/wpt.fyi/blob/main/api/query/README.md">view the search documentation</a>

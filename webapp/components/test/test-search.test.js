@@ -1247,4 +1247,32 @@ suite('<test-search> element', () => {
     await el.updateComplete;
     assert.equal(input(el).value, '');
   });
+
+  test('clear() empties the input even when cleared in the same turn after typing into an empty box', async() => {
+    const el = fixtureSync(html`<test-search></test-search>`);
+    await el.updateComplete;
+    // Mirrors selecting a datalist autocomplete entry on an empty box where
+    // <wpt-app> synchronously calls clear() before Lit renders the input value.
+    type(el, '/dom/b.html');
+    el.clear();
+    await el.updateComplete;
+    assert.equal(el.query, '');
+    assert.equal(el.queryInput, '');
+    assert.equal(input(el).value, '');
+  });
+
+  test('keeps cursor position when typing in the middle of the query', async() => {
+    const el = fixtureSync(html`<test-search></test-search>`);
+    el.query = 'ac';
+    await el.updateComplete;
+    const elInput = input(el);
+    elInput.focus();
+    elInput.value = 'abc';
+    elInput.setSelectionRange(2, 2);
+    elInput.dispatchEvent(new Event('input', { bubbles: true, composed: true }));
+    await el.updateComplete;
+    assert.equal(elInput.value, 'abc');
+    assert.equal(elInput.selectionStart, 2);
+    assert.equal(elInput.selectionEnd, 2);
+  });
 });
