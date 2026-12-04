@@ -600,5 +600,46 @@ suite('<wpt-dropdown>', () => {
       window.dispatchEvent(new Event('resize'));
       assert.equal(listbox(el).style.left, left);
     });
+
+    test('stops following the page when light-dismiss closes before a button click', async() => {
+      const el = await createDropdown();
+      await openWithClick(el);
+      // Native popover="auto" light-dismiss hides #listbox synchronously on
+      // pointerup and queues the toggle task, right before click runs
+      // _onButtonClick() and sets opened = false.
+      listbox(el).hidePopover();
+      part(el, '#button').click();
+      await el.updateComplete;
+      await aTimeout(0);
+      let calls = 0;
+      el._position = () => {
+        calls++;
+      };
+      window.dispatchEvent(new Event('resize'));
+      window.dispatchEvent(new Event('scroll'));
+      assert.equal(calls, 0, 'window listeners should be removed');
+    });
+
+    test('keeps the right edge aligned when reopened with wider items near the viewport edge', async() => {
+      const el = await fixture(html`
+        <div style="padding-top: 100px; display: flex; justify-content: flex-end">
+          <wpt-dropdown label="Browser" value="chrome">
+            <wpt-dropdown-item value="chrome">Chrome</wpt-dropdown-item>
+          </wpt-dropdown>
+        </div>`);
+      const dropdown = el.querySelector('wpt-dropdown');
+      await dropdown.updateComplete;
+      await openWithClick(dropdown);
+      await openWithClick(dropdown);
+      const wide = document.createElement('wpt-dropdown-item');
+      wide.setAttribute('value', 'webkitgtk');
+      wide.textContent = 'A long name, longer than the field is wide';
+      dropdown.append(wide);
+      await dropdown.updateComplete;
+      await openWithClick(dropdown);
+      const field = dropdown.getBoundingClientRect();
+      const box = list(dropdown).getBoundingClientRect();
+      assert.closeTo(box.right, field.right, 0.5);
+    });
   });
 });
