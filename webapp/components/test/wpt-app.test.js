@@ -571,6 +571,27 @@ suite('<wpt-app> page', () => {
       assert.deepEqual(JSON.parse(newSearches()[0].options.body).query, structuredQuery);
     });
 
+    test('searches for the search in the URL with its structured query, once', async() => {
+      const el = await createApp('/results/?q=cloneNode', { ...HOME, search: 'cloneNode' });
+      await waitUntil(() => el.searchResults && el.searchResults.length, 'expected the results');
+      await new Promise(resolve => setTimeout(resolve, 100));
+      const structuredQuery = { exists: [{ pattern: 'cloneNode' }] };
+      assert.deepEqual(testSearch(el).structuredQuery, structuredQuery);
+      assert.deepEqual(el.structuredSearch, structuredQuery);
+      assert.deepEqual(results(el).structuredSearch, structuredQuery);
+      const searches = requests.filter(r => r.url.pathname === '/api/search');
+      assert.deepEqual(searches.map(r => JSON.parse(r.options.body).query), [structuredQuery]);
+    });
+
+    test('gets the structured query of the search box as it changes', async() => {
+      const el = await createApp('/results/dom/', HOME);
+      testSearch(el).query = 'isEqualNode';
+      await waitUntil(() => el.structuredSearch, 'expected a structured search');
+      assert.deepEqual(el.structuredSearch, { exists: [{ pattern: 'isEqualNode' }] });
+      testSearch(el).query = 'chrome';
+      await waitUntil(() => el.structuredSearch === null, 'expected no structured search');
+    });
+
     test('goes to a test picked from the suggestions', async() => {
       const el = await createApp('/results/?label=master', { labels: ['master'] });
       testSearch(el).query = 'clone';

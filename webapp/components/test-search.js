@@ -5,9 +5,9 @@
  */
 
 import './wpt-tooltip.js';
-import { html } from '../node_modules/@polymer/polymer/polymer-element.js';
-import { PolymerElement } from '../node_modules/@polymer/polymer/polymer-element.js';
-import { WPTFlags } from './wpt-flags.js';
+import { LitElement, css, html } from 'lit';
+import { PolymerNotify } from './polymer-notify.js';
+import { LitWPTFlags } from './wpt-flags.js';
 import './ohm.js';
 import { AllBrowserNames } from './product-info.js';
 
@@ -389,25 +389,31 @@ const QUERY_SEMANTICS = QUERY_GRAMMAR.createSemantics().addOperation('eval', {
 
 const QUERY_DEBOUNCE_ID = Symbol('query_debounce_timeout');
 
-class TestSearch extends WPTFlags(PolymerElement) {
-  static get template() {
-    return html`
-    <style>
-      input.query {
-        font-size: 16px;
-        display: block;
-        padding: 0.5em 0;
-        width: 100%;
-      }
-      .help {
-        float: right;
-      }
-    </style>
+// Polymer's change check: a property changes unless set to the same value (NaN
+// doesn't change to NaN).
+function changed(value, old) {
+  return value !== old && (value === value || old === old);
+}
 
+class TestSearch extends PolymerNotify(LitWPTFlags(LitElement)) {
+  static styles = css`
+    input.query {
+      font-size: 16px;
+      display: block;
+      padding: 0.5em 0;
+      width: 100%;
+    }
+    .help {
+      float: right;
+    }
+  `;
+
+  render() {
+    return html`
     <div>
       <input class="query" list="query-list" aria-label="Search test files"
-             value="{{ queryInput::input }}" placeholder="[[placeholder]]"
-             onchange="[[onChange]]" onkeyup="[[onKeyUp]]" onkeydown="[[onKeyDown]]" onfocus="[[onFocus]]" onblur="[[onBlur]]">
+             .value=${this.queryInput ?? ''} @input=${this.handleInput} placeholder=${this.placeholder}
+             .onchange=${this.onChange} .onkeyup=${this.onKeyUp} .onkeydown=${this.onKeyDown} .onfocus=${this.onFocus} .onblur=${this.onBlur}>
       <span class="help">
         For information on the search syntax, <a href="https://github.com/web-platform-tests/wpt.fyi/blob/main/api/query/README.md">view the search documentation</a>
       </span>
@@ -418,7 +424,7 @@ class TestSearch extends WPTFlags(PolymerElement) {
         Press &lt;Enter&gt; to commit query
       </wpt-tooltip>
     </div>
-`;
+    `;
   }
 
   static get QUERY_GRAMMAR() {
@@ -430,42 +436,53 @@ class TestSearch extends WPTFlags(PolymerElement) {
   static get is() {
     return 'test-search';
   }
-  static get properties() {
-    return {
-      placeholder: {
-        type: String,
-        value: 'Search test files, like \'cors/allow-headers.htm\', then press <Enter>',
-      },
-      // Query input string
-      queryInput: {
-        type: String,
-        notify: true,
-        observer: 'queryInputChanged'
-      },
-      // Debounced + normalized query string.
-      query: {
-        type: String,
-        notify: true,
-        observer: 'queryUpdated',
-      },
-      structuredQuery: {
-        type: Object,
-        notify: true,
-      },
-      results: {
-        type: Array,
-        notify: true,
-      },
-      testPaths: Set,
-      onKeyUp: Function,
-      onChange: Function,
-      onFocus: Function,
-      onBlur: Function,
-    };
-  }
+  // queryInput and query have their own accessors, which call their observers
+  // (queryInputChanged() and queryUpdated()) as soon as they change, as Polymer
+  // did, so that e.g. structuredQuery follows query at once. PolymerNotify fires
+  // the -changed events of the notify properties after each update, for
+  // wpt-app's two-way binding to structured-query.
+  static properties = {
+    placeholder: {
+      type: String,
+    },
+    // Query input string
+    queryInput: {
+      type: String,
+      attribute: 'query-input',
+      notify: true,
+      noAccessor: true,
+    },
+    // Debounced + normalized query string.
+    query: {
+      type: String,
+      notify: true,
+      noAccessor: true,
+    },
+    structuredQuery: {
+      type: Object,
+      attribute: 'structured-query',
+      notify: true,
+    },
+    results: {
+      type: Array,
+      notify: true,
+    },
+    testPaths: {
+      attribute: 'test-paths',
+    },
+  };
+
+  #queryInput;
+  #query;
+  #ready = false;
+  // query and testPaths when the element was first connected (Polymer's
+  // ready()), until the first update: the datalist follows the changes made
+  // after that, as Polymer's observer created in ready() did.
+  #atReady = null;
 
   constructor() {
     super();
+    this.placeholder = 'Search test files, like \'cors/allow-headers.htm\', then press <Enter>';
 
     this.onChange = this.handleChange.bind(this);
     this.onFocus = this.handleFocus.bind(this);
@@ -474,10 +491,55 @@ class TestSearch extends WPTFlags(PolymerElement) {
     this.onKeyDown = this.handleKeyDown.bind(this);
   }
 
-  ready() {
-    super.ready();
-    this._createMethodObserver('updateDatalist(query, testPaths)');
-    this.queryInput = this.query;
+  get queryInput() {
+    return this.#queryInput;
+  }
+
+  set queryInput(value) {
+    const old = this.#queryInput;
+    if (!changed(value, old)) {
+      return;
+    }
+    this.#queryInput = value;
+    this.requestUpdate('queryInput', old);
+    this.queryInputChanged(value, old);
+  }
+
+  get query() {
+    return this.#query;
+  }
+
+  set query(value) {
+    const old = this.#query;
+    if (!changed(value, old)) {
+      return;
+    }
+    this.#query = value;
+    this.requestUpdate('query', old);
+    this.queryUpdated(value);
+  }
+
+  connectedCallback() {
+    super.connectedCallback();
+    if (!this.#ready) {
+      this.#ready = true;
+      this.#atReady = [this.query, this.testPaths];
+    }
+  }
+
+  updated(changedProperties) {
+    super.updated(changedProperties);
+    if (changedProperties.has('query') || changedProperties.has('testPaths')) {
+      const atReady = this.#atReady;
+      if (!atReady || this.query !== atReady[0] || this.testPaths !== atReady[1]) {
+        this.updateDatalist(this.query, this.testPaths);
+      }
+    }
+    this.#atReady = null;
+  }
+
+  handleInput(e) {
+    this.queryInput = e.target.value;
   }
 
   queryUpdated(query) {
