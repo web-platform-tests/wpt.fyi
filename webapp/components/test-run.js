@@ -61,7 +61,9 @@ class TestRun extends LitWPTFlags(ProductInfo(LitElement)) {
   render() {
     const testRun = this.testRun;
     // Like the Polymer template's bindings, the details wait for a run.
-    const isDiff = testRun ? this.isDiff(testRun.browser_name) : undefined;
+    const isDiff = testRun && testRun.browser_name !== undefined && testRun.browser_name !== null
+      ? this.isDiff(testRun.browser_name)
+      : undefined;
     return html`
     <div>
       <display-logo .product=${testRun}
@@ -79,7 +81,7 @@ class TestRun extends LitWPTFlags(ProductInfo(LitElement)) {
             <img src="/static/github.svg" alt="GitHub logo">
             ${this.sevenCharSHA(testRun.revision)}
           </a>
-          <div>${this.dateFormat(testRun.time_start)}</div>
+          <div>${testRun.time_start !== undefined ? this.dateFormat(testRun.time_start) : ''}</div>
         ` : ''}
       `}
 
@@ -88,7 +90,7 @@ class TestRun extends LitWPTFlags(ProductInfo(LitElement)) {
           ${`${text(this.displayName(testRun.browser_name))} ${text(testRun.browser_version)}`}<br>
           ${`Platform: ${text(this.displayName(testRun.os_name))} ${text(this.displaySource(testRun))}`}<br>
           ${`Labels: ${this.displayLabels(testRun.labels)}`}<br>
-          ${`Started ${this.timeFormat(testRun.time_start)} ${this.timeTaken(testRun)}`}<br>
+          ${`Started ${testRun.time_start !== undefined ? this.timeFormat(testRun.time_start) : ''} ${this.timeTaken(testRun)}`}<br>
           ${this.moreTooltip(testRun)}
         ` : ''}
         ${isDiff === true ? html`

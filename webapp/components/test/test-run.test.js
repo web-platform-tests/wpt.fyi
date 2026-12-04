@@ -2,6 +2,16 @@ import { assert, fixture, fixtureSync, html, nextFrame } from '@open-wc/testing'
 import sinon from 'sinon';
 import { TestRun } from '../test-run.js';
 
+function stubUTC(sandbox) {
+  for (const method of ['toLocaleDateString', 'toLocaleTimeString']) {
+    const original = Date.prototype[method];
+    sandbox.stub(Date.prototype, method).callsFake(function(locale, options) {
+      return original.call(
+        this, 'en-US', Object.assign({}, options, {timeZone: 'UTC'}));
+    });
+  }
+}
+
 suite('<test-run>', () => {
   let trf = null;
 
@@ -29,13 +39,7 @@ suite('<test-run>', () => {
     setup(() => {
       sandbox = sinon.createSandbox();
       // Override the timezone as UTC.
-      for (const method of ['toLocaleDateString', 'toLocaleTimeString']) {
-        const original = Date.prototype[method];
-        sandbox.stub(Date.prototype, method).callsFake(function(locale, options) {
-          return original.call(
-            this, 'en-US', Object.assign(options, {timeZone: 'UTC'}));
-        });
-      }
+      stubUTC(sandbox);
     });
 
     suite('dateFormat()', () => {
@@ -151,6 +155,19 @@ suite('<test-run>', () => {
 
 // What <test-run> shows, in its own shadow DOM and in its tooltip.
 suite('<test-run> rendering', () => {
+  let sandbox;
+
+  setup(() => {
+    sandbox = sinon.createSandbox();
+    // Override the timezone as UTC so formatted dates/times don't depend on
+    // the host machine's timezone.
+    stubUTC(sandbox);
+  });
+
+  teardown(() => {
+    sandbox.restore();
+  });
+
   const RUN = {
     browser_name: 'firefox',
     browser_version: '63.0.1',
@@ -257,5 +274,17 @@ suite('<test-run> rendering', () => {
     assert.deepEqual(details(el), ['']);
     assert.isNull(el.shadowRoot.querySelector('a'));
     assert.equal(text(el.shadowRoot.querySelector('wpt-tooltip')), '');
+  });
+
+  test('handles a run missing browser_name or time_start without throwing', async() => {
+    const empty = await fixture(html`<test-run .testRun=${{}}></test-run>`);
+    await rendered(empty);
+    assert.deepEqual(details(empty), ['']);
+    assert.equal(text(empty.shadowRoot.querySelector('wpt-tooltip')), '');
+
+    const noStart = await fixture(html`<test-run .testRun=${{browser_name: 'firefox', labels: []}}></test-run>`);
+    await rendered(noStart);
+    assert.equal(details(noStart)[2], '');
+    assert.notInclude(text(noStart.shadowRoot.querySelector('wpt-tooltip')), 'Invalid Date');
   });
 });
