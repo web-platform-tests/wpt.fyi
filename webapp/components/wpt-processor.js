@@ -344,6 +344,7 @@ class WPTProcessor extends ProductInfo(LoadingState(PolymerElement)) {
       () => {
         this.resultsLoadFailed = true;
         this.testRuns = [];
+        this.shownErrors = [];
       });
   }
 
@@ -354,6 +355,7 @@ class WPTProcessor extends ProductInfo(LoadingState(PolymerElement)) {
       throw 'Failed to fetch pending runs.';
     }
     this.testRuns = await r.json();
+    this.shownErrors = [];
     const showAll = this.shadowRoot.querySelector('#show-all');
     if (showAll) {
       showAll.checked = false;
