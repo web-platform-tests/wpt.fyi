@@ -521,11 +521,13 @@ class WptDropdown extends PolymerNotify(LitElement) {
 
   // The list closed by itself: Escape or a click outside it.
   _onToggle(e) {
-    if (e.newState === 'closed' && this.opened) {
+    if (e.newState === 'closed') {
       this._stopFollowing();
-      this.opened = false;
-      if (this._hadFocus) {
-        this._button.focus();
+      if (this.opened) {
+        this.opened = false;
+        if (this._hadFocus) {
+          this._button.focus();
+        }
       }
     }
   }
@@ -621,6 +623,7 @@ class WptDropdown extends PolymerNotify(LitElement) {
     const content = this.shadowRoot.querySelector('#content');
     content.style.maxWidth = `${Math.max(0, field.right)}px`;
     content.style.maxHeight = `${Math.max(0, viewportHeight - top - 20)}px`;
+    listbox.style.left = '0px';
     const width = listbox.getBoundingClientRect().width;
     listbox.style.left = `${Math.max(0, field.right - width)}px`;
     listbox.style.top = `${top}px`;
