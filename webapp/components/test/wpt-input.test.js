@@ -246,4 +246,79 @@ suite('<wpt-input>', () => {
     const el = await fixture(html`<wpt-input hidden></wpt-input>`);
     assert.equal(getComputedStyle(el).display, 'none');
   });
+
+  suite('type', () => {
+    test('sets the native input\'s type', async() => {
+      const el = await fixture(html`<wpt-input type="date" label="From"></wpt-input>`);
+      assert.equal(native(el).type, 'date');
+      assert.equal(native(el).getAttribute('type'), 'date');
+      el.type = 'number';
+      await el.updateComplete;
+      assert.equal(native(el).type, 'number');
+    });
+
+    test('is a text input without a type', async() => {
+      const el = await fixture(html`<wpt-input label="Labels"></wpt-input>`);
+      assert.equal(native(el).type, 'text');
+      assert.isFalse(native(el).hasAttribute('type'));
+    });
+
+    test('floats the label for types with their own placeholder, as paper-input does', async() => {
+      for (const type of ['date', 'datetime-local', 'month', 'time', 'week', 'file']) {
+        const el = await fixture(html`<wpt-input type=${type} label="When"></wpt-input>`);
+        assert.equal(getComputedStyle(part(el, 'label')).transform, FLOATING, type);
+      }
+      for (const type of ['text', 'number', 'url']) {
+        const el = await fixture(html`<wpt-input type=${type} label="What"></wpt-input>`);
+        assert.equal(getComputedStyle(part(el, 'label')).transform, 'none', type);
+      }
+    });
+
+    test('takes a date typed into a date input', async() => {
+      const el = await fixture(html`<wpt-input type="date" label="From"></wpt-input>`);
+      const values = [];
+      el.addEventListener('value-changed', e => values.push(e.detail.value));
+      type(el, '2026-03-10');
+      assert.equal(el.value, '2026-03-10');
+      assert.deepEqual(values, ['2026-03-10']);
+      el.value = '2026-04-01';
+      await el.updateComplete;
+      assert.equal(native(el).value, '2026-04-01');
+    });
+  });
+
+  suite('suggestions', () => {
+    function options(el) {
+      return native(el).list ? [...native(el).list.options].map(o => o.value) : null;
+    }
+
+    test('lists the suggestions in a datalist for the input', async() => {
+      const el = await fixture(html`<wpt-input label="SHA" .suggestions=${['abc1234', 'abd5678']}></wpt-input>`);
+      assert.equal(native(el).getAttribute('list'), 'suggestions');
+      assert.deepEqual(options(el), ['abc1234', 'abd5678']);
+    });
+
+    test('follows changes to the suggestions', async() => {
+      const el = await fixture(html`<wpt-input label="SHA" .suggestions=${[]}></wpt-input>`);
+      assert.deepEqual(options(el), []);
+      el.suggestions = ['abc1234'];
+      await el.updateComplete;
+      assert.deepEqual(options(el), ['abc1234']);
+      el.suggestions = undefined;
+      await el.updateComplete;
+      assert.isNull(options(el));
+      assert.isFalse(native(el).hasAttribute('list'));
+    });
+
+    test('has no datalist without suggestions', async() => {
+      const el = await fixture(html`<wpt-input label="Labels"></wpt-input>`);
+      assert.isFalse(native(el).hasAttribute('list'));
+      assert.isNull(part(el, 'datalist'));
+    });
+
+    test('doesn\'t show the datalist', async() => {
+      const el = await fixture(html`<wpt-input label="SHA" .suggestions=${['abc1234']}></wpt-input>`);
+      assert.equal(getComputedStyle(part(el, 'datalist')).display, 'none');
+    });
+  });
 });

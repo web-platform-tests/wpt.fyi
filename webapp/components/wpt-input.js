@@ -20,11 +20,23 @@ import { live } from 'lit/directives/live.js';
  * field has focus, the label and the underline are blue; while `invalid` is
  * set, they are red and `error-message` shows below the field.
  *
+ * `type` sets the native input's type, e.g. `date`. As with paper-input, the
+ * label always floats for the types whose native input shows its own
+ * placeholder or button (date, time, file and so on). `suggestions` lists
+ * values for the browser to suggest as the user types, from a datalist:
+ *
+ *     <wpt-input type="date" label="From" value="{{fromISO}}"></wpt-input>
+ *     <wpt-input label="SHA" suggestions="[[shas]]" value="{{sha::input}}"></wpt-input>
+ *
  * Typing fires `input` events from the element, as from a native input, and
  * `value-changed` with `detail: {value}` whenever `value` changes, so that
  * Polymer parents can bind `value` two-way. Focusing the element focuses the
  * native input inside.
  */
+// The input types for which paper-input always floats the label, because the
+// native input shows something of its own where the label would sit.
+const NATIVE_PLACEHOLDER_TYPES = ['date', 'datetime', 'datetime-local', 'month', 'time', 'week', 'file'];
+
 class WptInput extends LitElement {
   static properties = {
     label: { type: String },
@@ -33,6 +45,8 @@ class WptInput extends LitElement {
     alwaysFloatLabel: { type: Boolean, attribute: 'always-float-label' },
     invalid: { type: Boolean },
     errorMessage: { type: String, attribute: 'error-message' },
+    type: { type: String },
+    suggestions: { type: Array },
     _focused: { state: true },
   };
 
@@ -252,7 +266,8 @@ class WptInput extends LitElement {
 
   render() {
     const hasContent = !!this.value || this.value === 0;
-    const floating = this.alwaysFloatLabel || !!this.placeholder || hasContent;
+    const floating = this.alwaysFloatLabel || !!this.placeholder || hasContent
+      || NATIVE_PLACEHOLDER_TYPES.includes(this.type);
     const contentClasses = {
       'input-content': true,
       'label-is-floating': floating,
@@ -272,9 +287,12 @@ class WptInput extends LitElement {
             <label id="label" ?hidden=${!this.label} aria-hidden="true" for="input">${this.label}</label>
             <span class="input-element"><input id="input" aria-labelledby="label"
               aria-describedby=${this.errorMessage ? 'error' : nothing}
+              type=${this.type || nothing} list=${this.suggestions ? 'suggestions' : nothing}
               placeholder=${this.placeholder || nothing} ?autofocus=${this.hasAttribute('autofocus')}
               autocomplete="off" autocapitalize="none" autocorrect="off"
               .value=${live(this.value ?? '')} @input=${this._onInput}></span>
+            ${this.suggestions ? html`
+              <datalist id="suggestions">${this.suggestions.map(s => html`<option value=${s}></option>`)}</datalist>` : nothing}
           </div>
         </div>
         <div class=${classMap({ underline: true, ...state })}>
