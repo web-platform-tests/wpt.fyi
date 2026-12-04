@@ -200,6 +200,10 @@ suite('<wpt-runs>', () => {
       document.body.append(spacer);
       try {
         const el = await createRuns();
+        // Move the spacer below <wpt-runs> so the rotating cooldown animation
+        // of its bottom <wpt-spinner> cannot transiently expand scrollHeight
+        // while we check 1px before the end.
+        document.body.append(spacer);
         await new Promise(resolve => setTimeout(resolve, 300));
         assert.lengthOf(apiCalls(), 1, 'not while the end of the page is out of reach');
         const end = () => document.documentElement.scrollHeight - window.innerHeight;
