@@ -199,6 +199,49 @@ suite('<wpt-dialog>', () => {
       await waitUntil(() => !isDialogShown(dialog), 'the dialog should close');
       assert.isFalse(dialog.opened);
     });
+
+    test('reflects withBackdrop property so the dimmed backdrop applies', async() => {
+      const container = await basicDialog();
+      const dialog = container.querySelector('wpt-dialog');
+      dialog.withBackdrop = true;
+      await opened(dialog);
+      assert.isTrue(dialog.hasAttribute('with-backdrop'));
+      const box = dialogBox(dialog);
+      assert.isTrue(box.matches(':modal'));
+      await waitUntil(() => getComputedStyle(box, '::backdrop').opacity === '0.6', 'the backdrop fades in');
+      assert.equal(getComputedStyle(box, '::backdrop').backgroundColor, 'rgb(0, 0, 0)');
+    });
+  });
+
+  suite('disconnect cleanup', () => {
+    test('disconnecting an open dialog closes it and removes global listeners', async() => {
+      const container = await basicDialog();
+      const dialog = container.querySelector('wpt-dialog');
+      await opened(dialog);
+      const box = dialogBox(dialog);
+      assert.isTrue(box.open);
+
+      dialog.remove();
+      assert.isFalse(box.open);
+      document.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape', bubbles: true }));
+      document.body.click();
+      // If listeners had leaked, either event would have called close() and
+      // flipped dialog.opened to false.
+      assert.isTrue(dialog.opened);
+    });
+
+    test('disconnecting a with-backdrop dialog before its open frame does not throw', async() => {
+      const container = await basicDialog('with-backdrop');
+      const dialog = container.querySelector('wpt-dialog');
+      const box = dialogBox(dialog);
+      dialog.open();
+      await dialog.updateComplete;
+      dialog.remove();
+      await nextFrame();
+      await nextFrame();
+      assert.isFalse(box.open);
+      assert.isFalse(box.inert);
+    });
   });
 
   suite('look and layout', () => {
