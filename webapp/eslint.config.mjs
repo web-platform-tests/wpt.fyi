@@ -36,7 +36,6 @@ const polymerFiles = [
     "components/test-run.js",
     "components/test-runs-query-builder.js",
     "components/test-runs.js",
-    "components/test-search.js",
     "components/test/loading-state.test.js",
     "components/test/path.test.js",
     // Tests binding Polymer parents to Lit children; goes with polymer-notify.js.

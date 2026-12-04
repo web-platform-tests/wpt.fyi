@@ -1,4 +1,5 @@
-import { assert, fixtureSync, html } from '@open-wc/testing';
+import { assert, fixtureSync, html, waitUntil } from '@open-wc/testing';
+import sinon from 'sinon';
 import { AllBrowserNames } from '../product-info.js';
 import { TestSearch } from '../test-search.js';
 import { waitingOn } from './util/helpers.js';
@@ -1088,8 +1089,9 @@ suite('<test-search>', () => {
   });
 
   suite('tooltip', () => {
-    test('shows the Enter hint above the query while the query has focus', () => {
+    test('shows the Enter hint above the query while the query has focus', async() => {
       const search = fixtureSync(html`<test-search></test-search>`);
+      await search.updateComplete;
       const tooltip = search.shadowRoot.querySelector('wpt-tooltip');
       assert.equal(tooltip.position, 'top');
       assert.isTrue(tooltip.manualMode);
@@ -1100,5 +1102,177 @@ suite('<test-search>', () => {
       query.dispatchEvent(new FocusEvent('blur'));
       assert.isFalse(tooltip.matches(':popover-open'), 'hidden on blur');
     });
+  });
+});
+
+// The element's behavior, as wpt-app uses it. (The tests await updateComplete,
+// which Polymer elements don't have, so that they run on both.)
+suite('<test-search> element', () => {
+  let sandbox;
+
+  setup(() => {
+    sandbox = sinon.createSandbox();
+  });
+
+  teardown(() => {
+    sandbox.restore();
+  });
+
+  function input(el) {
+    return el.shadowRoot.querySelector('.query');
+  }
+
+  function options(el) {
+    return [...el.shadowRoot.querySelectorAll('datalist option')].map(o => o.getAttribute('value'));
+  }
+
+  function type(el, value) {
+    input(el).value = value;
+    input(el).dispatchEvent(new Event('input', { bubbles: true, composed: true }));
+  }
+
+  test('starts from its query attribute', async() => {
+    const el = fixtureSync(html`<test-search query="c"></test-search>`);
+    await el.updateComplete;
+    assert.equal(el.query, 'c');
+    assert.equal(el.queryInput, 'c');
+    assert.deepEqual(el.structuredQuery, { exists: [{ pattern: 'c' }] });
+    assert.equal(input(el).value, 'c');
+    assert.equal(input(el).placeholder, 'Search test files, like \'cors/allow-headers.htm\', then press <Enter>');
+    assert.deepEqual(options(el), []);
+  });
+
+  test('ignores setting query to the same value', async() => {
+    const el = fixtureSync(html`<test-search></test-search>`);
+    el.query = 'css';
+    await el.updateComplete;
+    const sq = el.structuredQuery;
+    el.queryInput = 'typing';
+    el.query = 'css';
+    assert.strictEqual(el.structuredQuery, sq);
+    assert.equal(el.queryInput, 'typing');
+  });
+
+  test('fires query-changed, query-input-changed and structured-query-changed', async() => {
+    const el = fixtureSync(html`<test-search></test-search>`);
+    await el.updateComplete;
+    const events = [];
+    for (const type of ['query-changed', 'query-input-changed', 'structured-query-changed']) {
+      el.addEventListener(type, e => events.push([type, e.detail.value, e.bubbles]));
+    }
+    el.query = 'dom';
+    await waitUntil(() => events.length === 3, 'three events');
+    assert.deepEqual(events.map(e => e[0]).sort(),
+      ['query-changed', 'query-input-changed', 'structured-query-changed']);
+    const byType = Object.fromEntries(events.map(e => [e[0], e]));
+    assert.equal(byType['query-changed'][1], 'dom');
+    assert.equal(byType['query-input-changed'][1], 'dom');
+    assert.strictEqual(byType['structured-query-changed'][1], el.structuredQuery);
+    assert.isTrue(events.every(e => !e[2]), 'they don\'t bubble');
+  });
+
+  test('shows the query in the box, and takes the typed query after half a second', async() => {
+    const el = fixtureSync(html`<test-search></test-search>`);
+    el.query = 'css';
+    await el.updateComplete;
+    assert.equal(input(el).value, 'css');
+    const clock = sandbox.useFakeTimers();
+    type(el, 'dom');
+    assert.equal(el.queryInput, 'dom');
+    assert.equal(el.query, 'css');
+    clock.tick(499);
+    assert.equal(el.query, 'css');
+    clock.tick(1);
+    assert.equal(el.query, 'dom');
+    assert.deepEqual(el.structuredQuery, { exists: [{ pattern: 'dom' }] });
+  });
+
+  test('commits the typed query on Enter, and stops Tab', async() => {
+    const el = fixtureSync(html`<test-search></test-search>`);
+    await el.updateComplete;
+    const commits = [];
+    el.addEventListener('commit', e => commits.push(e.detail));
+    input(el).focus();
+    type(el, 'cloneNode');
+    input(el).dispatchEvent(new KeyboardEvent('keyup', { keyCode: 13 }));
+    assert.deepEqual(commits, [{ query: 'cloneNode', structuredQuery: { exists: [{ pattern: 'cloneNode' }] } }]);
+    assert.isFalse(el.shadowRoot.activeElement === input(el));
+    const tab = new KeyboardEvent('keydown', { keyCode: 9, cancelable: true });
+    input(el).dispatchEvent(tab);
+    assert.isTrue(tab.defaultPrevented);
+    const other = new KeyboardEvent('keydown', { keyCode: 65, cancelable: true });
+    input(el).dispatchEvent(other);
+    assert.isFalse(other.defaultPrevented);
+  });
+
+  test('suggests matching test paths once the query or the paths change', async() => {
+    const el = fixtureSync(html`<test-search></test-search>`);
+    await el.updateComplete;
+    assert.deepEqual(options(el), []);
+    el.testPaths = new Set(['/css/a.html', '/dom/b.html', '/dom/nodes/c.html']);
+    el.query = 'dom';
+    await el.updateComplete;
+    assert.deepEqual(options(el), ['/dom/b.html', '/dom/nodes/c.html']);
+    el.query = 'chrome:p';
+    await el.updateComplete;
+    assert.deepEqual(options(el), ['chrome:pass', 'chrome:precondition_failed']);
+  });
+
+  test('reports a picked test path, but not a picked atom', async() => {
+    const el = fixtureSync(html`<test-search></test-search>`);
+    await el.updateComplete;
+    el.testPaths = new Set(['/dom/b.html']);
+    el.query = 'dom';
+    await el.updateComplete;
+    const picks = [];
+    el.addEventListener('autocomplete', e => picks.push(e.detail));
+    input(el).value = '/dom/b.html';
+    input(el).dispatchEvent(new Event('change'));
+    assert.deepEqual(picks, [{ path: '/dom/b.html' }]);
+    el.query = 'status';
+    await el.updateComplete;
+    input(el).value = 'status:';
+    input(el).dispatchEvent(new Event('change'));
+    assert.lengthOf(picks, 1);
+  });
+
+  test('clear() empties the query', async() => {
+    const el = fixtureSync(html`<test-search></test-search>`);
+    el.query = 'css';
+    await el.updateComplete;
+    el.clear();
+    assert.equal(el.query, '');
+    assert.equal(el.queryInput, '');
+    assert.isNull(el.structuredQuery);
+    await el.updateComplete;
+    assert.equal(input(el).value, '');
+  });
+
+  test('clear() empties the input even when cleared in the same turn after typing into an empty box', async() => {
+    const el = fixtureSync(html`<test-search></test-search>`);
+    await el.updateComplete;
+    // Mirrors selecting a datalist autocomplete entry on an empty box where
+    // <wpt-app> synchronously calls clear() before Lit renders the input value.
+    type(el, '/dom/b.html');
+    el.clear();
+    await el.updateComplete;
+    assert.equal(el.query, '');
+    assert.equal(el.queryInput, '');
+    assert.equal(input(el).value, '');
+  });
+
+  test('keeps cursor position when typing in the middle of the query', async() => {
+    const el = fixtureSync(html`<test-search></test-search>`);
+    el.query = 'ac';
+    await el.updateComplete;
+    const elInput = input(el);
+    elInput.focus();
+    elInput.value = 'abc';
+    elInput.setSelectionRange(2, 2);
+    elInput.dispatchEvent(new Event('input', { bubbles: true, composed: true }));
+    await el.updateComplete;
+    assert.equal(elInput.value, 'abc');
+    assert.equal(elInput.selectionStart, 2);
+    assert.equal(elInput.selectionEnd, 2);
   });
 });
