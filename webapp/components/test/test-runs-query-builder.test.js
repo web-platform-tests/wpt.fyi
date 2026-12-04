@@ -12,6 +12,21 @@ function typeInto(field, value) {
   input.dispatchEvent(new Event('input', { bubbles: true, composed: true }));
 }
 
+// The native input of a text field.
+function nativeInput(field) {
+  return field.inputElement ? field.inputElement.inputElement : field.shadowRoot.querySelector('input');
+}
+
+// The SHA field and its native input, which suggests SHAs from a datalist.
+function shaField(builder) {
+  return builder.shadowRoot.querySelector('[label="SHA"]')
+    || builder.shadowRoot.querySelector('input[list]').closest('paper-input-container');
+}
+
+function shaInput(builder) {
+  return builder.shadowRoot.querySelector('input[list]') || nativeInput(shaField(builder));
+}
+
 suite('TestRunsQueryBuilder', () => {
   let queryBuilder, sandbox;
 
@@ -247,9 +262,8 @@ suite('TestRunsQueryBuilder', () => {
   });
 
   suite('time range', () => {
-    const dateInputs = builder => Array.from(builder.shadowRoot.querySelectorAll('paper-input'))
-      .filter(p => p.label === 'From' || p.label === 'To')
-      .map(p => p.inputElement.inputElement);
+    const dateInputs = builder => Array.from(builder.shadowRoot.querySelectorAll('[label="From"], [label="To"]'))
+      .map(nativeInput);
     const enterDate = (input, value) => {
       input.value = value;
       input.dispatchEvent(new Event('input', { bubbles: true, composed: true }));
@@ -345,15 +359,24 @@ suite('TestRunsQueryBuilder', () => {
       const el = fixtureSync(html`<test-runs-query-builder show-time-range></test-runs-query-builder>`);
       await aTimeout(0);
       const controls = [
-        el.shadowRoot.querySelector('paper-input[type="date"]'),
+        el.shadowRoot.querySelector('[label="From"]'),
         el.shadowRoot.querySelector('#aligned-checkbox'),
         el.shadowRoot.querySelector('#master-checkbox'),
         el.shadowRoot.querySelector('[label="Labels"]'),
-        el.shadowRoot.querySelector('input[list="shas-datalist"]').closest('paper-input-container'),
+        shaField(el),
       ];
       for (const control of controls) {
         assertRowLook(control.parentElement, control.localName);
       }
+    });
+
+    test('shows the From and To fields 200px wide, 16px apart', async() => {
+      const el = fixtureSync(html`<test-runs-query-builder show-time-range></test-runs-query-builder>`);
+      await aTimeout(0);
+      const [from, to] = ['From', 'To'].map(label => el.shadowRoot.querySelector(`[label="${label}"]`));
+      assert.equal(getComputedStyle(from).width, '200px');
+      assert.equal(getComputedStyle(to).width, '200px');
+      assert.equal(to.getBoundingClientRect().left - from.getBoundingClientRect().right, 16);
     });
   });
 
@@ -364,6 +387,45 @@ suite('TestRunsQueryBuilder', () => {
       typeInto(field, 'foo, bar');
       assert.deepEqual(queryBuilder.labels, ['foo', 'bar']);
       assert.equal(field.value, 'foo, bar');
+    });
+
+    test('typing a SHA asks for the runs of that SHA, or the latest', async() => {
+      await aTimeout(10);
+      const input = shaInput(queryBuilder);
+      input.value = 'abcdef1234';
+      input.dispatchEvent(new Event('input', { bubbles: true, composed: true }));
+      assert.deepEqual(queryBuilder.shas, ['abcdef1234']);
+      assert.include(queryBuilder.query, 'sha=abcdef1234');
+      input.value = 'latest';
+      input.dispatchEvent(new Event('input', { bubbles: true, composed: true }));
+      assert.deepEqual(queryBuilder.shas, []);
+      assert.notInclude(queryBuilder.query, 'sha=');
+    });
+
+    test('the SHA field is labeled, and defaults to the latest', async() => {
+      await aTimeout(10);
+      const field = shaField(queryBuilder);
+      const label = queryBuilder.shadowRoot.querySelector('label[slot="label"]') || field.shadowRoot.querySelector('label');
+      assert.equal(label.textContent.trim(), 'SHA');
+      assert.equal(shaInput(queryBuilder).placeholder, '(Latest)');
+      assert.equal(shaInput(queryBuilder).value, '');
+    });
+
+    test('suggests up to 10 SHAs that start with what was typed', async() => {
+      // Only the SHAs given below: no more /api/shas answers.
+      queryBuilder.shasURLUpdated = () => {};
+      await aTimeout(100);
+      const options = () => [...shaInput(queryBuilder).list.options].map(o => o.value);
+      assert.deepEqual(options(), []);
+      const shas = [...Array(12).keys()].map(i => `abc${String(i).padStart(2, '0')}00000`);
+      queryBuilder.matchingSHAs = ['def0000000', ...shas];
+      await aTimeout(10);
+      assert.deepEqual(options(), ['def0000000', ...shas.slice(0, 9)]);
+      const input = shaInput(queryBuilder);
+      input.value = 'abc1';
+      input.dispatchEvent(new Event('input', { bubbles: true, composed: true }));
+      await aTimeout(10);
+      assert.deepEqual(options(), ['abc1000000', 'abc1100000']);
     });
 
     test('shows the labels in the Labels field', async() => {

@@ -6,7 +6,6 @@
 
 import '../node_modules/@polymer/iron-icons/iron-icons.js';
 import './wpt-button.js';
-import '../node_modules/@polymer/paper-input/paper-input.js';
 import '../node_modules/@polymer/polymer/lib/elements/dom-if.js';
 import '../node_modules/@polymer/polymer/lib/elements/dom-repeat.js';
 import { html } from '../node_modules/@polymer/polymer/polymer-element.js';
@@ -45,10 +44,10 @@ class TestRunsQueryBuilder extends WPTFlags(TestRunsUIQuery(PolymerElement)) {
         max-width: 180px;
         display: inline-block;
       }
-      paper-input[type="date"] {
+      wpt-input[type="date"] {
         width: 200px;
       }
-      paper-input[type="date"] + paper-input[type="date"] {
+      wpt-input[type="date"] + wpt-input[type="date"] {
         margin-left: 16px;
       }
       /* A row with paper-item's look: Roboto, at least 48px high. */
@@ -91,8 +90,8 @@ class TestRunsQueryBuilder extends WPTFlags(TestRunsUIQuery(PolymerElement)) {
     </div>
     <template is="dom-if" if="[[showTimeRange]]">
       <div class="item">
-        <paper-input type="date" label="From" value="{{fromISO}}"></paper-input>
-        <paper-input type="date" label="To" value="{{toISO}}"></paper-input>
+        <wpt-input type="date" label="From" value="{{fromISO}}"></wpt-input>
+        <wpt-input type="date" label="To" value="{{toISO}}"></wpt-input>
       </div>
     </template>
     <div class="item">
@@ -109,11 +108,9 @@ class TestRunsQueryBuilder extends WPTFlags(TestRunsUIQuery(PolymerElement)) {
       </wpt-input>
     </div>
     <div class="item">
-      <paper-input-container always-float-label>
-        <label slot="label">SHA</label>
-        <input name="os_version" placeholder="(Latest)" list="shas-datalist" value="{{ _sha::input }}" slot="input">
-        <datalist id="shas-datalist"></datalist>
-      </paper-input-container>
+      <wpt-input label="SHA" always-float-label placeholder="(Latest)" suggestions="[[shasAutocomplete]]"
+                 value="{{ _sha::input }}">
+      </wpt-input>
     </div>
     <br>
     <wpt-button raised id="add-button" onclick="[[addProduct]]">
@@ -156,9 +153,10 @@ class TestRunsQueryBuilder extends WPTFlags(TestRunsUIQuery(PolymerElement)) {
       matchingSHAs: {
         type: Array,
       },
+      // The SHAs that the SHA field suggests.
       shasAutocomplete: {
         type: Array,
-        observer: 'shasAutocompleteUpdated'
+        value: () => [],
       },
       canShowDiff: {
         type: Boolean,
@@ -268,16 +266,6 @@ class TestRunsQueryBuilder extends WPTFlags(TestRunsUIQuery(PolymerElement)) {
 
   shaUpdated(sha) {
     this.shas = this.computeIsLatest(sha) ? [] : [sha];
-  }
-
-  shasAutocompleteUpdated(shasAutocomplete) {
-    const datalist = this.shadowRoot.querySelector('datalist');
-    datalist.innerHTML = '';
-    for (const sha of shasAutocomplete) {
-      const option = document.createElement('option');
-      option.setAttribute('value', sha);
-      datalist.appendChild(option);
-    }
   }
 
   labelsUpdated(labels) {
