@@ -1,4 +1,5 @@
-import { assert, expect, fixtureSync, html } from '@open-wc/testing';
+import { assert, expect, fixtureSync, html, waitUntil } from '@open-wc/testing';
+import sinon from 'sinon';
 import '../test-runs.js';
 import { TestFileResults } from '../test-file-results.js';
 import { TEST_RUNS_DATA } from './util/helpers.js';
@@ -236,5 +237,61 @@ suite('TestFileResults', () => {
         assert.lengthOf(Array.from(screenshots.entries()), 3);
       });
     });
+  });
+});
+
+suite('TestFileResults loadData', () => {
+  // Result-file fetches wait until the test answers them; other fetches get an
+  // empty list.
+  let pending;
+
+  setup(() => {
+    pending = [];
+    sinon.stub(window, 'fetch').callsFake(url => {
+      url = `${url}`;
+      if (!url.startsWith('https://storage.googleapis.com/')) {
+        return Promise.resolve(new Response('[]'));
+      }
+      return new Promise(resolve => pending.push({url, resolve}));
+    });
+  });
+
+  teardown(() => {
+    sinon.restore();
+  });
+
+  // Answers the pending result-file fetches for the path with one subtest.
+  function respond(path, subtest) {
+    const answered = pending.filter(p => p.url.endsWith(path));
+    assert.isNotEmpty(answered, `a fetch for ${path}`);
+    pending = pending.filter(p => !answered.includes(p));
+    for (const p of answered) {
+      p.resolve(new Response(JSON.stringify({
+        status: 'OK',
+        subtests: [{name: subtest, status: 'PASS', message: null}],
+      })));
+    }
+  }
+
+  function subtestRows(el) {
+    return (el.resultsTable || []).slice(2);
+  }
+
+  test('keeps the newer test\'s results when an earlier load finishes last', async() => {
+    const el = fixtureSync(html`<test-file-results path="/a/first.html"></test-file-results>`);
+    // Two runs for the first test, then one run for the second test.
+    el.testRuns = [TEST_RUNS_DATA[0], TEST_RUNS_DATA[1]];
+    await waitUntil(() => pending.length === 2, 'the first test\'s results are fetched');
+    el.setProperties({path: '/a/second.html', testRuns: [TEST_RUNS_DATA[0]]});
+    await waitUntil(() => pending.length === 3, 'the second test\'s results are fetched');
+
+    respond('/a/second.html', 'second subtest');
+    await waitUntil(() => subtestRows(el).length === 1, 'the second test\'s results are shown');
+    respond('/a/first.html', 'first subtest');
+    // Let the first load finish.
+    await new Promise(resolve => setTimeout(resolve, 100));
+
+    assert.deepEqual(subtestRows(el).map(row => row.name), ['second subtest']);
+    assert.deepEqual(el.resultsTable.map(row => row.results.length), [1, 1, 1]);
   });
 });

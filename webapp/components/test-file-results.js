@@ -105,11 +105,17 @@ class TestFileResults extends WPTFlags(LoadingState(PathInfo(
   }
 
   async loadData(path, testRuns, structuredSearch) {
+    // Number the calls, so that results that arrive after a newer call
+    // started (e.g. when moving to the next test) are dropped.
+    const call = this._loadDataCall = (this._loadDataCall || 0) + 1;
     // Run a search query, including subtests, as well as fetching the results file.
     let [searchResults, resultsTable] = await Promise.all([
       this.fetchSearchResults(path, testRuns, structuredSearch),
       this.fetchTestFile(path, testRuns),
     ]);
+    if (call !== this._loadDataCall) {
+      return;
+    }
 
     this.resultsTable = this.filterResultsTableBySearch(path, resultsTable, searchResults);
   }
