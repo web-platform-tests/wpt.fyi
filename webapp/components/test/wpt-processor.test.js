@@ -539,10 +539,14 @@ suite('<wpt-processor>', () => {
       assert.equal(style.borderTopWidth, '0px');
       assert.equal(style.boxShadow, 'none');
       // Keyboard focus (focus from a script, with no mouse use, counts as
-      // keyboard focus) shows Vaadin's focus ring instead of an outline.
+      // keyboard focus) shows Vaadin's focus ring. The outline is
+      // transparent, so that it only shows in forced colors mode, which
+      // removes box shadows and gives outlines a visible color.
       button.focus();
-      assert.equal(getComputedStyle(button).outlineStyle, 'none');
       assert.equal(getComputedStyle(button).boxShadow, 'rgba(22, 118, 243, 0.5) 0px 0px 0px 2px');
+      assert.equal(getComputedStyle(button).outlineStyle, 'solid');
+      assert.equal(getComputedStyle(button).outlineWidth, '2px');
+      assert.equal(getComputedStyle(button).outlineColor, 'rgba(0, 0, 0, 0)');
     });
 
     test('lists every column with its visibility, as labeled checkboxes', async() => {
@@ -572,7 +576,86 @@ suite('<wpt-processor>', () => {
       const box = menu.getBoundingClientRect();
       assert.closeTo(box.top, button.bottom, 1);
       assert.closeTo(box.right, button.right, 1);
+      // Every column fits without scrolling.
+      assert.isAtMost(menu.scrollHeight, menu.clientHeight);
       await waitUntil(() => el.shadowRoot.activeElement === checkboxes[0], 'the first checkbox should be focused');
+    });
+
+    test('follows the button when the window is resized while it is open', async() => {
+      const el = await fixture(html`<wpt-processor></wpt-processor>`);
+      await rowsRendered(el, 2);
+      await openColumnMenu(el);
+      const button = $(el, '#select-columns');
+      const before = button.getBoundingClientRect().right;
+      el.style.width = '600px';
+      assert.isAbove(before - button.getBoundingClientRect().right, 50, 'the button should move');
+      window.dispatchEvent(new Event('resize'));
+      assert.closeTo(menu.getBoundingClientRect().right, button.getBoundingClientRect().right, 1);
+      assert.closeTo(menu.getBoundingClientRect().top, button.getBoundingClientRect().bottom, 1);
+
+      // Once closed, the menu no longer follows the button.
+      menu.hidePopover();
+      const right = menu.style.right;
+      el.style.width = '500px';
+      window.dispatchEvent(new Event('resize'));
+      assert.equal(menu.style.right, right);
+    });
+
+    test('scrolls when the window below the button is too short for it', async() => {
+      const space = window.innerHeight - 300;
+      const wrapper = await fixture(html`<div><div style="height: ${space}px"></div><wpt-processor></wpt-processor></div>`);
+      const el = wrapper.querySelector('wpt-processor');
+      await rowsRendered(el, 2);
+      const checkboxes = await openColumnMenu(el);
+      const button = $(el, '#select-columns').getBoundingClientRect();
+      const available = document.documentElement.clientHeight - button.bottom - 8;
+      assert.isAbove(available, 100);
+      const box = menu.getBoundingClientRect();
+      assert.closeTo(box.top, button.bottom, 1);
+      assert.closeTo(box.height, available, 1);
+      assert.equal(getComputedStyle(menu).overflowY, 'auto');
+      assert.isAbove(menu.scrollHeight, menu.clientHeight);
+      // The last checkbox can be scrolled into view.
+      checkboxes[checkboxes.length - 1].focus();
+      await waitUntil(() => menu.scrollTop > 0, 'the menu should scroll');
+    });
+
+    test('is an auto popover, which closes on a click outside it or on Escape', async() => {
+      const el = await fixture(html`<wpt-processor></wpt-processor>`);
+      await rowsRendered(el, 2);
+      await openColumnMenu(el);
+      assert.equal(menu.popover, 'auto');
+    });
+
+    test('closes when the focus moves out of it, as with Tab after the last checkbox', async() => {
+      const el = await fixture(html`<wpt-processor></wpt-processor>`);
+      await rowsRendered(el, 2);
+      const checkboxes = await openColumnMenu(el);
+      checkboxes[checkboxes.length - 1].focus();
+      const showAll = $(el, '#show-all');
+      showAll.focus();
+      await waitUntil(() => !isOpen(menu), 'menu should close');
+      assert.isTrue(el.shadowRoot.activeElement === showAll, '"Show all" should keep the focus');
+    });
+
+    test('stays open when the focus moves within it, to the button, or to nothing', async() => {
+      const el = await fixture(html`<wpt-processor></wpt-processor>`);
+      await rowsRendered(el, 2);
+      const checkboxes = await openColumnMenu(el);
+      const button = $(el, '#select-columns');
+      checkboxes[3].focus();
+      assert.isTrue(el.shadowRoot.activeElement === checkboxes[3]);
+      assert.isTrue(isOpen(menu), 'focus within the menu');
+      button.focus();
+      assert.isTrue(el.shadowRoot.activeElement === button);
+      assert.isTrue(isOpen(menu), 'focus on the button');
+      checkboxes[0].focus();
+      checkboxes[0].blur();
+      assert.isTrue(isOpen(menu), 'focus on nothing');
+      // The button still toggles the menu.
+      button.focus();
+      button.click();
+      await waitUntil(() => !isOpen(menu), 'menu should close');
     });
 
     test('shows the GitHub check run column when it is checked', async() => {
@@ -639,7 +722,7 @@ suite('<wpt-processor>', () => {
       checkboxes[2].focus();
       checkboxes[2].dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape', bubbles: true, composed: true, cancelable: true }));
       await waitUntil(() => !isOpen(menu), 'menu should close');
-      assert.equal(el.shadowRoot.activeElement, $(el, '#select-columns'));
+      assert.isTrue(el.shadowRoot.activeElement === $(el, '#select-columns'), 'the button should be focused');
     });
 
     test('the button toggles the menu', async() => {

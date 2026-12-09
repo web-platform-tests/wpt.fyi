@@ -109,10 +109,13 @@ class WPTProcessor extends ProductInfo(LoadingState(PolymerElement)) {
         accent-color: hsl(214, 90%, 52%);
       }
       /* The column menu opens below the "Select columns" button, aligned to
-         its right edge (see _positionColumnMenu). */
+         its right edge, and scrolls if the window is too short for it (see
+         _placeColumnMenu). */
       #column-menu {
         position: absolute;
         inset: auto;
+        box-sizing: border-box;
+        overflow-y: auto;
         margin: 0;
         padding: 4px;
         border: 0;
@@ -147,8 +150,11 @@ class WPTProcessor extends ProductInfo(LoadingState(PolymerElement)) {
         -webkit-tap-highlight-color: transparent;
         -webkit-font-smoothing: antialiased;
       }
+      /* The transparent outline does not show, except in forced colors mode,
+         which removes the box-shadow and gives the outline a visible color. */
       #select-columns:focus-visible {
         box-shadow: 0 0 0 2px hsla(214, 90%, 52%, 0.5);
+        outline: 2px solid transparent;
       }
       /* Shades for hover and press. */
       #select-columns::before,
@@ -227,7 +233,7 @@ class WPTProcessor extends ProductInfo(LoadingState(PolymerElement)) {
       <div id="before-grid">
         <p>Note: timestamps are displayed in your local timezone.</p>
         <button type="button" id="select-columns" aria-label="Select columns" popovertarget="column-menu"><span class="button-content"><span class="button-label"><wpt-icon icon="icons:menu"></wpt-icon></span></span></button>
-        <div id="column-menu" popover on-beforetoggle="_positionColumnMenu" on-toggle="_columnMenuToggled" on-keydown="_columnMenuKeyDown">
+        <div id="column-menu" popover on-beforetoggle="_positionColumnMenu" on-toggle="_columnMenuToggled" on-keydown="_columnMenuKeyDown" on-focusout="_columnMenuFocusOut">
           <template is="dom-repeat" items="[[columns]]">
             <label><input type="checkbox" checked="[[!item.hidden]]" on-change="_toggleColumn">[[item.header]]</label>
           </template>
@@ -292,6 +298,16 @@ class WPTProcessor extends ProductInfo(LoadingState(PolymerElement)) {
 
   static get is() {
     return 'wpt-processor';
+  }
+
+  constructor() {
+    super();
+    this._placeColumnMenu = this._placeColumnMenu.bind(this);
+  }
+
+  disconnectedCallback() {
+    window.removeEventListener('resize', this._placeColumnMenu);
+    super.disconnectedCallback();
   }
 
   static get properties() {
@@ -386,14 +402,30 @@ class WPTProcessor extends ProductInfo(LoadingState(PolymerElement)) {
     this.columns = this.columns.map(column => column.key === key ? { ...column, hidden } : column);
   }
 
+  // While the column menu is open, it follows the button when the window is
+  // resized.
   _positionColumnMenu(e) {
-    if (e.newState !== 'open') {
+    if (e.newState === 'open') {
+      this._placeColumnMenu();
+      window.addEventListener('resize', this._placeColumnMenu);
+    } else {
+      window.removeEventListener('resize', this._placeColumnMenu);
+    }
+  }
+
+  // Places the column menu below the button, aligned to its right edge, and
+  // limits its height to the space left in the window below the button.
+  _placeColumnMenu() {
+    const menu = this.shadowRoot.querySelector('#column-menu');
+    const button = this.shadowRoot.querySelector('#select-columns');
+    if (!menu || !button) {
       return;
     }
-    const button = this.shadowRoot.querySelector('#select-columns').getBoundingClientRect();
-    const menu = e.target;
-    menu.style.top = `${button.bottom + window.scrollY}px`;
-    menu.style.right = `${document.documentElement.clientWidth - button.right - window.scrollX}px`;
+    const box = button.getBoundingClientRect();
+    const viewport = document.documentElement;
+    menu.style.top = `${box.bottom + window.scrollY}px`;
+    menu.style.right = `${viewport.clientWidth - box.right - window.scrollX}px`;
+    menu.style.maxHeight = `${Math.max(viewport.clientHeight - box.bottom - 8, 100)}px`;
   }
 
   // Like the Vaadin context menu this replaces, moves the focus to the first
@@ -401,6 +433,19 @@ class WPTProcessor extends ProductInfo(LoadingState(PolymerElement)) {
   _columnMenuToggled(e) {
     if (e.newState === 'open') {
       e.target.querySelector('input').focus();
+    }
+  }
+
+  // Closes the menu when the focus moves out of it (e.g. with Tab), so that
+  // it does not cover the newly focused element. The menu stays open when the
+  // focus moves to the button, which toggles it, or to nothing, as when a
+  // label in the menu is clicked.
+  _columnMenuFocusOut(e) {
+    const menu = e.currentTarget;
+    const to = e.relatedTarget;
+    if (to && !menu.contains(to) && to !== this.shadowRoot.querySelector('#select-columns') &&
+        menu.matches(':popover-open')) {
+      menu.hidePopover();
     }
   }
 
