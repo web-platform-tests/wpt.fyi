@@ -50,6 +50,9 @@ class WptTabs extends LitElement {
       user-select: none;
       -webkit-tap-highlight-color: transparent;
     }
+    :host([hidden]) {
+      display: none !important;
+    }
     #tabsContainer {
       position: relative;
       height: 100%;
@@ -149,10 +152,16 @@ class WptTabs extends LitElement {
   disconnectedCallback() {
     super.disconnectedCallback();
     this._resizeObserver.disconnect();
+    clearTimeout(this._searchTimeout);
+    this._searchText = '';
   }
 
   firstUpdated() {
-    this._resizeObserver.observe(this.renderRoot.getElementById('tabsContent'));
+    // Lit still renders an element removed before its first render; it
+    // mustn't watch the size then (connectedCallback() does on reconnecting).
+    if (this.isConnected) {
+      this._resizeObserver.observe(this.renderRoot.getElementById('tabsContent'));
+    }
   }
 
   // Like paper-tabs when its tabs change.
@@ -204,6 +213,9 @@ class WptTabs extends LitElement {
     // the transition ends.
     const oldRect = old.getBoundingClientRect();
     const m = 5;
+    // If the bar is still shrinking to the previous tab, stretch it with the
+    // expand transition, not the contract one.
+    bar.classList.remove('contract');
     bar.classList.add('expand');
     if (this.tabs.indexOf(old) < this.tabs.indexOf(tab)) {
       this._positionBar(percent(tabRect.left + tabRect.width - oldRect.left) - m, this._left);

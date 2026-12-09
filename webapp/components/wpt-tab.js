@@ -44,6 +44,9 @@ class WptTab extends LitElement {
       font-family: 'Roboto', 'Noto', sans-serif;
       -webkit-font-smoothing: antialiased;
     }
+    :host([hidden]) {
+      display: none !important;
+    }
     :host(:focus) {
       outline: none;
     }

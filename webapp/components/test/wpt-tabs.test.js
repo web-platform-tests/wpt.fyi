@@ -127,6 +127,19 @@ suite('<wpt-tabs>', () => {
     assert.closeTo(barBox(el).width, third.width, 0.5);
   });
 
+  test('slides the bar with the expand transition when it is still shrinking', async() => {
+    const el = await threeTabs(0);
+    tabs(el)[2].click();
+    const ended = oneEvent(bar(el), 'transitionend');
+    bar(el).getAnimations().forEach(a => a.finish());
+    await ended;
+    assert.isTrue(bar(el).classList.contains('contract'));
+    tabs(el)[1].click();
+    assert.isTrue(bar(el).classList.contains('expand'));
+    assert.isFalse(bar(el).classList.contains('contract'));
+    assert.equal(getComputedStyle(bar(el)).transitionDuration, '0.15s');
+  });
+
   test('slides the bar to a tab on the left from 5% inside the new tab', async() => {
     const el = await threeTabs(2);
     tabs(el)[0].click();
@@ -147,6 +160,46 @@ suite('<wpt-tabs>', () => {
     await waitUntil(() => bar(el) && bar(el).style.transform, 'the bar is positioned');
     assert.deepEqual(tabs(el).map(t => t.selected), [false, true]);
     assert.closeTo(barBox(el).left, tabs(el)[1].getBoundingClientRect().left, 0.5);
+  });
+
+  test('does not watch its size after being removed before its first render', async() => {
+    const RealResizeObserver = window.ResizeObserver;
+    const watching = new Set();
+    window.ResizeObserver = class extends RealResizeObserver {
+      observe(target) {
+        watching.add(this);
+        super.observe(target);
+      }
+      disconnect() {
+        watching.delete(this);
+        super.disconnect();
+      }
+    };
+    try {
+      const el = document.createElement('wpt-tabs');
+      el.innerHTML = '<wpt-tab>One</wpt-tab><wpt-tab>Two</wpt-tab>';
+      const container = await fixture(html`<div style="width: 600px"></div>`);
+      container.append(el);
+      el.remove();
+      await el.updateComplete;
+      assert.equal(watching.size, 0);
+      container.append(el);
+      assert.equal(watching.size, 1);
+      el.remove();
+      assert.equal(watching.size, 0);
+    } finally {
+      window.ResizeObserver = RealResizeObserver;
+    }
+  });
+
+  test('hides itself and its tabs with the hidden attribute', async() => {
+    const el = await threeTabs(0);
+    tabs(el)[1].hidden = true;
+    assert.equal(getComputedStyle(tabs(el)[1]).display, 'none');
+    assert.equal(tabs(el)[1].getBoundingClientRect().width, 0);
+    assert.isAbove(tabs(el)[0].getBoundingClientRect().width, 0);
+    el.hidden = true;
+    assert.equal(getComputedStyle(el).display, 'none');
   });
 
   test('moves the bar without sliding when the tabs change size', async() => {
@@ -227,6 +280,18 @@ suite('<wpt-tabs>', () => {
       press(tabs(el)[0], 'i');
       await new Promise(resolve => setTimeout(resolve, 1100));
       press(tabs(el)[1], 't');
+      assert.isTrue(focused() === tabs(el)[2]);
+    });
+
+    test('forgets the typed name when removed from the page', async() => {
+      const el = await threeTabs(0);
+      tabs(el)[0].focus();
+      press(tabs(el)[0], 'i');
+      const parent = el.parentNode;
+      el.remove();
+      parent.append(el);
+      tabs(el)[0].focus();
+      press(tabs(el)[0], 't');
       assert.isTrue(focused() === tabs(el)[2]);
     });
 
