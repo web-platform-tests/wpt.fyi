@@ -550,13 +550,13 @@ suite('<wpt-dropdown>', () => {
       assert.closeTo(box.right, field.right, 0.01);
     });
 
-    test('limits its height to the window, keeping a 20px margin', async() => {
+    test('limits its height to end at the bottom of the window, like paper-dropdown-menu', async() => {
       const el = await createDropdown();
       el.style.position = 'fixed';
-      el.style.top = `${document.documentElement.clientHeight - 150}px`;
+      el.style.top = `${window.innerHeight - 150}px`;
       await openWithClick(el);
       const box = list(el).getBoundingClientRect();
-      assert.closeTo(box.bottom, document.documentElement.clientHeight - 20, 0.01);
+      assert.closeTo(box.bottom, window.innerHeight, 0.01);
       assert.equal(getComputedStyle(list(el)).overflowY, 'auto');
     });
 

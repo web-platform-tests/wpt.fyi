@@ -610,19 +610,19 @@ class WptDropdown extends PolymerNotify(LitElement) {
   // Places the list like paper-dropdown-menu's: its top 8px below the top of
   // the field, below the floating label, and its right edge at the field's
   // right edge. Like iron-fit-behavior, it narrows the list rather than move
-  // it past the window's left edge, and limits its height to the window,
-  // keeping a 20px margin at the bottom.
+  // it past the window's left edge, and limits its height so that it ends at
+  // the bottom of the window (window.innerHeight, as iron-fit-behavior uses).
   _position() {
     const listbox = this._listbox;
     if (!listbox.matches(':popover-open')) {
       return;
     }
     const field = this.getBoundingClientRect();
-    const viewportHeight = document.documentElement.clientHeight;
+    const viewportHeight = window.innerHeight;
     const top = field.top + 8;
     const content = this.shadowRoot.querySelector('#content');
     content.style.maxWidth = `${Math.max(0, field.right)}px`;
-    content.style.maxHeight = `${Math.max(0, viewportHeight - top - 20)}px`;
+    content.style.maxHeight = `${Math.max(0, viewportHeight - top)}px`;
     listbox.style.left = '0px';
     const width = listbox.getBoundingClientRect().width;
     listbox.style.left = `${Math.max(0, field.right - width)}px`;
