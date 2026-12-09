@@ -339,6 +339,50 @@ suite('<interop-dashboard>', () => {
     });
   });
 
+  suite('summary', () => {
+    function summary(el) {
+      return shadow(el).querySelector('interop-summary');
+    }
+
+    // The numbers in the summary's score bubbles: Interop, then each browser.
+    function summaryScores(el) {
+      return [...shadow(summary(el)).querySelectorAll('.score-number')].map(n => n.textContent.trim());
+    }
+
+    async function summaryScoresShown(el, expected) {
+      await waitUntil(
+        () => JSON.stringify(summaryScores(el)) === JSON.stringify(expected),
+        `expected summary scores ${expected}`, { timeout: 5000 });
+    }
+
+    test('passes the year, data, scores and view to the summary', async() => {
+      const el = await createDashboard();
+      const s = summary(el);
+      assert.equal(s.year, YEAR);
+      assert.strictEqual(s.dataManager, el.dataManager);
+      assert.strictEqual(s.scores, el.scores);
+      assert.isFalse(s.stable);
+      assert.isFalse(s.isMobileScoresView);
+      // Interop, Chrome/Edge, Firefox, Safari.
+      await summaryScoresShown(el, ['95', '99', '98', '97']);
+    });
+
+    test('shows the stable scores in the summary when Stable is clicked', async() => {
+      const el = await createDashboard();
+      await summaryScoresShown(el, ['95', '99', '98', '97']);
+      shadow(el).querySelector('#toggleStable').click();
+      assert.isTrue(summary(el).stable);
+      await summaryScoresShown(el, ['83', '97', '86', '95']);
+    });
+
+    test('passes the mobile view to the summary', async() => {
+      const el = await createDashboard('2024', 'mobile-view');
+      assert.isTrue(summary(el).isMobileScoresView);
+      // Interop, Chrome and Firefox; Safari iOS has no scores.
+      await summaryScoresShown(el, ['90', '91', '96', '--']);
+    });
+  });
+
   suite('stable and experimental', () => {
     function toggles(el) {
       return ['toggleStable', 'toggleExperimental'].map(id => shadow(el).querySelector(`#${id}`));
