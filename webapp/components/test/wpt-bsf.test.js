@@ -140,6 +140,11 @@ function chartsFor(el) {
   return charts.filter(chart => chart.container === container);
 }
 
+// How many times the element's chart has been drawn.
+function drawCount(el) {
+  return chartsFor(el).reduce((count, chart) => count + chart.draws.length, 0);
+}
+
 function lastDraw(el) {
   const elementCharts = chartsFor(el);
   if (!elementCharts.length) {
@@ -451,6 +456,31 @@ suite('<wpt-bsf>', () => {
       googleChart(el).dispatchEvent(new MouseEvent('mouseleave'));
       assert.deepEqual(values, [true, false]);
       assert.isFalse(el.isInteracting);
+    });
+
+    test('does not redraw the chart when the pointer enters or leaves it', async() => {
+      // A redraw would reset the chart's zoom.
+      const el = await createBSF();
+      await settled();
+      const draws = drawCount(el);
+
+      googleChart(el).dispatchEvent(new MouseEvent('mouseenter'));
+      await el.updateComplete;
+      await aTimeout(50);
+      assert.isTrue(el.isInteracting);
+      assert.equal(drawCount(el), draws);
+
+      googleChart(el).dispatchEvent(new MouseEvent('mouseleave'));
+      await el.updateComplete;
+      await aTimeout(50);
+      assert.isFalse(el.isInteracting);
+      assert.equal(drawCount(el), draws);
+    });
+
+    test('redraws the chart when its options change', async() => {
+      const el = await createBSF();
+      el.chartOptions = { ...el.chartOptions, height: 400 };
+      await waitUntil(() => lastDraw(el).options.height === 400, 'the chart is redrawn');
     });
 
     test('does not report pointer movement outside the chart', async() => {

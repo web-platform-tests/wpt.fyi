@@ -6,6 +6,7 @@
 
 import '../node_modules/@google-web-components/google-chart/google-chart.js';
 import { LitElement, css, html, nothing } from 'lit';
+import { guard } from 'lit/directives/guard.js';
 import { LitLoadingState } from './loading-state.js';
 import './wpt-button.js';
 
@@ -72,6 +73,9 @@ class WPTBSF extends LitLoadingState(LitElement) {
   `;
 
   render() {
+    // <google-chart> redraws whenever its options are set, even to the same
+    // object, and a redraw resets the zoom. So only set them when they change,
+    // not each time this re-renders (e.g. when the pointer enters the chart).
     return html`
       <div class="bsf">
         <div class="left">
@@ -92,7 +96,7 @@ class WPTBSF extends LitLoadingState(LitElement) {
         <google-chart type="line"
                       class="chart"
                       .data=${this.data}
-                      .options=${this.chartOptions}
+                      .options=${guard([this.chartOptions], () => this.chartOptions)}
                       @mouseenter=${this.enterChart}
                       @mouseleave=${this.exitChart}></google-chart>
       </div>
