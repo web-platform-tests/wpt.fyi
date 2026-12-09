@@ -85,14 +85,12 @@ suite('wpt-permalinks', () => {
       const copy = [...dialog().querySelectorAll('wpt-button')].find(b => b.textContent.trim() === 'Copy link');
       expect(permalinks.shadowRoot.activeElement).to.equal(copy);
       // The tabs' selection bar is placed as soon as the dialog shows.
-      const tabs = dialog().querySelector('paper-tabs');
-      if (tabs) {
-        const bar = tabs.shadowRoot.querySelector('#selectionBar').getBoundingClientRect();
-        const tab = tabs.querySelector('.iron-selected').getBoundingClientRect();
-        expect(bar.width).to.be.above(0);
-        expect(Math.abs(bar.left - tab.left)).to.be.below(1);
-        expect(Math.abs(bar.width - tab.width)).to.be.below(1);
-      }
+      const tabs = dialog().querySelector('wpt-tabs');
+      const bar = tabs.shadowRoot.querySelector('#selectionBar').getBoundingClientRect();
+      const tab = tabs.selectedTab.getBoundingClientRect();
+      expect(bar.width).to.be.above(0);
+      expect(Math.abs(bar.left - tab.left)).to.be.below(1);
+      expect(Math.abs(bar.width - tab.width)).to.be.below(1);
       // Centered in the window (again once the web fonts have loaded).
       const centered = () => {
         const box = dialogBox(dialog()).getBoundingClientRect();
@@ -106,18 +104,15 @@ suite('wpt-permalinks', () => {
     });
 
     test('places the tabs\' selection bar under the selected tab when it opens', async() => {
-      const tabs = dialog().querySelector('paper-tabs');
-      if (!tabs) {
-        return;
-      }
+      const tabs = dialog().querySelector('wpt-tabs');
       // As on the page, the tabs select their tab while the dialog is closed
       // and they have no size.
-      await waitUntil(() => tabs.selectedItem, 'a tab is selected');
+      await waitUntil(() => tabs.selectedTab, 'a tab is selected');
       await new Promise(resolve => setTimeout(resolve, 100));
       permalinks.open();
       await waitUntil(() => isDialogShown(dialog()), 'the dialog opens');
       const bar = tabs.shadowRoot.querySelector('#selectionBar').getBoundingClientRect();
-      const tab = tabs.selectedItem.getBoundingClientRect();
+      const tab = tabs.selectedTab.getBoundingClientRect();
       expect(bar.width).to.be.above(0);
       expect(Math.abs(bar.left - tab.left)).to.be.below(1);
       expect(Math.abs(bar.width - tab.width)).to.be.below(1);
