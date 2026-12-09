@@ -14,6 +14,17 @@ async function opened(dialog) {
   await waitUntil(() => isDialogShown(dialog), 'the dialog should open');
 }
 
+// Presses the pointer on an element, as far as the dialog can tell.
+function pointerDown(target, init = {}) {
+  target.dispatchEvent(new PointerEvent('pointerdown', { bubbles: true, composed: true, ...init }));
+}
+
+// A click made with the pointer, which goes to the element that both the
+// press and the release were on.
+function pointerClick(target, init = {}) {
+  target.dispatchEvent(new MouseEvent('click', { bubbles: true, composed: true, detail: 1, ...init }));
+}
+
 function basicDialog(attrs = '') {
   return fixture(`
     <div>
@@ -126,6 +137,29 @@ suite('<wpt-dialog>', () => {
       assert.equal(clicks, 2);
       assert.isFalse(dialog.opened);
     });
+
+    test('a click with the pointer pressed outside closes it', async() => {
+      const container = await basicDialog();
+      const dialog = container.querySelector('wpt-dialog');
+      await opened(dialog);
+      const outside = container.querySelector('#outside');
+      pointerDown(outside);
+      pointerClick(outside);
+      await waitUntil(() => !isDialogShown(dialog), 'the dialog should close');
+    });
+
+    test('pressing in it and releasing outside keeps it open', async() => {
+      const container = await basicDialog();
+      const dialog = container.querySelector('wpt-dialog');
+      await opened(dialog);
+      // E.g. when selecting text in it: the click goes to what has both the
+      // dialog and where the pointer was released.
+      pointerDown(dialog.querySelector('#content'));
+      pointerClick(container);
+      await nextFrame();
+      assert.isTrue(dialog.opened);
+      assert.isTrue(isDialogShown(dialog));
+    });
   });
 
   suite('focus', () => {
@@ -180,6 +214,28 @@ suite('<wpt-dialog>', () => {
       await waitUntil(() => !isDialogShown(dialog), 'the dialog should close');
     });
 
+    test('a click with the pointer pressed on the backdrop closes it', async() => {
+      const container = await basicDialog('with-backdrop');
+      const dialog = container.querySelector('wpt-dialog');
+      await opened(dialog);
+      const box = dialogBox(dialog);
+      pointerDown(box, { clientX: 2, clientY: 2 });
+      pointerClick(box, { clientX: 2, clientY: 2 });
+      await waitUntil(() => !isDialogShown(dialog), 'the dialog should close');
+    });
+
+    test('pressing in the dialog and releasing on the backdrop keeps it open', async() => {
+      const container = await basicDialog('with-backdrop');
+      const dialog = container.querySelector('wpt-dialog');
+      await opened(dialog);
+      const box = dialogBox(dialog);
+      pointerDown(dialog.querySelector('#content'));
+      pointerClick(box, { clientX: 2, clientY: 2 });
+      await nextFrame();
+      assert.isTrue(dialog.opened);
+      assert.isTrue(isDialogShown(dialog));
+    });
+
     test('a click in the dialog keeps it open', async() => {
       const container = await basicDialog('with-backdrop');
       const dialog = container.querySelector('wpt-dialog');
@@ -228,6 +284,19 @@ suite('<wpt-dialog>', () => {
       // If listeners had leaked, either event would have called close() and
       // flipped dialog.opened to false.
       assert.isTrue(dialog.opened);
+    });
+
+    test('an open dialog that is removed and put back shows again', async() => {
+      const container = await basicDialog();
+      const dialog = container.querySelector('wpt-dialog');
+      await opened(dialog);
+      dialog.remove();
+      container.append(dialog);
+      await waitUntil(() => isDialogShown(dialog), 'the dialog should show again');
+      // And it closes as before.
+      container.querySelector('#outside').click();
+      await waitUntil(() => !isDialogShown(dialog), 'the dialog should close');
+      assert.isFalse(dialog.opened);
     });
 
     test('disconnecting a with-backdrop dialog before its open frame does not throw', async() => {

@@ -142,6 +142,9 @@ class WptDialog extends LitElement {
         this.close();
       }
     };
+    this._onDocumentPointerDown = e => {
+      this._downOutside = this._isOutside(e);
+    };
     this._onDocumentClick = e => this._onOutsideClick(e);
     this._onResize = () => this._deferFit();
     this._resizeObserver = new ResizeObserver(() => this._deferFit());
@@ -162,6 +165,15 @@ class WptDialog extends LitElement {
 
   close() {
     this.opened = false;
+  }
+
+  // Like paper-dialog, an open dialog that is removed from the page and put
+  // back shows again.
+  connectedCallback() {
+    super.connectedCallback();
+    if (this.opened && !this._shown) {
+      this.requestUpdate('opened', false);
+    }
   }
 
   disconnectedCallback() {
@@ -215,7 +227,9 @@ class WptDialog extends LitElement {
         // Fit it again when its size changes, e.g. when a web font loads or
         // its content changes.
         this._resizeObserver.observe(dialog);
+        this._downOutside = false;
         document.addEventListener('keydown', this._onDocumentKeyDown, true);
+        document.addEventListener('pointerdown', this._onDocumentPointerDown, true);
         document.addEventListener('click', this._onDocumentClick, true);
         window.addEventListener('resize', this._onResize);
       });
@@ -233,6 +247,7 @@ class WptDialog extends LitElement {
     cancelAnimationFrame(this._fitFrame);
     this._resizeObserver.disconnect();
     document.removeEventListener('keydown', this._onDocumentKeyDown, true);
+    document.removeEventListener('pointerdown', this._onDocumentPointerDown, true);
     document.removeEventListener('click', this._onDocumentClick, true);
     window.removeEventListener('resize', this._onResize);
   }
@@ -267,18 +282,30 @@ class WptDialog extends LitElement {
     }
   }
 
-  // A click outside the dialog closes it. In a modal dialog, a click on the
-  // backdrop is a click on the <dialog>, outside its box.
+  // Whether the event is outside the dialog. In a modal dialog, an event on
+  // the backdrop is an event on the <dialog>, outside its box.
+  _isOutside(e) {
+    const path = e.composedPath();
+    if (!path.includes(this)) {
+      return true;
+    }
+    if (path[0] !== this._dialog) {
+      return false;
+    }
+    const box = this._dialog.getBoundingClientRect();
+    return e.clientX < box.left || e.clientX > box.right ||
+        e.clientY < box.top || e.clientY > box.bottom;
+  }
+
+  // A click outside the dialog closes it, unless the pointer was pressed in
+  // the dialog and released outside (e.g. when selecting text), which
+  // paper-dialog didn't take as a click outside either. Clicks without a
+  // pointer (detail 0), e.g. from the keyboard, close it too.
   _onOutsideClick(e) {
-    const dialog = this._dialog;
-    if (!e.composedPath().includes(this)) {
+    const downOutside = this._downOutside;
+    this._downOutside = false;
+    if ((e.detail === 0 || downOutside) && this._isOutside(e)) {
       this.close();
-    } else if (e.composedPath()[0] === dialog) {
-      const box = dialog.getBoundingClientRect();
-      if (e.clientX < box.left || e.clientX > box.right ||
-          e.clientY < box.top || e.clientY > box.bottom) {
-        this.close();
-      }
     }
   }
 
