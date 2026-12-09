@@ -456,6 +456,24 @@ suite('<wpt-metadata>', () => {
       await appFixture.updateComplete;
       assert.equal(barSubtestMap['a'], 'https://bug1');
     });
+    test('works out whether path is a subfolder once, not for each test', async() => {
+      // pathIsASubfolder parses path as a URL each time it is read, and
+      // /api/metadata has tens of thousands of tests.
+      const tests = Array.from({ length: 100 }, (_, i) => `/foo/t${i}.html`);
+      const allTests = [...tests, '/foobar/a.html'];
+      appFixture.searchResults = allTests.map(test => ({ test }));
+      appFixture.pendingMetadata = {};
+      appFixture.mergedMetadata = Object.fromEntries(
+        allTests.map(test => [test, [{ url: 'bug1', product: 'chrome' }]]));
+      appFixture.path = '/foo';
+      await appFixture.updateComplete;
+      const spy = sinon.spy(appFixture, 'computePathIsASubfolder');
+      const displayed = appFixture.computeDisplayedMetadata(
+        appFixture.path, appFixture.metadata, appFixture.testResultSet);
+      assert.equal(spy.callCount, 1);
+      // /foobar/a.html isn't in the /foo folder.
+      assert.deepEqual(displayed.map(node => node.test), tests);
+    });
   });
 });
 

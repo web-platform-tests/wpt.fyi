@@ -284,7 +284,10 @@ class WPTMetadata extends LitPathInfo(LitLoadingState(LitElement)) {
     let metadataMap = {};
     let labelMap = {};
     let displayedMetadata = [];
-    for (const test of Object.keys(metadata).filter(k => this.shouldShowMetadata(k, path, testResultSet))) {
+    // Read pathIsASubfolder (which parses path as a URL) once, not for each
+    // of the (tens of thousands of) tests.
+    const pathIsASubfolder = this.pathIsASubfolder;
+    for (const test of Object.keys(metadata).filter(k => this.shouldShowMetadata(k, path, testResultSet, pathIsASubfolder))) {
       const seenProductURLs = new Set();
       for (const link of metadata[test]) {
         if (link.url === '') {
@@ -372,9 +375,9 @@ class WPTMetadata extends LitPathInfo(LitLoadingState(LitElement)) {
     this.shadowRoot.querySelector('#metadata-collapsible').opened = true;
   }
 
-  shouldShowMetadata(metadataTestName, path, testResultSet) {
+  shouldShowMetadata(metadataTestName, path, testResultSet, pathIsASubfolder = this.pathIsASubfolder) {
     let curPath = path;
-    if (this.pathIsASubfolder) {
+    if (pathIsASubfolder) {
       curPath = curPath + '/';
     }
 
