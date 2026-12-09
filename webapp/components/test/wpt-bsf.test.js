@@ -140,6 +140,11 @@ function chartsFor(el) {
   return charts.filter(chart => chart.container === container);
 }
 
+// How many times the element's chart has been drawn.
+function drawCount(el) {
+  return chartsFor(el).reduce((count, chart) => count + chart.draws.length, 0);
+}
+
 function lastDraw(el) {
   const elementCharts = chartsFor(el);
   if (!elementCharts.length) {
@@ -282,6 +287,23 @@ suite('<wpt-bsf>', () => {
       assert.equal(link.getAttribute('href'),
         'https://github.com/web-platform-tests/wpt/commit/203c34855f6871d6e55eaf7b55b50dad563f781f');
       assert.equal(link.getAttribute('target'), '_blank');
+    });
+
+    test('counts the request as loading, and leaves the last update empty until it ends', async() => {
+      let respond;
+      window.fetch.callsFake(input => new Promise(resolve => {
+        respond = () => resolve(serveBSF(new URL(String(input), window.location.href)));
+      }));
+      const el = await fixture(html`<wpt-bsf></wpt-bsf>`);
+      assert.strictEqual(el.loadingCount, 1);
+      assert.isTrue(el.isLoading);
+      assert.equal(lastUpdateLink(el).textContent.trim(), '');
+      assert.isFalse(lastUpdateLink(el).hasAttribute('href'));
+      respond();
+      await chartShows(el, EXPERIMENTAL_TABLE);
+      assert.strictEqual(el.loadingCount, 0);
+      assert.isFalse(el.isLoading);
+      assert.equal(lastUpdateLink(el).textContent.trim(), '203c34855f');
     });
 
     test('selects the Experimental channel and the WPT test scope', async() => {
@@ -436,6 +458,31 @@ suite('<wpt-bsf>', () => {
       assert.isFalse(el.isInteracting);
     });
 
+    test('does not redraw the chart when the pointer enters or leaves it', async() => {
+      // A redraw would reset the chart's zoom.
+      const el = await createBSF();
+      await settled();
+      const draws = drawCount(el);
+
+      googleChart(el).dispatchEvent(new MouseEvent('mouseenter'));
+      await el.updateComplete;
+      await aTimeout(50);
+      assert.isTrue(el.isInteracting);
+      assert.equal(drawCount(el), draws);
+
+      googleChart(el).dispatchEvent(new MouseEvent('mouseleave'));
+      await el.updateComplete;
+      await aTimeout(50);
+      assert.isFalse(el.isInteracting);
+      assert.equal(drawCount(el), draws);
+    });
+
+    test('redraws the chart when its options change', async() => {
+      const el = await createBSF();
+      el.chartOptions = { ...el.chartOptions, height: 400 };
+      await waitUntil(() => lastDraw(el).options.height === 400, 'the chart is redrawn');
+    });
+
     test('does not report pointer movement outside the chart', async() => {
       const el = await createBSF();
       const listener = sinon.spy();
@@ -476,6 +523,16 @@ suite('<wpt-bsf>', () => {
           localStorage.setItem(flag, savedFlags[i]);
         }
       });
+    });
+
+    test('gets isInteracting from wpt-app', async() => {
+      const app = await fixture(html`<wpt-app path="/"></wpt-app>`);
+      await waitUntil(() => app.shadowRoot.querySelector('wpt-bsf'), 'wpt-app shows <wpt-bsf>');
+      const el = app.shadowRoot.querySelector('wpt-bsf');
+      app.isInteracting = true;
+      assert.isTrue(el.isInteracting);
+      app.isInteracting = false;
+      assert.isFalse(el.isInteracting);
     });
 
     test('tells wpt-app while the pointer is over the chart', async() => {
