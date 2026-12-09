@@ -19,73 +19,84 @@ The schema for the testRun property is as follows:
 
 See models.go for more details.
 */
-import './wpt-tooltip.js';
-import '../node_modules/@polymer/polymer/lib/elements/dom-if.js';
-import { html, PolymerElement } from '../node_modules/@polymer/polymer/polymer-element.js';
+import { LitElement, css, html } from 'lit';
 import './display-logo.js';
 import { ProductInfo } from './product-info.js';
-import { WPTFlags } from './wpt-flags.js';
+import { LitWPTFlags } from './wpt-flags.js';
+import './wpt-tooltip.js';
 
-class TestRun extends WPTFlags(ProductInfo(PolymerElement)) {
-  static get template() {
+// A value as a Polymer text binding shows it: nothing for undefined or null.
+function text(value) {
+  return value === undefined || value === null ? '' : value;
+}
+
+// Each line is one text node, as in the Polymer template, so the text is laid
+// out the same way.
+class TestRun extends LitWPTFlags(ProductInfo(LitElement)) {
+  static styles = css`
+    a {
+      text-decoration: none;
+      color: #0d5de6;
+      font-family: monospace;
+    }
+    a:hover {
+      cursor: pointer;
+      color: #226ff3;
+    }
+    .revision {
+      font-size: 14px;
+    }
+    .github {
+      display: flex;
+      align-items: center;
+      justify-content: center;
+    }
+    .github img {
+      margin-right: 8px;
+      width: 16px;
+      height: 16px;
+    }
+  `;
+
+  render() {
+    const testRun = this.testRun;
+    // Like the Polymer template's bindings, the details wait for a run.
+    const isDiff = testRun && testRun.browser_name !== undefined && testRun.browser_name !== null
+      ? this.isDiff(testRun.browser_name)
+      : undefined;
     return html`
-    <style>
-      a {
-        text-decoration: none;
-        color: #0d5de6;
-        font-family: monospace;
-      }
-      a:hover {
-        cursor: pointer;
-        color: #226ff3;
-      }
-      .revision {
-        font-size: 14px;
-      }
-      .github {
-        display: flex;
-        align-items: center;
-        justify-content: center;
-      }
-      .github img {
-        margin-right: 8px;
-        width: 16px;
-        height: 16px;
-      }
-    </style>
-
     <div>
-      <display-logo product="[[testRun]]"
-                    show-source="[[showSource]]"
-                    show-platform="[[showPlatform]]"
-                    overlap="[[overlap]]"
-                    small="[[small]]">
+      <display-logo .product=${testRun}
+                    .showSource=${this.showSource}
+                    .showPlatform=${this.showPlatform}
+                    .overlap=${this.overlap}
+                    .small=${this.small}>
       </display-logo>
 
-      <template is="dom-if" if="[[!small]]">
-        <div>{{displayName(testRun.browser_name)}} {{shortVersion(testRun.browser_name, testRun.browser_version)}}</div>
-        <template is="dom-if" if="{{ !isDiff(testRun.browser_name) }}">
-          <div>{{displayName(testRun.os_name)}} {{testRun.os_version}}</div>
-          <a class="github" href="https://github.com/web-platform-tests/wpt/commit/[[testRun.revision]]">
+      ${this.small ? '' : html`
+        <div>${testRun ? `${text(this.displayName(testRun.browser_name))} ${text(this.shortVersion(testRun.browser_name, testRun.browser_version))}` : ' '}</div>
+        ${isDiff === false ? html`
+          <div>${`${text(this.displayName(testRun.os_name))} ${text(testRun.os_version)}`}</div>
+          <a class="github" href="https://github.com/web-platform-tests/wpt/commit/${testRun.revision}">
             <img src="/static/github.svg" alt="GitHub logo">
-            [[sevenCharSHA(testRun.revision)]]
+            ${this.sevenCharSHA(testRun.revision)}
           </a>
-          <div>{{dateFormat(testRun.time_start)}}</div>
-        </template>
-      </template>
+          <div>${testRun.time_start !== undefined ? this.dateFormat(testRun.time_start) : ''}</div>
+        ` : ''}
+      `}
 
       <wpt-tooltip offset="0">
-        <template is="dom-if" if="[[ !isDiff(testRun.browser_name) ]]">
-          [[displayName(testRun.browser_name)]] [[testRun.browser_version]]<br>
-          Platform: [[displayName(testRun.os_name)]] [[displaySource(testRun)]]<br>
-          Labels: [[displayLabels(testRun.labels)]]<br>
-          Started [[timeFormat(testRun.time_start)]] [[timeTaken(testRun)]]<br>
-          [[moreTooltip(testRun)]]
-        </template>
-        <template is="dom-if" if="[[ isDiff(testRun.browser_name) ]]">
+        ${isDiff === false ? html`
+          ${`${text(this.displayName(testRun.browser_name))} ${text(testRun.browser_version)}`}<br>
+          ${`Platform: ${text(this.displayName(testRun.os_name))} ${text(this.displaySource(testRun))}`}<br>
+          ${`Labels: ${this.displayLabels(testRun.labels)}`}<br>
+          ${`Started ${testRun.time_start !== undefined ? this.timeFormat(testRun.time_start) : ''} ${this.timeTaken(testRun)}`}<br>
+          ${this.moreTooltip(testRun)}
+        ` : ''}
+        ${isDiff === true ? html`
           diff numbers are for:<br>
           [newly passing] / [newly failing] / [total count delta]
-        </template>
+        ` : ''}
       </wpt-tooltip>
     </div>
 `;
@@ -95,26 +106,33 @@ class TestRun extends WPTFlags(ProductInfo(PolymerElement)) {
     return 'test-run';
   }
 
-  static get properties() {
-    return {
-      testRun: {
-        type: Object,
-      },
-      small: {
-        type: Boolean,
-        value: false,
-      },
-      showSource: {
-        type: Boolean,
-        value: false
-      },
-      showPlatform: {
-        type: Boolean,
-        value: false
-      },
-      // Whether to overlap the platform/browser/source icons a little.
-      overlap: Boolean,
-    };
+  static properties = {
+    testRun: {
+      type: Object,
+      attribute: 'test-run',
+    },
+    small: {
+      type: Boolean,
+    },
+    showSource: {
+      type: Boolean,
+      attribute: 'show-source',
+    },
+    showPlatform: {
+      type: Boolean,
+      attribute: 'show-platform',
+    },
+    // Whether to overlap the platform/browser/source icons a little.
+    overlap: {
+      type: Boolean,
+    },
+  };
+
+  constructor() {
+    super();
+    this.small = false;
+    this.showSource = false;
+    this.showPlatform = false;
   }
 
   dateFormat(isoDate) {
