@@ -4,10 +4,14 @@ updates:
   directory: "/results-processor"
   schedule:
     interval: "weekly"
+  cooldown:
+    default-days: 14
 - package-ecosystem: "gomod"
   directory: "/"
   schedule:
     interval: "weekly"
+  cooldown:
+    default-days: 14
   ignore:
   # https://github.com/web-platform-tests/wpt.fyi/commit/e52c7487ac4257ba39f8f081782a6443e9fd6a79
   - dependency-name: "google.golang.org/genproto"
@@ -15,6 +19,8 @@ updates:
   directory: "/webapp"
   schedule:
     interval: "weekly"
+  cooldown:
+    default-days: 21
   ignore:
   # https://github.com/web-platform-tests/wpt.fyi/commit/9b99cfd70568dc8d991d2b13ad9c5aec53c390a6
   - dependency-name: "@vaadin/vaadin-grid"
@@ -24,6 +30,8 @@ updates:
   directory: "/webdriver"
   schedule:
     interval: "weekly"
+  cooldown:
+    default-days: 21
   ignore:
   # https://github.com/web-platform-tests/wpt.fyi/commit/9b99cfd70568dc8d991d2b13ad9c5aec53c390a6
   - dependency-name: "@vaadin/vaadin-grid"
@@ -33,6 +41,8 @@ updates:
   directory: "/results-processor"
   schedule:
     interval: "weekly"
+  cooldown:
+    default-days: 7
   # Results Processor Docker image should ignore major and minor updates to Docker Python Image
   # There may be deprecations moving between minor vesrions that we need to
   # test.
@@ -45,6 +55,8 @@ updates:
   directory: "/"
   schedule:
     interval: "weekly"
+  cooldown:
+    default-days: 7
   # Webapp/Developer Docker image should ignore major and minor updates to Docker Go Image.
   # Go versions are backwards compatible but we want to stay with the
   # major.minor version supported by App Engine Standard. That should be
@@ -58,6 +70,8 @@ updates:
   directory: "/api/query/cache/service"
   schedule:
     interval: "weekly"
+  cooldown:
+    default-days: 7
   # Searchcache Docker image should ignore major and minor updates to Docker Go Image
   # Searchcache follows the bring-your-own-container paradigm because it uses
   # App Engine Flex. While we could use the latest version, we want this Go
@@ -72,6 +86,8 @@ updates:
   directory: "/webapp/web"
   schedule:
     interval: "weekly"
+  cooldown:
+    default-days: 7
   # Webapp Docker image should ignore major and minor updates to Docker Go Image.
   # Allow Dependabot to update the nginx runtime image across minor/patch versions.
   ignore:
