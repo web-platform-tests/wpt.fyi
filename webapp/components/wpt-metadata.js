@@ -5,46 +5,42 @@
  */
 
 import './wpt-button.js';
-import '../node_modules/@polymer/polymer/lib/elements/dom-if.js';
-import '../node_modules/@polymer/polymer/lib/elements/dom-repeat.js';
-import {
-  html,
-  PolymerElement
-} from '../node_modules/@polymer/polymer/polymer-element.js';
-import { LoadingState } from './loading-state.js';
-import { PathInfo } from './path.js';
+import { LitElement, css, html, nothing } from 'lit';
+import { LitLoadingState } from './loading-state.js';
+import { LitPathInfo } from './path.js';
 import { ProductInfo } from './product-info.js';
 import './wpt-collapse.js';
 import './wpt-icon.js';
 
-class WPTMetadataNode extends ProductInfo(PolymerElement) {
-  static get template() {
-    return html`
-      <style>
-        img.browser {
-          height: 16px;
-          width: 16px;
-          position: relative;
-          top: 2px;
-        }
-        img.bug {
-          margin-right: 16px;
-          height: 24px;
-          width: 24px;
-        }
-        .metadataNode {
-          display: flex;
-          align-items: center;
-          margin-bottom: 4px;
-        }
+class WPTMetadataNode extends ProductInfo(LitElement) {
+  static styles = css`
+    img.browser {
+      height: 16px;
+      width: 16px;
+      position: relative;
+      top: 2px;
+    }
+    img.bug {
+      margin-right: 16px;
+      height: 24px;
+      width: 24px;
+    }
+    .metadataNode {
+      display: flex;
+      align-items: center;
+      margin-bottom: 4px;
+    }
+  `;
 
-      </style>
+  render() {
+    const node = this.metadataNode;
+    return html`
       <div class="metadataNode">
         <wpt-icon class="bug" icon="bug-report"></wpt-icon>
         <div>
-          <a href="[[testHref]]" target="_blank">[[metadataNode.test]]</a> >
-          <img class="browser" src="[[displayMetadataLogo(metadataNode.product)]]"> :
-          <a href="[[metadataNode.url]]" target="_blank">[[metadataNode.url]]</a>
+          <a href=${this.testHref ?? nothing} target="_blank">${node && node.test}</a> &gt;
+          <img class="browser" src=${node ? this.displayMetadataLogo(node.product) : nothing}> :
+          <a href=${(node && node.url) ?? nothing} target="_blank">${node && node.url}</a>
           <br />
         </div>
       </div>
@@ -55,15 +51,18 @@ class WPTMetadataNode extends ProductInfo(PolymerElement) {
     return 'wpt-metadata-node';
   }
 
-  static get properties() {
-    return {
-      path: String,
-      metadataNode: Object,
-      testHref: {
-        type: String,
-        computed: 'computeTestHref(path, metadataNode)'
-      }
-    };
+  static properties = {
+    path: {
+      type: String,
+    },
+    metadataNode: {
+      type: Object,
+      attribute: 'metadata-node',
+    },
+  };
+
+  get testHref() {
+    return this.metadataNode === undefined ? undefined : this.computeTestHref(this.path, this.metadataNode);
   }
 
   computeTestHref(path, metadataNode) {
@@ -77,36 +76,39 @@ class WPTMetadataNode extends ProductInfo(PolymerElement) {
 }
 window.customElements.define(WPTMetadataNode.is, WPTMetadataNode);
 
-class WPTMetadata extends PathInfo(LoadingState(PolymerElement)) {
-  static get template() {
+class WPTMetadata extends LitPathInfo(LitLoadingState(LitElement)) {
+  static styles = css`
+    h4 {
+      margin-bottom: 0.5em;
+    }
+  `;
+
+  render() {
+    // Like Polymer's [[!pathIsRootDir]], nothing is shown until path is set.
+    if (this.pathIsRootDir === undefined || this.pathIsRootDir) {
+      return nothing;
+    }
     return html`
-      <style>
-        h4 {
-          margin-bottom: 0.5em;
-        }
-      </style>
-      <template is="dom-if" if="[[!pathIsRootDir]]">
-        <template is="dom-if" if="[[firstThree]]">
-          <h4>Relevant links for <i>[[path]]</i> results</h4>
-        </template>
-        <template is="dom-repeat" items="[[firstThree]]" as="metadataNode">
-          <wpt-metadata-node metadata-node="[[metadataNode]]" path="[[path]]"></wpt-metadata-node>
-        </template>
-        <template is="dom-if" if="[[others]]">
-          <wpt-collapse id="metadata-collapsible">
-            <template is="dom-repeat" items="[[others]]" as="metadataNode">
-              <wpt-metadata-node
-                metadata-node="[[metadataNode]]"
-                path="[[path]]"
-              ></wpt-metadata-node>
-            </template>
-          </wpt-collapse>
-          <wpt-button id="metadata-toggle" on-click="handleOpenCollapsible">
-            Show more
-          </wpt-button>
-        </template>
-        <br>
-      </template>
+      ${this.firstThree ? html`
+        <h4>Relevant links for <i>${this.path}</i> results</h4>
+      ` : ''}
+      ${(this.firstThree || []).map(metadataNode => html`
+        <wpt-metadata-node .metadataNode=${metadataNode} .path=${this.path}></wpt-metadata-node>
+      `)}
+      ${this.others ? html`
+        <wpt-collapse id="metadata-collapsible">
+          ${this.others.map(metadataNode => html`
+            <wpt-metadata-node
+              .metadataNode=${metadataNode}
+              .path=${this.path}
+            ></wpt-metadata-node>
+          `)}
+        </wpt-collapse>
+        <wpt-button id="metadata-toggle" @click=${this.handleOpenCollapsible}>
+          Show more
+        </wpt-button>
+      ` : ''}
+      <br>
     `;
   }
 
@@ -114,53 +116,75 @@ class WPTMetadata extends PathInfo(LoadingState(PolymerElement)) {
     return 'wpt-metadata';
   }
 
-  static get properties() {
-    return {
-      products: {
-        type: Array,
-        observer: 'loadMergedMetadata'
-      },
-      searchResults: Array,
-      testResultSet: {
-        type: Object,
-        computed: 'computeTestResultSet(searchResults)',
-      },
-      path: String,
-      // metadata maps test => links
-      metadata: {
-        type: Object,
-        computed: 'computeMetadata(mergedMetadata, pendingMetadata)',
-      },
-      mergedMetadata: Object,
-      pendingMetadata: Object,
-      displayedMetadata: {
-        type: Array,
-        computed: 'computeDisplayedMetadata(path, metadata, testResultSet)',
-      },
-      firstThree: {
-        type: Array,
-        computed: 'computeFirstThree(displayedMetadata)'
-      },
-      others: {
-        type: Array,
-        computed: 'computeOthers(displayedMetadata)'
-      },
-      metadataMap: {
-        type: Object,
-      },
-      labelMap: {
-        type: Object,
-      },
-      triageNotifier: {
-        type: Boolean,
-        observer: 'loadPendingMetadata',
-      },
-    };
-  }
+  static properties = {
+    products: {
+      type: Array,
+    },
+    searchResults: {
+      type: Array,
+      attribute: 'search-results',
+    },
+    mergedMetadata: {
+      type: Object,
+      attribute: 'merged-metadata',
+    },
+    pendingMetadata: {
+      type: Object,
+      attribute: 'pending-metadata',
+    },
+    metadataMap: {
+      type: Object,
+      attribute: 'metadata-map',
+    },
+    labelMap: {
+      type: Object,
+      attribute: 'label-map',
+    },
+    triageNotifier: {
+      type: Boolean,
+      attribute: 'triage-notifier',
+    },
+  };
+
+  // testResultSet, metadata (test => links), displayedMetadata, firstThree and
+  // others are computed in willUpdate(), from the properties they depend on,
+  // in that order.
 
   constructor() {
     super();
     this.loadPendingMetadata();
+  }
+
+  willUpdate(changed) {
+    super.willUpdate(changed);
+    if (changed.has('products')) {
+      this.loadMergedMetadata(this.products);
+    }
+    if (changed.has('triageNotifier')) {
+      this.loadPendingMetadata();
+    }
+    let testResultSetChanged = false;
+    if (changed.has('searchResults')) {
+      testResultSetChanged = this.#set('testResultSet', this.computeTestResultSet(this.searchResults));
+    }
+    let metadataChanged = false;
+    if (changed.has('mergedMetadata') || changed.has('pendingMetadata')) {
+      metadataChanged = this.#set('metadata', this.computeMetadata(this.mergedMetadata, this.pendingMetadata));
+    }
+    if (changed.has('path') || metadataChanged || testResultSetChanged) {
+      const displayed = this.computeDisplayedMetadata(this.path, this.metadata, this.testResultSet);
+      if (this.#set('displayedMetadata', displayed)) {
+        this.firstThree = this.computeFirstThree(this.displayedMetadata);
+        this.others = this.computeOthers(this.displayedMetadata);
+      }
+    }
+  }
+
+  // Sets a computed property, and tells whether it changed.
+  #set(name, value) {
+    const old = this[name];
+    this[name] = value;
+    return value !== old && (value === value || old === old);
   }
 
   _resetSelectors() {
@@ -260,7 +284,10 @@ class WPTMetadata extends PathInfo(LoadingState(PolymerElement)) {
     let metadataMap = {};
     let labelMap = {};
     let displayedMetadata = [];
-    for (const test of Object.keys(metadata).filter(k => this.shouldShowMetadata(k, path, testResultSet))) {
+    // Read pathIsASubfolder (which parses path as a URL) once, not for each
+    // of the (tens of thousands of) tests.
+    const pathIsASubfolder = this.pathIsASubfolder;
+    for (const test of Object.keys(metadata).filter(k => this.shouldShowMetadata(k, path, testResultSet, pathIsASubfolder))) {
       const seenProductURLs = new Set();
       for (const link of metadata[test]) {
         if (link.url === '') {
@@ -307,13 +334,13 @@ class WPTMetadata extends PathInfo(LoadingState(PolymerElement)) {
       }
     }
 
-    this.set('labelMap', labelMap);
+    this.labelMap = labelMap;
     this.dispatchEvent(new CustomEvent('label-map-changed', {
       bubbles: true,
       composed: true,
       detail: { value: labelMap }
     }));
-    this.set('metadataMap', metadataMap);
+    this.metadataMap = metadataMap;
     this.dispatchEvent(new CustomEvent('metadata-map-changed', {
       bubbles: true,
       composed: true,
@@ -348,9 +375,9 @@ class WPTMetadata extends PathInfo(LoadingState(PolymerElement)) {
     this.shadowRoot.querySelector('#metadata-collapsible').opened = true;
   }
 
-  shouldShowMetadata(metadataTestName, path, testResultSet) {
+  shouldShowMetadata(metadataTestName, path, testResultSet, pathIsASubfolder = this.pathIsASubfolder) {
     let curPath = path;
-    if (this.pathIsASubfolder) {
+    if (pathIsASubfolder) {
       curPath = curPath + '/';
     }
 
