@@ -4,18 +4,101 @@
  * found in the LICENSE file.
  */
 
+import { LitElement, css, html, nothing } from 'lit';
+import { ifDefined } from 'lit/directives/if-defined.js';
+import { live } from 'lit/directives/live.js';
 import './wpt-input.js';
 import './wpt-toast.js';
-import '../node_modules/@polymer/polymer/lib/elements/dom-if.js';
-import '../node_modules/@polymer/polymer/lib/elements/dom-repeat.js';
-import { html, PolymerElement } from '../node_modules/@polymer/polymer/polymer-element.js';
-import { LoadingState } from './loading-state.js';
+import { LitLoadingState } from './loading-state.js';
 import { ProductInfo } from './product-info.js';
-import { PathInfo } from './path.js';
+import { LitPathInfo } from './path.js';
 import './wpt-button.js';
 import './wpt-dialog.js';
 
-const AmendMetadataMixin = (superClass) => class extends superClass {
+/**
+ * The logic shared by AmendMetadataMixin (Polymer) and LitAmendMetadataMixin
+ * (Lit).
+ */
+const AmendMetadataMixinMethods = (superClass) => class extends superClass {
+  pathChanged() {
+    this.selectedMetadata = [];
+  }
+
+  computeHasSelections(selectedMetadata) {
+    return selectedMetadata.length > 0;
+  }
+
+  handleClear(selectedMetadata) {
+    if (selectedMetadata.length === 0 && this.selectedCells.length) {
+      for (const cell of this.selectedCells) {
+        cell.removeAttribute('selected');
+      }
+      this.selectedCells = [];
+    }
+  }
+
+  handleHover(td, canAmend) {
+    if (!canAmend) {
+      if (td.hasAttribute('triage')) {
+        td.removeAttribute('triage');
+      }
+      return;
+    }
+
+    td.setAttribute('triage', 'triage');
+  }
+
+  _updateSelectedMetadataAndCells(td, browser, test) {
+    if (this.selectedMetadata.find(s => s.test === test && s.product === browser)) {
+      const newSelectedMetadata = this.selectedMetadata.filter(s => !(s.test === test && s.product === browser));
+      this.selectedMetadata = newSelectedMetadata;
+
+      const newSelectedCells = this.selectedCells.filter(c => c !== td);
+      this.selectedCells = newSelectedCells;
+
+      td.removeAttribute('selected');
+    } else {
+      const selected = { test: test, product: browser };
+      const newSelectedMetadata = [...this.selectedMetadata, selected];
+      this.selectedMetadata = newSelectedMetadata;
+
+      td.setAttribute('selected', 'selected');
+
+      const newSelectedCells = [...this.selectedCells, td];
+      this.selectedCells = newSelectedCells;
+    }
+  }
+
+  handleSelect(td, browser, test, toast) {
+    this._updateSelectedMetadataAndCells(td, browser, test);
+
+    if (this.selectedMetadata.length) {
+      toast.show();
+    }
+  }
+
+  handleTriageModeChange(mode, toast) {
+    if (mode) {
+      toast.show();
+      return;
+    }
+
+    if (this.selectedMetadata.length > 0) {
+      this.selectedMetadata = [];
+    }
+    toast.hide();
+  }
+
+  triageToastMsg(arrayLen) {
+    if (arrayLen > 0) {
+      return arrayLen + ' ' + this.pluralize('test', arrayLen) + ' selected';
+    } else {
+      return 'Select some cells to triage';
+    }
+  }
+};
+
+const AmendMetadataMixin = (superClass) => class extends AmendMetadataMixinMethods(superClass) {
   static get properties() {
     return {
       selectedMetadata: {
@@ -41,81 +124,44 @@ const AmendMetadataMixin = (superClass) => class extends superClass {
       'pathChanged(path)',
     ];
   }
+};
 
-  pathChanged() {
-    this.set('selectedMetadata', []);
+/**
+ * LitAmendMetadataMixin is AmendMetadataMixin for Lit elements.
+ */
+const LitAmendMetadataMixin = (superClass) => class extends AmendMetadataMixinMethods(superClass) {
+  static properties = {
+    path: {
+      type: String,
+    },
+    selectedMetadata: {
+      type: Array,
+      attribute: 'selected-metadata',
+    },
+    selectedCells: {
+      type: Array,
+      attribute: 'selected-cells',
+    },
+    isTriageMode: {
+      type: Boolean,
+      attribute: 'is-triage-mode',
+    },
+  };
+
+  constructor() {
+    super();
+    this.selectedMetadata = [];
+    this.selectedCells = [];
   }
 
-  computeHasSelections(selectedMetadata) {
-    return selectedMetadata.length > 0;
+  get hasSelections() {
+    return this.selectedMetadata === undefined ? undefined : this.computeHasSelections(this.selectedMetadata);
   }
 
-  handleClear(selectedMetadata) {
-    if (selectedMetadata.length === 0 && this.selectedCells.length) {
-      for (const cell of this.selectedCells) {
-        cell.removeAttribute('selected');
-      }
-      this.set('selectedCells', []);
-    }
-  }
-
-  handleHover(td, canAmend) {
-    if (!canAmend) {
-      if (td.hasAttribute('triage')) {
-        td.removeAttribute('triage');
-      }
-      return;
-    }
-
-    td.setAttribute('triage', 'triage');
-  }
-
-  _updateSelectedMetadataAndCells(td, browser, test) {
-    if (this.selectedMetadata.find(s => s.test === test && s.product === browser)) {
-      const newSelectedMetadata = this.selectedMetadata.filter(s => !(s.test === test && s.product === browser));
-      this.set('selectedMetadata', newSelectedMetadata);
-
-      const newSelectedCells = this.selectedCells.filter(c => c !== td);
-      this.set('selectedCells', newSelectedCells);
-
-      td.removeAttribute('selected');
-    } else {
-      const selected = { test: test, product: browser };
-      const newSelectedMetadata = [...this.selectedMetadata, selected];
-      this.set('selectedMetadata', newSelectedMetadata);
-
-      td.setAttribute('selected', 'selected');
-
-      const newSelectedCells = [...this.selectedCells, td];
-      this.set('selectedCells', newSelectedCells);
-    }
-  }
-
-  handleSelect(td, browser, test, toast) {
-    this._updateSelectedMetadataAndCells(td, browser, test);
-
-    if (this.selectedMetadata.length) {
-      toast.show();
-    }
-  }
-
-  handleTriageModeChange(mode, toast) {
-    if (mode) {
-      toast.show();
-      return;
-    }
-
-    if (this.selectedMetadata.length > 0) {
-      this.set('selectedMetadata', []);
-    }
-    toast.hide();
-  }
-
-  triageToastMsg(arrayLen) {
-    if (arrayLen > 0) {
-      return arrayLen + ' ' + this.pluralize('test', arrayLen) + ' selected';
-    } else {
-      return 'Select some cells to triage';
+  willUpdate(changed) {
+    super.willUpdate(changed);
+    if (changed.has('path') && (this.path !== undefined || changed.get('path') !== undefined)) {
+      this.pathChanged();
     }
   }
 };
@@ -123,139 +169,148 @@ const AmendMetadataMixin = (superClass) => class extends superClass {
 // AmendMetadata is a UI component that allows the user to associate a set of
 // tests or test results with a URL (usually a link to a bug-tracker). It is
 // commonly referred to as the 'triage UI'.
-class AmendMetadata extends LoadingState(PathInfo(ProductInfo(PolymerElement))) {
+class AmendMetadata extends LitLoadingState(LitPathInfo(ProductInfo(LitElement))) {
   static get is() {
     return 'wpt-amend-metadata';
   }
 
-  static get template() {
-    return html`
-      <style>
-        img.browser {
-          height: 26px;
-          width: 26px;
-          position: relative;
-          margin-right: 10px;
-        }
-        wpt-button {
-          text-transform: none;
-          margin-top: 5px;
-        }
-        wpt-input {
-          text-transform: none;
-          align-items: center;
-          margin-bottom: 20px;
-          margin-left: 10px;
-        }
-        .metadata-entry {
-          display: flex;
-          align-items: center;
-          margin-top: 20px;
-          margin-bottom: 0px;
-        }
-        .link {
-          align-items: center;
-          color: white;
-        }
-        li {
-          margin-top: 5px;
-          margin-left: 30px;
-        }
-        .list {
-          text-overflow: ellipsis;
-          overflow: hidden;
-          white-space: nowrap;
-          max-width: 100ch;
-          display: inline-block;
-          vertical-align: bottom;
-        }
-      </style>
-      <wpt-dialog id="dialog">
-        <h3>Triage Failing Tests (<a href="https://github.com/web-platform-tests/wpt-metadata/blob/master/README.md" target="_blank">See metadata documentation</a>)</h3>
-        <wpt-dialog-scrollable>
-          <template is="dom-repeat" items="[[displayedMetadata]]" as="node">
-            <div class="metadata-entry">
-              <img class="browser" src="[[displayMetadataLogo(node.product)]]">
-              :
-              <wpt-input label="Bug URL" on-input="handleFieldInput" value="[[node.url]]" autofocus
-                error-message="Must be a valid URL (e.g. https://bug.com/123)"
-                invalid="[[node.invalidUrl]]">
-              </wpt-input>
-              <template is="dom-if" if="[[!node.product]]">
-                <wpt-input label="Label" on-input="handleFieldInput" value="[[node.label]]"></wpt-input>
-              </template>
-            </div>
-            <template is="dom-repeat" items="[[node.tests]]" as="test">
-              <li>
-                <div class="list"> [[test]] </div>
-                <template is="dom-if" if="[[hasSearchURL(node.product)]]">
-                  <a href="[[getSearchURL(test, node.product)]]" target="_blank"> [Search for bug] </a>
-                </template>
-                <template is="dom-if" if="[[hasFileIssueURL(node.product)]]">
-                  <a href="[[getFileIssueURL(test)]]" target="_blank"> [File test-level issue] </a>
-                </template>
-              </li>
-            </template>
-          </template>
-        </wpt-dialog-scrollable>
-        <div class="buttons">
-          <wpt-button onclick="[[close]]">Dismiss</wpt-button>
-          <wpt-button disabled="[[triageSubmitDisabled]]" onclick="[[triage]]" dialog-confirm>Triage</wpt-button>
-        </div>
-      </wpt-dialog>
-      <wpt-toast id="show-pr" duration="10000"><span>[[errorMessage]]</span><a class="link" target="_blank" href="[[prLink]]">[[prText]]</a></wpt-toast>
-`;
-  }
+  static styles = css`
+    img.browser {
+      height: 26px;
+      width: 26px;
+      position: relative;
+      margin-right: 10px;
+    }
+    wpt-button {
+      text-transform: none;
+      margin-top: 5px;
+    }
+    wpt-input {
+      text-transform: none;
+      align-items: center;
+      margin-bottom: 20px;
+      margin-left: 10px;
+    }
+    .metadata-entry {
+      display: flex;
+      align-items: center;
+      margin-top: 20px;
+      margin-bottom: 0px;
+    }
+    .link {
+      align-items: center;
+      color: white;
+    }
+    li {
+      margin-top: 5px;
+      margin-left: 30px;
+    }
+    .list {
+      text-overflow: ellipsis;
+      overflow: hidden;
+      white-space: nowrap;
+      max-width: 100ch;
+      display: inline-block;
+      vertical-align: bottom;
+    }
+  `;
 
-  static get properties() {
-    return {
-      prLink: String,
-      prText: String,
-      errorMessage: String,
-      // this.fieldsFilled is a plain field, not a property: it's bookkeeping
-      // that is edited in place and never rendered.
-      selectedMetadata: {
-        type: Array,
-      },
-      displayedMetadata: {
-        type: Array,
-        value: []
-      },
-      triageSubmitDisabled: {
-        type: Boolean,
-        value: true
-      }
-    };
-  }
+  static properties = {
+    prLink: { type: String, attribute: 'pr-link' },
+    prText: { type: String, attribute: 'pr-text' },
+    errorMessage: { type: String, attribute: 'error-message' },
+    // this.fieldsFilled is a plain field, not a property: it's bookkeeping
+    // that is edited in place and never rendered.
+    selectedMetadata: { type: Array, attribute: 'selected-metadata' },
+    displayedMetadata: { type: Array, attribute: 'displayed-metadata' },
+    triageSubmitDisabled: { type: Boolean, attribute: 'triage-submit-disabled' },
+  };
 
   constructor() {
     super();
+    this.displayedMetadata = [];
+    this.triageSubmitDisabled = true;
     this.triage = this.triageSubmit.bind(this);
     this.close = this.close.bind(this);
     this.enter = this.triageOnEnter.bind(this);
   }
 
+  render() {
+    return html`
+      <wpt-dialog id="dialog">
+        <h3>Triage Failing Tests (<a href="https://github.com/web-platform-tests/wpt-metadata/blob/master/README.md" target="_blank">See metadata documentation</a>)</h3>
+        <wpt-dialog-scrollable>
+          ${(this.displayedMetadata || []).map((node, index) => html`
+            <div class="metadata-entry">
+              <img class="browser" src=${ifDefined(this.displayMetadataLogo(node.product))}>
+              :
+              <wpt-input label="Bug URL" @input=${e => this.handleFieldInput(e, index)} .value=${live(node.url)} autofocus
+                error-message="Must be a valid URL (e.g. https://bug.com/123)"
+                .invalid=${Boolean(node.invalidUrl)}>
+              </wpt-input>
+              ${!node.product ? html`
+                <wpt-input label="Label" @input=${e => this.handleFieldInput(e, index)} .value=${live(node.label)}></wpt-input>
+              ` : nothing}
+            </div>
+            ${node.tests.map(test => html`
+              <li>
+                <div class="list">${` ${test} `}</div>
+                ${this.hasSearchURL(node.product) ? html`
+                  <a href=${ifDefined(this.getSearchURL(test, node.product))} target="_blank"> [Search for bug] </a>
+                ` : nothing}
+                ${this.hasFileIssueURL(node.product) ? html`
+                  <a href=${this.getFileIssueURL(test)} target="_blank"> [File test-level issue] </a>
+                ` : nothing}
+              </li>
+            `)}
+          `)}
+        </wpt-dialog-scrollable>
+        <div class="buttons">
+          <wpt-button @click=${this.close}>Dismiss</wpt-button>
+          <wpt-button ?disabled=${this.triageSubmitDisabled} @click=${this.triage} dialog-confirm>Triage</wpt-button>
+        </div>
+      </wpt-dialog>
+      <wpt-toast id="show-pr" duration="10000"><span>${this.errorMessage}</span><a class="link" target="_blank" href=${ifDefined(this.prLink)}>${this.prText}</a></wpt-toast>
+    `;
+  }
+
   get dialog() {
-    return this.$.dialog;
+    return this.renderRoot.querySelector('#dialog');
   }
 
   open() {
+    this._isOpen = true;
     this.populateDisplayData();
-    this.dialog.open();
-    this.dialog.addEventListener('keydown', this.enter);
+    const show = () => {
+      if (!this._isOpen || !this.dialog) {
+        return;
+      }
+      this.dialog.open();
+      this.dialog.addEventListener('keydown', this.enter);
+    };
+    if (this.dialog) {
+      show();
+    } else {
+      this.updateComplete.then(show);
+    }
   }
 
   close() {
-    this.dialog.removeEventListener('keydown', this.enter);
+    this._isOpen = false;
+    if (this.dialog) {
+      this.dialog.removeEventListener('keydown', this.enter);
+    }
     this.triageSubmitDisabled = true;
-    this.set('selectedMetadata', []);
+    this.selectedMetadata = [];
     this.dispatchEvent(new CustomEvent('selected-metadata-changed', {
       bubbles: true,
       composed: true,
       detail: { value: [] }
     }));
     this.fieldsFilled = {filled: [], numEmpty: 0};
-    this.dialog.close();
+    if (this.dialog) {
+      this.dialog.close();
+    }
   }
 
   triageSubmit() {
@@ -387,7 +442,7 @@ class AmendMetadata extends LoadingState(PathInfo(ProductInfo(PolymerElement))) 
   }
 
   populateDisplayData() {
-    this.set('displayedMetadata', []);
+    this.displayedMetadata = [];
     // Info to keep track of which fields have been filled.
     this.fieldsFilled = {filled: [], numEmpty: 0};
 
@@ -417,15 +472,14 @@ class AmendMetadata extends LoadingState(PathInfo(ProductInfo(PolymerElement))) 
       this.fieldsFilled.filled.push(false);
     }
 
-    this.set('displayedMetadata', newDisplayedMetadata);
+    this.displayedMetadata = newDisplayedMetadata;
     // A URL or label must be supplied for every triage item,
     // which are all currently empty.
     this.fieldsFilled.numEmpty = this.displayedMetadata.length;
   }
 
-  handleFieldInput(event) {
+  handleFieldInput(event, index = event.model?.__data?.index) {
     // Detect which input was filled.
-    const index = event.model.__data.index;
     const isLabel = event.target.label === 'Label';
 
     // Update a copy of the row and replace it, rather than editing the row in
@@ -479,7 +533,7 @@ class AmendMetadata extends LoadingState(PathInfo(ProductInfo(PolymerElement))) 
 
     const triagedMetadataMap = this.getTriagedMetadataMap(this.displayedMetadata);
     if (Object.keys(triagedMetadataMap).length === 0) {
-      this.set('selectedMetadata', []);
+      this.selectedMetadata = [];
       let errMsg = '';
       if (this.displayedMetadata.length > 0 && this.displayedMetadata[0].product === '') {
         errMsg = 'Failed to triage: Bug URL and Label fields cannot both be empty.';
@@ -522,10 +576,10 @@ class AmendMetadata extends LoadingState(PathInfo(ProductInfo(PolymerElement))) 
         toast.open();
       });
 
-    this.set('selectedMetadata', []);
+    this.selectedMetadata = [];
   }
 }
 
 window.customElements.define(AmendMetadata.is, AmendMetadata);
 
-export { AmendMetadataMixin, AmendMetadata };
+export { AmendMetadataMixin, LitAmendMetadataMixin, AmendMetadata };
