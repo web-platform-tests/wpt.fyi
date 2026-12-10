@@ -233,7 +233,7 @@ class WPTProcessor extends ProductInfo(LitLoadingState(LitElement)) {
           <button type="button" id="select-columns" aria-label="Select columns" popovertarget="column-menu"><span class="button-content"><span class="button-label"><wpt-icon icon="icons:menu"></wpt-icon></span></span></button>
           <div id="column-menu" popover @beforetoggle=${this._positionColumnMenu} @toggle=${this._columnMenuToggled} @keydown=${this._columnMenuKeyDown} @focusout=${this._columnMenuFocusOut}>
             ${this.columns.map(column => html`
-              <label><input type="checkbox" .checked=${!column.hidden} @change=${e => this._toggleColumn(e, column)}>${column.header}</label>
+              <label><input type="checkbox" .checked=${live(!column.hidden)} @change=${e => this._toggleColumn(e, column)}>${column.header}</label>
             `)}
           </div>
         </div>
@@ -268,7 +268,7 @@ class WPTProcessor extends ProductInfo(LitLoadingState(LitElement)) {
                   <td ?hidden=${this._isHidden(this.columns, 'updated')}>${this._timestamp(run.updated)}</td>
                   <td ?hidden=${this._isHidden(this.columns, 'stage')}>${run.stage}</td>
                   <td ?hidden=${this._isHidden(this.columns, 'error')}>
-                    <input type="checkbox" class="show-details" aria-label="Show error for ${run.id}" .checked=${this._isErrorShown(this.shownErrors, run)} @change=${e => this._toggleError(e, run)}>
+                    <input type="checkbox" class="show-details" aria-label="Show error for ${run.id}" .checked=${live(this._isErrorShown(this.shownErrors, run))} @change=${e => this._toggleError(e, run)}>
                   </td>
                 </tr>
                 <tr class="details" ?hidden=${!this._isErrorShown(this.shownErrors, run)}>
@@ -280,7 +280,7 @@ class WPTProcessor extends ProductInfo(LitLoadingState(LitElement)) {
         </div>
       ` : nothing}
 
-      ${this.testRuns && !this.testRuns.length ? html`
+      ${this.testRuns !== undefined && !this.testRuns?.length ? html`
         <div>No runs found.</div>
       ` : nothing}
 

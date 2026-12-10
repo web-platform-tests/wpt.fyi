@@ -849,6 +849,15 @@ suite('<wpt-processor>', () => {
       await waitUntil(() => messages(el).includes('No runs found.'), 'message should show');
     });
 
+    test('shows "No runs found." when the API returns null', async() => {
+      // Go marshals an empty nil slice from Datastore as JSON null.
+      responses['/api/status/pending'] = () => jsonResponse(null);
+      const el = await fixture(html`<wpt-processor></wpt-processor>`);
+      await waitUntil(() => messages(el).includes('No runs found.'), 'message should show');
+      assert.isNull(el.testRuns);
+      assert.isFalse(isShown(getTable(el)));
+    });
+
     test('shows both "No runs found." and "Failed to load runs." when loading fails', async() => {
       responses['/api/status/pending'] = () => Promise.resolve(new Response('', {status: 500}));
       const el = await fixture(html`<wpt-processor></wpt-processor>`);
