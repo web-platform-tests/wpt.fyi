@@ -4,12 +4,11 @@
  * found in the LICENSE file.
  */
 
-import { PolymerElement, html } from '../node_modules/@polymer/polymer/polymer-element.js';
-import '../node_modules/@polymer/polymer/lib/elements/dom-if.js';
-import '../node_modules/@polymer/polymer/lib/elements/dom-repeat.js';
+import { LitElement, css, html, nothing } from 'lit';
+import { live } from 'lit/directives/live.js';
 import './wpt-spinner.js';
 import './wpt-tooltip.js';
-import { LoadingState } from './loading-state.js';
+import { LitLoadingState } from './loading-state.js';
 import './wpt-checkbox.js';
 import './wpt-radio-group.js';
 
@@ -17,54 +16,56 @@ const nsSVG = 'http://www.w3.org/2000/svg';
 const nsXLINK = 'http://www.w3.org/1999/xlink';
 const blankFill = 'white';
 
-class ReftestAnalyzer extends LoadingState(PolymerElement) {
-  static get template() {
-    return html`
-      <style>
-        :host {
-          display: flex;
-          flex-direction: row;
-        }
-        #zoom svg {
-          height: 250px;
-          width: 250px;
-          margin: 10px 0;
-          border: 1px solid;
-        }
-        #zoom #info {
-          width: 280px;
-        }
-        #display {
-          position: relative;
-          height: 600px;
-          width: 800px;
-        }
-        #display svg,
-        #display img {
-          position: absolute;
-          left: 0;
-          top: 0;
-        }
-        #error-message {
-          position: absolute;
-          display: none;
-          width: 800px;
-        }
-        #source {
-          min-width: 800px;
-        }
-        #source.before #after,
-        #source.after #before {
-          display: none;
-        }
-        #options {
-          display: flex;
-          justify-content: space-between;
-          align-items: center;
-          padding: 8px;
-        }
-      </style>
+class ReftestAnalyzer extends LitLoadingState(LitElement) {
+  static styles = css`
+    :host {
+      display: flex;
+      flex-direction: row;
+    }
+    #zoom svg {
+      height: 250px;
+      width: 250px;
+      margin: 10px 0;
+      border: 1px solid;
+    }
+    #zoom #info {
+      width: 280px;
+    }
+    #display {
+      position: relative;
+      height: 600px;
+      width: 800px;
+    }
+    #display svg,
+    #display img {
+      position: absolute;
+      left: 0;
+      top: 0;
+    }
+    #error-message {
+      position: absolute;
+      display: none;
+      width: 800px;
+    }
+    #source {
+      min-width: 800px;
+    }
+    #source.before #after,
+    #source.after #before {
+      display: none;
+    }
+    #options {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      padding: 8px;
+    }
+  `;
 
+  render() {
+    // Each value is rendered with the spaces around it as one text node, as
+    // with Polymer, so the text is laid out the same.
+    return html`
       <div id="zoom">
         <svg xmlns="http://www.w3.org/2000/svg" shape-rendering="optimizeSpeed">
           <g id="zoomed">
@@ -73,36 +74,36 @@ class ReftestAnalyzer extends LoadingState(PolymerElement) {
         </svg>
 
         <div id="info">
-          <strong>Pixel at:</strong> [[curX]], [[curY]] <br>
-          <strong>Actual:</strong> [[getRGB(canvasBefore, curX, curY)]] <br>
-          <strong>Expected:</strong> [[getRGB(canvasAfter, curX, curY)]] <br>
+          <strong>Pixel at:</strong>${` ${this.curX ?? ''}, ${this.curY ?? ''} `}<br>
+          <strong>Actual:</strong>${` ${this.getRGB(this.canvasBefore, this.curX, this.curY) ?? ''} `}<br>
+          <strong>Expected:</strong>${` ${this.getRGB(this.canvasAfter, this.curX, this.curY) ?? ''} `}<br>
           <p>
             The grid above is a zoomed-in view of the 5&times;5 pixels around your cursor.
             When actual and expected pixels are different, the upper-left half shows the
             actual and the lower-right half shows the expected.
           </p>
-          <strong>maxDifference:</strong> [[maxDifference]] <br>
-          <strong>totalPixels:</strong> [[totalPixels]]
+          <strong>maxDifference:</strong>${` ${this.maxDifference ?? ''} `}<br>
+          <strong>totalPixels:</strong>${` ${this.totalPixels ?? ''}`}
           <p>
             Any suggestions?
-            <a href="https://github.com/web-platform-tests/wpt.fyi/issues/new?template=screenshots.md&projects=web-platform-tests/wpt.fyi/9" target="_blank">File an issue!</a>
+            <a href="https://github.com/web-platform-tests/wpt.fyi/issues/new?template=screenshots.md&amp;projects=web-platform-tests/wpt.fyi/9" target="_blank">File an issue!</a>
           </p>
           <button onclick="window.history.back()">Go back</button>
         </div>
       </div>
 
-      <div id="source" class$="[[selectedImage]]">
+      <div id="source" class=${this.selectedImage}>
         <div id="options">
-          <wpt-radio-group selected="{{selectedImage}}">
+          <wpt-radio-group .selected=${live(this.selectedImage)} @selected-changed=${e => (this.selectedImage = e.detail.value)}>
             <wpt-radio-button name="before">Actual screenshot</wpt-radio-button>
             <wpt-radio-button name="after">Expected screenshot</wpt-radio-button>
           </wpt-radio-group>
-          <wpt-checkbox id="diff-button" checked="{{showDiff}}">Highlight diff</wpt-checkbox>
+          <wpt-checkbox id="diff-button" .checked=${live(this.showDiff)} @checked-changed=${e => (this.showDiff = e.detail.value)}>Highlight diff</wpt-checkbox>
           <wpt-tooltip for="diff-button">
             Apply a semi-transparent mask over the selected image, and highlight
             the areas where two images differ with a solid 1px red border.
           </wpt-tooltip>
-          <wpt-spinner active="[[isLoading]]" class="blue"></wpt-spinner>
+          <wpt-spinner .active=${this.isLoading} class="blue"></wpt-spinner>
         </div>
 
 
@@ -113,75 +114,96 @@ class ReftestAnalyzer extends LoadingState(PolymerElement) {
         </p>
 
         <div id="display">
-          <img id="before" onmousemove="[[zoom]]" crossorigin="anonymous" on-error="showError" />
-          <img id="after" onmousemove="[[zoom]]" crossorigin="anonymous" on-error="showError" />
+          <img id="before" @mousemove=${this.zoom} crossorigin="anonymous" @error=${this.showError} />
+          <img id="after" @mousemove=${this.zoom} crossorigin="anonymous" @error=${this.showError} />
 
-          <template is="dom-if" if="[[showDiff]]">
-            <svg id="diff-layer" xmlns="http://www.w3.org/2000/svg" xmlns:xlink="http://www.w3.org/1999/xlink">
-              <defs>
-                <filter id="diff-filter" x="0" y="0">
-                  <feImage id="different-pixels" result="pixels" />
+          <!-- Hidden rather than removed, so that it keeps the computed diff. -->
+          <svg id="diff-layer" style=${this.showDiff ? nothing : 'display: none'} xmlns="http://www.w3.org/2000/svg" xmlns:xlink="http://www.w3.org/1999/xlink">
+            <defs>
+              <filter id="diff-filter" x="0" y="0">
+                <feImage id="different-pixels" result="pixels" />
 
-                  <!-- Border by 1px, remove the original, color red. -->
-                  <feMorphology result="bordered" in="pixels" operator="dilate" radius="1" />
-                  <feComposite result="border" in="bordered" in2="pixels" operator="out" />
-                  <feFlood result="red" flood-color="#f00" />
-                  <feComposite result="highlight" in="red" in2="border" operator="in" />
+                <!-- Border by 1px, remove the original, color red. -->
+                <feMorphology result="bordered" in="pixels" operator="dilate" radius="1" />
+                <feComposite result="border" in="bordered" in2="pixels" operator="out" />
+                <feFlood result="red" flood-color="#f00" />
+                <feComposite result="highlight" in="red" in2="border" operator="in" />
 
-                  <feFlood id="shadow" result="shadow" flood-color="#fff" flood-opacity="0.8" />
-                  <feBlend in="shadow" in2="highlight" mode="multiply" />
-                </filter>
-              </defs>
-              <rect onmousemove="[[zoom]]" filter="url(#diff-filter)" />
-            </svg>
-          </template>
+                <feFlood id="shadow" result="shadow" flood-color="#fff" flood-opacity="0.8" />
+                <feBlend in="shadow" in2="highlight" mode="multiply" />
+              </filter>
+            </defs>
+            <rect @mousemove=${this.zoom} filter="url(#diff-filter)" />
+          </svg>
         </div>
       </div>
-`;
+    `;
   }
 
   static get is() {
     return 'reftest-analyzer';
   }
 
-  static get properties() {
-    return {
-      curX: Number,
-      curY: Number,
-      before: {
-        type: String,
-        value: '',
-      },
-      after: {
-        type: String,
-        value: '',
-      },
-      selectedImage: {
-        type: String,
-        value: 'before',
-      },
-      zoomedSVGPaths: Array, // 2D array of the paths.
-      canvasBefore: Object,
-      canvasAfter: Object,
-      diff: String, // data:image URL.
-      totalPixels: Number,
-      maxDifference: Number,
-      showDiff: {
-        type: Boolean,
-        value: true,
-      }
-    };
-  }
+  static properties = {
+    curX: {
+      type: Number,
+      attribute: 'cur-x',
+    },
+    curY: {
+      type: Number,
+      attribute: 'cur-y',
+    },
+    before: {
+      type: String,
+    },
+    after: {
+      type: String,
+    },
+    selectedImage: {
+      type: String,
+      attribute: 'selected-image',
+    },
+    canvasBefore: {
+      type: Object,
+      attribute: 'canvas-before',
+    },
+    canvasAfter: {
+      type: Object,
+      attribute: 'canvas-after',
+    },
+    diff: {
+      type: String, // data:image URL.
+    },
+    totalPixels: {
+      type: Number,
+      attribute: 'total-pixels',
+    },
+    maxDifference: {
+      type: Number,
+      attribute: 'max-difference',
+    },
+    showDiff: {
+      type: Boolean,
+      attribute: 'show-diff',
+    },
+  };
 
   constructor() {
     super();
+    this.before = '';
+    this.after = '';
+    this.selectedImage = 'before';
+    this.showDiff = true;
     this.zoom = this.handleZoom.bind(this);
   }
 
-  ready() {
-    super.ready();
-    this._createMethodObserver('computeDiff(canvasBefore, canvasAfter)');
+  willUpdate(changedProperties) {
+    if (changedProperties.has('canvasBefore') || changedProperties.has('canvasAfter')) {
+      this.computeDiff(this.canvasBefore, this.canvasAfter);
+    }
+  }
 
+  firstUpdated() {
     // Set the img srcs manually so that we can promisify them being loaded.
     const imagePromises = ['before', 'after'].map(prop => new Promise((resolve, reject) => {
       if (!this[prop]) {
