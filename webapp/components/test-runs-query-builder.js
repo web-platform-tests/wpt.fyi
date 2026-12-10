@@ -4,177 +4,114 @@
  * found in the LICENSE file.
  */
 
-import '../node_modules/@polymer/iron-icons/iron-icons.js';
-import './wpt-button.js';
-import '../node_modules/@polymer/polymer/lib/elements/dom-if.js';
-import '../node_modules/@polymer/polymer/lib/elements/dom-repeat.js';
-import { html } from '../node_modules/@polymer/polymer/polymer-element.js';
-import { PolymerElement } from '../node_modules/@polymer/polymer/polymer-element.js';
+import { LitElement, css, html, nothing } from 'lit';
+import { live } from 'lit/directives/live.js';
 import './info-banner.js';
 import './product-builder.js';
-import { AllBrowserNames, SemanticLabels} from './product-info.js';
-import { TestRunsUIQuery } from './test-runs-query.js';
+import { AllBrowserNames, SemanticLabels } from './product-info.js';
+import { LitTestRunsUIQuery } from './test-runs-query.js';
+import './wpt-button.js';
 import './wpt-checkbox.js';
-import { WPTFlags } from './wpt-flags.js';
+import { LitWPTFlags } from './wpt-flags.js';
 import './wpt-icon.js';
 import './wpt-input.js';
 
+const EMPTY_LABELS = [];
 
 /**
  * Base class for re-use of results-fetching behaviour, between
  * multi-item (wpt-results) and single-test (test-file-results) views.
  */
-class TestRunsQueryBuilder extends WPTFlags(TestRunsUIQuery(PolymerElement)) {
-  static get template() {
-    return html`
-    <style>
-      #add-button {
-        background-color: var(--wpt-blue-500);
-        color: white;
-      }
-      #clear-button {
-        background-color: var(--wpt-red-500);
-        color: white;
-      }
-      #submit-button {
-        background-color: var(--wpt-green-500);
-        color: white;
-      }
-      product-builder {
-        max-width: 180px;
-        display: inline-block;
-      }
-      wpt-input[type="date"] {
-        width: 200px;
-      }
-      wpt-input[type="date"] + wpt-input[type="date"] {
-        margin-left: 16px;
-      }
-      /* A row with paper-item's look: Roboto, at least 48px high. */
-      .item {
-        display: flex;
-        flex-direction: row;
-        align-items: center;
-        position: relative;
-        min-height: 48px;
-        padding: 0 16px;
-        font-family: 'Roboto', 'Noto', sans-serif;
-        -webkit-font-smoothing: antialiased;
-        font-size: 16px;
-        font-weight: 400;
-        line-height: 24px;
-      }
-    </style>
-
-    <h3>
-      Products
-    </h3>
-    <template is="dom-if" if="[[debug]]">
-      [[query]]
-    </template>
-    <div>
-      <template is="dom-repeat" items="[[products]]" as="p" index-as="i">
-        <product-builder browser-name="[[p.browser_name]]"
-                         browser-version="[[p.browser_version]]"
-                         labels="[[p.labels]]"
-                         debug="[[debug]]"
-                         on-product-changed="[[productChanged(i)]]"
-                         on-delete="[[productDeleted(i)]]">
-        </product-builder>
-      </template>
-      <template is="dom-if" if="[[!products.length]]">
-        <info-banner>
-          <wpt-icon icon="info"></wpt-icon> No products selected. The default products will be used.
-        </info-banner>
-      </template>
-    </div>
-    <template is="dom-if" if="[[showTimeRange]]">
-      <div class="item">
-        <wpt-input type="date" label="From" value="{{fromISO}}"></wpt-input>
-        <wpt-input type="date" label="To" value="{{toISO}}"></wpt-input>
-      </div>
-    </template>
-    <div class="item">
-      <wpt-checkbox id="aligned-checkbox" checked="{{aligned}}">Aligned runs only</wpt-checkbox>
-    </div>
-    <div class="item">
-      <wpt-checkbox checked="{{diff}}" disabled="[[!canShowDiff]]">Show diff</wpt-checkbox>
-    </div>
-    <div class="item">
-      <wpt-checkbox id="master-checkbox" checked="{{master}}">Only master branch</wpt-checkbox>
-    </div>
-    <div class="item">
-      <wpt-input label="Labels" always-float-label placeholder="e.g. stable,buildbot" value="{{ labelsString::input }}">
-      </wpt-input>
-    </div>
-    <div class="item">
-      <wpt-input label="SHA" always-float-label placeholder="(Latest)" suggestions="[[shasAutocomplete]]"
-                 value="{{ _sha::input }}">
-      </wpt-input>
-    </div>
-    <br>
-    <wpt-button raised id="add-button" onclick="[[addProduct]]">
-      <wpt-icon icon="add"></wpt-icon> Add product
-    </wpt-button>
-    <wpt-button raised id="clear-button" onclick="[[clearAll]]">
-      <wpt-icon icon="delete"></wpt-icon> Clear all
-    </wpt-button>
-    <wpt-button raised id="submit-button" onclick="[[submit]]">
-      <wpt-icon icon="done"></wpt-icon> Submit
-    </wpt-button>
-`;
-  }
+class TestRunsQueryBuilder extends LitWPTFlags(LitTestRunsUIQuery(LitElement)) {
+  static styles = css`
+    #add-button {
+      background-color: var(--wpt-blue-500);
+      color: white;
+    }
+    #clear-button {
+      background-color: var(--wpt-red-500);
+      color: white;
+    }
+    #submit-button {
+      background-color: var(--wpt-green-500);
+      color: white;
+    }
+    product-builder {
+      max-width: 180px;
+      display: inline-block;
+    }
+    wpt-input[type="date"] {
+      width: 200px;
+    }
+    wpt-input[type="date"] + wpt-input[type="date"] {
+      margin-left: 16px;
+    }
+    /* A row with paper-item's look: Roboto, at least 48px high. */
+    .item {
+      display: flex;
+      flex-direction: row;
+      align-items: center;
+      position: relative;
+      min-height: 48px;
+      padding: 0 16px;
+      font-family: 'Roboto', 'Noto', sans-serif;
+      -webkit-font-smoothing: antialiased;
+      font-size: 16px;
+      font-weight: 400;
+      line-height: 24px;
+    }
+  `;
 
   static get is() {
     return 'test-runs-query-builder';
   }
 
-  static get properties() {
-    return {
-      debug: {
-        type: Boolean,
-        value: false,
-      },
-      onSubmit: Function,
-      labelsString: {
-        type: String,
-        observer: 'labelsStringUpdated',
-      },
-      showTimeRange: Boolean,
-      shasURL: {
-        type: String,
-        computed: 'computeSHAsURL(query)',
-        observer: 'shasURLUpdated',
-      },
-      _sha: {
-        type: String,
-        observer: 'shaUpdated'
-      },
-      matchingSHAs: {
-        type: Array,
-      },
-      // The SHAs that the SHA field suggests.
-      shasAutocomplete: {
-        type: Array,
-        value: () => [],
-      },
-      canShowDiff: {
-        type: Boolean,
-        computed: 'computeCanShowDiff(productSpecs)',
-      },
-      fromISO: {
-        type: String,
-        observer: 'fromISOChanged',
-      },
-      toISO: {
-        type: String,
-        observer: 'toISOChanged',
-      },
-    };
-  }
+  static properties = {
+    debug: { type: Boolean },
+    onSubmit: { attribute: false },
+    labels: {
+      type: Array,
+      sync: { observer: 'labelsUpdated' },
+    },
+    labelsString: {
+      type: String,
+      attribute: 'labels-string',
+      sync: { observer: 'labelsStringUpdated' },
+    },
+    showTimeRange: { type: Boolean, attribute: 'show-time-range' },
+    shasURL: {
+      attribute: false,
+      sync: { observer: 'shasURLUpdated' },
+    },
+    _sha: {
+      type: String,
+      attribute: false,
+      sync: { observer: '_shaObserver' },
+    },
+    matchingSHAs: {
+      type: Array,
+      attribute: false,
+      sync: { observer: '_matchingSHAsObserver' },
+    },
+    // The SHAs that the SHA field suggests.
+    shasAutocomplete: { type: Array, attribute: false },
+    fromISO: {
+      type: String,
+      attribute: false,
+      sync: { observer: 'fromISOChanged' },
+    },
+    toISO: {
+      type: String,
+      attribute: false,
+      sync: { observer: 'toISOChanged' },
+    },
+  };
 
   constructor() {
     super();
+    this.debug = false;
+    this.shasAutocomplete = [];
+    this._updatingDOM = false;
     this.productDeleted = i => () => {
       this.handleDeleteProduct(i);
     };
@@ -188,18 +125,45 @@ class TestRunsQueryBuilder extends WPTFlags(TestRunsUIQuery(PolymerElement)) {
     };
     this.clearAll = this.handleClearAll.bind(this);
     this.submit = this.handleSubmit.bind(this);
-    this._createMethodObserver('labelsUpdated(labels, labels.*)');
-    this._createMethodObserver('shasUpdated(_sha, matchingSHAs)');
   }
 
-  ready() {
-    super.ready();
+  _queryStateReady() {
+    super._queryStateReady();
     if (this.from) {
       this.fromISO = this.from.toISOString().substring(0, 10);
     }
     if (this.to) {
       this.toISO = this.to.toISOString().substring(0, 10);
     }
+  }
+
+  update(changedProperties) {
+    this._updatingDOM = true;
+    try {
+      super.update(changedProperties);
+    } finally {
+      this._updatingDOM = false;
+    }
+  }
+
+  _queryChanged(query, queryBefore) {
+    super._queryChanged(query, queryBefore);
+    if (query !== undefined) {
+      this.shasURL = this.computeSHAsURL(query);
+    }
+  }
+
+  _shaObserver(sha) {
+    this.shaUpdated(sha);
+    this.shasUpdated(sha, this.matchingSHAs);
+  }
+
+  _matchingSHAsObserver(matchingSHAs) {
+    this.shasUpdated(this._sha, matchingSHAs);
+  }
+
+  get canShowDiff() {
+    return this.computeCanShowDiff(this.productSpecs);
   }
 
   computeCanShowDiff(productSpecs) {
@@ -213,12 +177,15 @@ class TestRunsQueryBuilder extends WPTFlags(TestRunsUIQuery(PolymerElement)) {
   }
 
   handleProductChanged(i, product) {
+    if (this._updatingDOM) {
+      return;
+    }
     this.products = this.products.map((p, j) => j === i ? product : p);
   }
 
   handleSubmit() {
     // Handle the edge-case that the user typed a label for channel or source, etc.
-    const productBuilders = this.shadowRoot.querySelectorAll('product-builder');
+    const productBuilders = this.renderRoot.querySelectorAll('product-builder');
     for (const semantic of SemanticLabels) {
       for (const label of semantic.values) {
         if (this.labels.includes(label)) {
@@ -279,7 +246,7 @@ class TestRunsQueryBuilder extends WPTFlags(TestRunsUIQuery(PolymerElement)) {
   labelsStringUpdated(labelsString) {
     const labels = (labelsString || '')
       .split(',').map(i => i.trim()).filter(i => i);
-    if (labels.join(',') !== this.labels.join(',')) {
+    if (labels.join(',') !== (this.labels || []).join(',')) {
       this.labels = labels;
     }
   }
@@ -304,7 +271,7 @@ class TestRunsQueryBuilder extends WPTFlags(TestRunsUIQuery(PolymerElement)) {
 
   handleClearAll() {
     this.clearQuery();
-    this.set('products', []);
+    this.products = [];
   }
 
   fromISOChanged(from) {
@@ -328,6 +295,106 @@ class TestRunsQueryBuilder extends WPTFlags(TestRunsUIQuery(PolymerElement)) {
     if (isFinite(to)) {
       this.to = to;
     }
+  }
+
+  _onAlignedChanged(e) {
+    if (this._updatingDOM) {
+      return;
+    }
+    this.aligned = e.detail.value;
+  }
+
+  _onDiffChanged(e) {
+    if (this._updatingDOM) {
+      return;
+    }
+    this.diff = e.detail.value;
+  }
+
+  _onMasterChanged(e) {
+    if (this._updatingDOM) {
+      return;
+    }
+    this.master = e.detail.value;
+  }
+
+  _onFromInput(e) {
+    this.fromISO = e.target.value;
+  }
+
+  _onToInput(e) {
+    this.toISO = e.target.value;
+  }
+
+  _onLabelsInput(e) {
+    this.labelsString = e.target.value;
+  }
+
+  _onShaInput(e) {
+    this._sha = e.target.value;
+  }
+
+  render() {
+    return html`
+    <h3>
+      Products
+    </h3>
+    ${this.debug ? this.query : nothing}
+    <div>
+      ${(this.products || []).map((p, i) => html`
+        <product-builder .browserName=${p.browser_name}
+                         .browserVersion=${p.browser_version ?? ''}
+                         .labels=${p.labels ?? EMPTY_LABELS}
+                         .debug=${this.debug}
+                         .onProductChanged=${this.productChanged(i)}
+                         .onDelete=${this.productDeleted(i)}>
+        </product-builder>
+      `)}
+      ${!(this.products && this.products.length) ? html`
+        <info-banner>
+          <wpt-icon icon="info"></wpt-icon> No products selected. The default products will be used.
+        </info-banner>
+      ` : nothing}
+    </div>
+    ${this.showTimeRange ? html`
+      <div class="item">
+        <wpt-input type="date" label="From" .value=${live(this.fromISO ?? '')} @input=${this._onFromInput}></wpt-input>
+        <wpt-input type="date" label="To" .value=${live(this.toISO ?? '')} @input=${this._onToInput}></wpt-input>
+      </div>
+    ` : nothing}
+    <div class="item">
+      <wpt-checkbox id="aligned-checkbox" .checked=${live(Boolean(this.aligned))}
+                    @checked-changed=${this._onAlignedChanged}>Aligned runs only</wpt-checkbox>
+    </div>
+    <div class="item">
+      <wpt-checkbox .checked=${live(Boolean(this.diff))} ?disabled=${!this.canShowDiff}
+                    @checked-changed=${this._onDiffChanged}>Show diff</wpt-checkbox>
+    </div>
+    <div class="item">
+      <wpt-checkbox id="master-checkbox" .checked=${live(Boolean(this.master))}
+                    @checked-changed=${this._onMasterChanged}>Only master branch</wpt-checkbox>
+    </div>
+    <div class="item">
+      <wpt-input label="Labels" always-float-label placeholder="e.g. stable,buildbot"
+                 .value=${live(this.labelsString ?? '')} @input=${this._onLabelsInput}>
+      </wpt-input>
+    </div>
+    <div class="item">
+      <wpt-input label="SHA" always-float-label placeholder="(Latest)" .suggestions=${this.shasAutocomplete}
+                 .value=${live(this._sha ?? '')} @input=${this._onShaInput}>
+      </wpt-input>
+    </div>
+    <br>
+    <wpt-button raised id="add-button" @click=${this.addProduct}>
+      <wpt-icon icon="add"></wpt-icon> Add product
+    </wpt-button>
+    <wpt-button raised id="clear-button" @click=${this.clearAll}>
+      <wpt-icon icon="delete"></wpt-icon> Clear all
+    </wpt-button>
+    <wpt-button raised id="submit-button" @click=${this.submit}>
+      <wpt-icon icon="done"></wpt-icon> Submit
+    </wpt-button>
+`;
   }
 }
 

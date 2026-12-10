@@ -1,7 +1,7 @@
 import { aTimeout, assert, expect, fixtureSync, html, waitUntil } from '@open-wc/testing';
 import sinon from 'sinon';
 import '../test-runs-query-builder.js';
-import { Channels } from '../product-info.js';
+import { AllBrowserNames, Channels } from '../product-info.js';
 
 
 // Types into the text field as a user would: sets the native input's value
@@ -137,11 +137,12 @@ suite('TestRunsQueryBuilder', () => {
     assert.equal(queryBuilder.productSpecs[0], 'chrome[beta]');
   });
 
-  test('aligned', () => {
+  test('aligned', async() => {
     queryBuilder.aligned = false;
     expect(queryBuilder.query).to.not.contain('aligned');
     queryBuilder.aligned = true;
     expect(queryBuilder.query).to.contain('aligned');
+    await queryBuilder.updateComplete;
 
     const alignedCB = queryBuilder.shadowRoot.querySelector('#aligned-checkbox');
     expect(alignedCB.checked).to.be.true;
@@ -151,9 +152,11 @@ suite('TestRunsQueryBuilder', () => {
     expect(queryBuilder.query).to.contain('aligned');
   });
 
-  test('clicking the checkboxes updates aligned, diff and master', () => {
+  test('clicking the checkboxes updates aligned, diff and master', async() => {
+    await queryBuilder.updateComplete;
     const [aligned, diff, master] = queryBuilder.shadowRoot.querySelectorAll('wpt-checkbox');
     queryBuilder.aligned = false;
+    await queryBuilder.updateComplete;
     aligned.click();
     assert.isTrue(queryBuilder.aligned);
     expect(queryBuilder.query).to.contain('aligned');
@@ -164,10 +167,12 @@ suite('TestRunsQueryBuilder', () => {
     assert.isNotOk(aligned.checked);
 
     queryBuilder.diff = false;
+    await queryBuilder.updateComplete;
     diff.click();
     assert.isTrue(queryBuilder.diff);
 
     queryBuilder.master = false;
+    await queryBuilder.updateComplete;
     master.click();
     assert.isTrue(queryBuilder.master);
     expect(queryBuilder.query).to.contain('label=master');
@@ -177,12 +182,15 @@ suite('TestRunsQueryBuilder', () => {
     assert.isNotOk(master.checked);
   });
 
-  test('Show diff can only be checked with two products', () => {
+  test('Show diff can only be checked with two products', async() => {
+    await queryBuilder.updateComplete;
     const diff = queryBuilder.shadowRoot.querySelectorAll('wpt-checkbox')[1];
     assert.isFalse(diff.disabled);
     queryBuilder.productSpecs = ['chrome', 'edge', 'firefox'];
+    await queryBuilder.updateComplete;
     assert.isTrue(diff.disabled);
     queryBuilder.productSpecs = ['chrome', 'firefox'];
+    await queryBuilder.updateComplete;
     assert.isFalse(diff.disabled);
   });
 
@@ -433,6 +441,237 @@ suite('TestRunsQueryBuilder', () => {
       await aTimeout(10);
       const field = queryBuilder.shadowRoot.querySelector('[label="Labels"]');
       assert.equal(field.shadowRoot.querySelector('input').value, 'foo, bar');
+    });
+  });
+
+  suite('parity', () => {
+    test('shows the empty-products info banner only when no products are selected', async() => {
+      const isVisible = el => Boolean(el && getComputedStyle(el).display !== 'none');
+      await queryBuilder.updateComplete;
+      assert.isFalse(isVisible(queryBuilder.shadowRoot.querySelector('info-banner')));
+
+      queryBuilder.clearAll();
+      await queryBuilder.updateComplete;
+      const banner = queryBuilder.shadowRoot.querySelector('info-banner');
+      assert.isTrue(isVisible(banner));
+      assert.include(banner.textContent, 'No products selected. The default products will be used.');
+      assert.equal(banner.querySelector('wpt-icon').getAttribute('icon'), 'info');
+
+      queryBuilder.addProduct();
+      await queryBuilder.updateComplete;
+      assert.isFalse(isVisible(queryBuilder.shadowRoot.querySelector('info-banner')));
+    });
+
+    test('debug shows the query and forwards debug to product cards', async() => {
+      await queryBuilder.updateComplete;
+      assert.isFalse(queryBuilder.debug);
+      assert.notInclude(queryBuilder.shadowRoot.textContent, 'product=chrome&product=edge');
+      for (const card of queryBuilder.shadowRoot.querySelectorAll('product-builder')) {
+        assert.isFalse(card.debug);
+      }
+
+      queryBuilder.debug = true;
+      await queryBuilder.updateComplete;
+      assert.include(queryBuilder.shadowRoot.textContent, 'product=chrome&product=edge');
+      for (const card of queryBuilder.shadowRoot.querySelectorAll('product-builder')) {
+        assert.isTrue(card.debug);
+      }
+    });
+
+    test('buttons add a product, clear all, and submit', async() => {
+      await queryBuilder.updateComplete;
+      const onSubmit = sinon.spy();
+      queryBuilder.onSubmit = onSubmit;
+
+      queryBuilder.shadowRoot.querySelector('#add-button').click();
+      assert.equal(queryBuilder.products.length, 3);
+
+      queryBuilder.shadowRoot.querySelector('#submit-button').click();
+      assert.equal(onSubmit.callCount, 1);
+
+      queryBuilder.aligned = true;
+      queryBuilder.labels = ['foo'];
+      queryBuilder.shadowRoot.querySelector('#clear-button').click();
+      assert.equal(queryBuilder.products.length, 0);
+      assert.isNotOk(queryBuilder.diff);
+      assert.isNotOk(queryBuilder.aligned);
+      assert.notInclude(queryBuilder.query, 'aligned');
+      assert.deepEqual(queryBuilder.labels, []);
+      assert.isNull(queryBuilder.labelsString);
+    });
+
+    test('clearAll resets checkboxes and the Labels field after user input', async() => {
+      await queryBuilder.updateComplete;
+      const [aligned, diff, master] = queryBuilder.shadowRoot.querySelectorAll('wpt-checkbox');
+      const labelsField = queryBuilder.shadowRoot.querySelector('[label="Labels"]');
+
+      aligned.click();
+      diff.click();
+      master.click();
+      typeInto(labelsField, 'foo, bar');
+      await queryBuilder.updateComplete;
+      assert.isTrue(aligned.checked);
+      assert.isTrue(diff.checked);
+      assert.isTrue(master.checked);
+      assert.equal(nativeInput(labelsField).value, 'foo, bar');
+
+      queryBuilder.clearAll();
+      await queryBuilder.updateComplete;
+      await labelsField.updateComplete;
+      assert.isFalse(aligned.checked);
+      assert.isFalse(diff.checked);
+      assert.isTrue(diff.disabled);
+      assert.equal(nativeInput(labelsField).value, '');
+    });
+
+    test('checkboxes stay in sync when properties are reset programmatically', async() => {
+      await queryBuilder.updateComplete;
+      const [aligned, diff, master] = queryBuilder.shadowRoot.querySelectorAll('wpt-checkbox');
+      aligned.click();
+      diff.click();
+      master.click();
+      assert.isTrue(aligned.checked);
+      assert.isTrue(diff.checked);
+      assert.isTrue(master.checked);
+
+      queryBuilder.aligned = false;
+      queryBuilder.diff = false;
+      queryBuilder.master = false;
+      await queryBuilder.updateComplete;
+      assert.isFalse(aligned.checked);
+      assert.isFalse(diff.checked);
+      assert.isFalse(master.checked);
+    });
+
+    test('submit moves semantic source labels onto every product card', async() => {
+      await aTimeout(0);
+      const onSubmit = sinon.spy();
+      queryBuilder.onSubmit = onSubmit;
+      queryBuilder.labels = ['taskcluster', 'custom'];
+      queryBuilder.submit();
+      assert.equal(onSubmit.callCount, 1);
+      assert.deepEqual(queryBuilder.labels, ['custom']);
+      for (const card of queryBuilder.shadowRoot.querySelectorAll('product-builder')) {
+        assert.equal(card._source, 'taskcluster');
+      }
+      assert.deepEqual(queryBuilder.productSpecs, ['chrome[taskcluster]', 'edge[taskcluster]']);
+    });
+
+    test('deleting the first product preserves the remaining card version and labels', async() => {
+      queryBuilder.productSpecs = ['chrome-100[beta]', 'edge-120[experimental]'];
+      await aTimeout(0);
+      const spy = sinon.spy(queryBuilder, 'shasURLUpdated');
+      try {
+        const cards = queryBuilder.shadowRoot.querySelectorAll('product-builder');
+        assert.equal(cards.length, 2);
+        cards[0].deleteProduct();
+        await aTimeout(0);
+        assert.deepEqual(queryBuilder.productSpecs, ['edge-120[experimental]']);
+        assert.equal(spy.callCount, 1);
+        const remaining = queryBuilder.shadowRoot.querySelectorAll('product-builder');
+        assert.equal(remaining.length, 1);
+        assert.equal(remaining[0].browserName, 'edge');
+        assert.equal(remaining[0].browserVersion, '120');
+        assert.equal(remaining[0]._channel, 'experimental');
+      } finally {
+        spy.restore();
+      }
+    });
+
+    test('typing latest into an empty SHA field keeps shas empty', async() => {
+      await queryBuilder.updateComplete;
+      const input = shaInput(queryBuilder);
+      input.value = 'latest';
+      input.dispatchEvent(new Event('input', { bubbles: true, composed: true }));
+      assert.deepEqual(queryBuilder.shas, []);
+    });
+
+    test('addProduct falls back to chrome when every browser is already selected', () => {
+      queryBuilder.productSpecs = [...AllBrowserNames];
+      queryBuilder.addProduct();
+      assert.equal(queryBuilder.products.length, AllBrowserNames.length + 1);
+      assert.equal(queryBuilder.products[AllBrowserNames.length].browser_name, 'chrome');
+    });
+
+    test('computeSHAsURL drops the sha param', () => {
+      const url = queryBuilder.computeSHAsURL('product=chrome&sha=abcdef1234&aligned');
+      assert.equal(url.pathname, '/api/shas');
+      assert.equal(url.searchParams.get('product'), 'chrome');
+      assert.isTrue(url.searchParams.has('aligned'));
+      assert.isFalse(url.searchParams.has('sha'));
+    });
+
+    test('shasURLUpdated fetches matching SHAs and updates shasAutocomplete', async() => {
+      await waitUntil(() => Array.isArray(queryBuilder.matchingSHAs),
+        'expected initial /api/shas fetch to settle');
+      const shas = ['1111111111', '2222222222'];
+      const prevCallsFake = url => {
+        if (new RegExp('/api/(shas|versions)').test(url.pathname)) {
+          return Promise.resolve(new Response('[]'));
+        }
+        throw url;
+      };
+      window.fetch.callsFake(url => {
+        if (url.pathname === '/api/shas') {
+          return Promise.resolve(new Response(JSON.stringify(shas)));
+        }
+        return prevCallsFake(url);
+      });
+      try {
+        queryBuilder.productSpecs = ['firefox'];
+        await waitUntil(() => queryBuilder.matchingSHAs && queryBuilder.matchingSHAs.length === 2,
+          'expected matchingSHAs to populate from /api/shas');
+        assert.deepEqual(queryBuilder.matchingSHAs, shas);
+        assert.deepEqual(queryBuilder.shasAutocomplete, shas);
+      } finally {
+        window.fetch.callsFake(prevCallsFake);
+      }
+    });
+
+    test('shasUpdated ignores empty lists and keeps the same array reference when unchanged', () => {
+      queryBuilder.shasAutocomplete = ['aaaaaaaaaa'];
+      const ref = queryBuilder.shasAutocomplete;
+      queryBuilder.shasUpdated('', []);
+      assert.isTrue(queryBuilder.shasAutocomplete === ref);
+      queryBuilder.shasUpdated('', ['aaaaaaaaaa']);
+      assert.isTrue(queryBuilder.shasAutocomplete === ref);
+    });
+
+    test('invalid fromISO and toISO values are ignored', () => {
+      const initialFrom = new Date('2026-01-10T00:00:00Z');
+      const initialTo = new Date('2026-01-20T00:00:00Z');
+      queryBuilder.from = initialFrom;
+      queryBuilder.to = initialTo;
+      queryBuilder.fromISO = 'not-a-date';
+      queryBuilder.toISO = 'not-a-date';
+      assert.equal(queryBuilder.from.toISOString(), initialFrom.toISOString());
+      assert.equal(queryBuilder.to.toISOString(), initialTo.toISOString());
+    });
+
+    test('date inputs are not shown until showTimeRange is true', async() => {
+      await queryBuilder.updateComplete;
+      assert.isNull(queryBuilder.shadowRoot.querySelector('[label="From"]'));
+      assert.isNull(queryBuilder.shadowRoot.querySelector('[label="To"]'));
+      queryBuilder.showTimeRange = true;
+      await queryBuilder.updateComplete;
+      assert.isNotNull(queryBuilder.shadowRoot.querySelector('[label="From"]'));
+      assert.isNotNull(queryBuilder.shadowRoot.querySelector('[label="To"]'));
+    });
+
+    test('Labels field updates after typing when labels change programmatically', async() => {
+      await queryBuilder.updateComplete;
+      const field = queryBuilder.shadowRoot.querySelector('[label="Labels"]');
+      typeInto(field, 'foo, bar');
+      queryBuilder.clearAll();
+      await queryBuilder.updateComplete;
+      await field.updateComplete;
+      assert.equal(nativeInput(field).value, '');
+      typeInto(field, 'foo, bar');
+      assert.equal(nativeInput(field).value, 'foo, bar');
+      queryBuilder.labels = ['baz'];
+      await queryBuilder.updateComplete;
+      await field.updateComplete;
+      assert.equal(nativeInput(field).value, 'baz');
     });
   });
 });
