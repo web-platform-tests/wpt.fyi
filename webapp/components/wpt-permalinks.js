@@ -4,7 +4,6 @@
  * found in the LICENSE file.
  */
 
-import '../node_modules/@polymer/paper-dialog/paper-dialog.js';
 import './wpt-input.js';
 import '../node_modules/@polymer/paper-item/paper-item.js';
 import './wpt-toast.js';
@@ -13,6 +12,7 @@ import './wpt-tabs.js';
 import { paramsToQuery } from './query-state.js';
 import './wpt-button.js';
 import './wpt-checkbox.js';
+import './wpt-dialog.js';
 
 // The permalinks only turn the query params they're given into URLs. They
 // don't use the QueryBuilder mixin, whose round trip through the query string
@@ -24,7 +24,7 @@ class Permalinks extends PolymerElement {
 
   static get template() {
     return html`
-      <paper-dialog>
+      <wpt-dialog>
         <wpt-tabs selected="{{selectedTab}}">
           <wpt-tab title="Link to these specific runs, via their IDs">These runs</wpt-tab>
           <wpt-tab title="Link to this query, showing the latest matching runs">This query</wpt-tab>
@@ -43,7 +43,7 @@ class Permalinks extends PolymerElement {
         <wpt-button onclick="[[copyToClipboard]]" title="Copy URL to the clipboard" autofocus>Copy link</wpt-button>
         <wpt-button dialog-dismiss>Dismiss</wpt-button>
         </div>
-      </paper-dialog>
+      </wpt-dialog>
       <wpt-toast id="toast"></wpt-toast>
 `;
   }
@@ -83,7 +83,7 @@ class Permalinks extends PolymerElement {
   }
 
   get dialog() {
-    return this.shadowRoot.querySelector('paper-dialog');
+    return this.shadowRoot.querySelector('wpt-dialog');
   }
 
   get toast() {
