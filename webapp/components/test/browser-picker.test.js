@@ -118,6 +118,13 @@ suite('<browser-picker>', () => {
       assert.deepEqual(await options(el), ALL_OPTIONS);
     });
 
+    test('offers nothing when there are no products', async() => {
+      const el = await rendered(await fixture(html`<browser-picker></browser-picker>`), 4);
+      el.products = null;
+      await rendered(el, 0);
+      assert.equal(shownValue(el), '');
+    });
+
     test('shows small logos', async() => {
       const el = await rendered(await fixture(html`<browser-picker></browser-picker>`), 4);
       const logos = optionItems(el).map(item => item.querySelector('display-logo'));
@@ -178,6 +185,8 @@ suite('<browser-picker>', () => {
       el.browser = 'firefox';
       const event = await changed;
       assert.equal(event.detail.value, 'firefox');
+      // Like Polymer's notifications, it doesn't bubble.
+      assert.isFalse(event.bubbles);
     });
   });
 });
@@ -216,6 +225,7 @@ suite('<browser-multi-picker>', () => {
     const el = await multiPicker();
     assert.deepEqual(await choices(el), DEFAULT_OPTIONS.map(o => ({ ...o, checked: true })));
     assert.deepEqual(el.selected, ['chrome', 'edge', 'firefox', 'safari']);
+    assert.equal(el.browser, 'chrome');
   });
 
   test('offers the given products, in order, all checked', async() => {
@@ -238,9 +248,51 @@ suite('<browser-multi-picker>', () => {
   test('selects all the products again when the products change', async() => {
     const el = await multiPicker();
     el.products = [{ browser_name: 'servo' }, { browser_name: 'deno' }];
+    await el.updateComplete;
     assert.deepEqual(el.selected, ['servo', 'deno']);
     await waitUntil(() => checkboxes(el).length === 2, 'checkboxes did not update');
     assert.deepEqual(checkboxes(el).map(b => b.value), ['servo', 'deno']);
+  });
+
+  test('fires selected-changed when the products change', async() => {
+    const el = await multiPicker();
+    const changed = oneEvent(el, 'selected-changed');
+    el.products = [{ browser_name: 'servo' }, { browser_name: 'deno' }];
+    const event = await changed;
+    assert.deepEqual(event.detail.value, ['servo', 'deno']);
+    // Like Polymer's notifications, it doesn't bubble.
+    assert.isFalse(event.bubbles);
+  });
+
+  test('keeps the selection when given the same products again', async() => {
+    const el = await multiPicker();
+    checkbox(el, 'edge').click();
+    const products = el.products;
+    el.products = products;
+    await el.updateComplete;
+    assert.deepEqual(el.selected, ['chrome', 'firefox', 'safari']);
+    assert.isFalse(checkbox(el, 'edge').checked);
+  });
+
+  test('checks the boxes of the browsers set in selected', async() => {
+    // As wpt-anomalies does when its others property is set.
+    const el = await multiPicker();
+    el.selected = ['edge', 'safari'];
+    await waitUntil(() => !checkbox(el, 'chrome').checked, 'chrome is still checked');
+    assert.deepEqual(checkboxes(el).map(b => [b.value, b.checked]),
+      [['chrome', false], ['edge', true], ['firefox', false], ['safari', true]]);
+    el.selected = ['chrome'];
+    await waitUntil(() => checkbox(el, 'chrome').checked, 'chrome is not checked');
+    assert.deepEqual(checkboxes(el).map(b => [b.value, b.checked]),
+      [['chrome', true], ['edge', false], ['firefox', false], ['safari', false]]);
+  });
+
+  test('fires selected-changed with the new selection when the user checks a box', async() => {
+    const el = await multiPicker();
+    const changed = oneEvent(el, 'selected-changed');
+    checkbox(el, 'safari').click();
+    const event = await changed;
+    assert.deepEqual(event.detail.value, ['chrome', 'edge', 'firefox']);
   });
 
   test('removes a browser from selected when the user unchecks it', async() => {

@@ -135,11 +135,26 @@ suite('<channel-picker>', () => {
       ]);
     });
 
+    test('offers only Any when there are no channels', async() => {
+      const el = await rendered(await fixture(html`<channel-picker></channel-picker>`), 4);
+      el.channels = null;
+      await rendered(el, 1);
+      assert.deepEqual((await options(el)).map(o => o.value), ['any']);
+    });
+
     test('shows small logos', async() => {
       const el = await rendered(await fixture(html`<channel-picker></channel-picker>`), 4);
       const logos = optionItems(el).map(item => item.querySelector('display-logo')).filter(l => l);
       assert.lengthOf(logos, 3);
       assert.isTrue(logos.every(logo => logo.small));
+    });
+
+    test('shows nothing chosen when the channel isn\'t offered', async() => {
+      // The default channel, stable, isn't one of the given channels.
+      const el = await rendered(await fixture(html`
+        <channel-picker channels='["beta", "experimental"]'></channel-picker>`), 3);
+      assert.equal(el.channel, 'stable');
+      assert.equal(shownValue(el), '');
     });
 
     test('is labelled "Channel"', async() => {
@@ -197,6 +212,8 @@ suite('<channel-picker>', () => {
       el.channel = 'beta';
       const event = await changed;
       assert.equal(event.detail.value, 'beta');
+      // Like Polymer's notifications, it doesn't bubble.
+      assert.isFalse(event.bubbles);
     });
 
     test('doesn\'t change when the browser changes', async() => {

@@ -1,45 +1,51 @@
-import '../node_modules/@polymer/polymer/lib/elements/dom-repeat.js';
-import { html, PolymerElement } from '../node_modules/@polymer/polymer/polymer-element.js';
+import { LitElement, html } from 'lit';
 import './display-logo.js';
+import { PolymerNotify } from './polymer-notify.js';
 import './wpt-dropdown.js';
 import { Channels, DefaultBrowserNames, ProductInfo } from './product-info.js';
 
-class ChannelPicker extends ProductInfo(PolymerElement) {
+class ChannelPicker extends PolymerNotify(ProductInfo(LitElement)) {
   static get is() {
     return 'channel-picker';
   }
 
-  static get template() {
+  static properties = {
+    browser: {
+      type: String,
+    },
+    channel: {
+      type: String,
+      // For two-way bindings in Polymer parents (<wpt-release-regressions>).
+      notify: true,
+    },
+    channels: {
+      type: Array,
+    },
+  };
+
+  constructor() {
+    super();
+    this.browser = DefaultBrowserNames[0];
+    this.channel = 'stable';
+    this.channels = Array.from(Channels);
+  }
+
+  render() {
     return html`
-    <wpt-dropdown label="Channel" value="{{ channel }}">
+    <wpt-dropdown label="Channel" .value=${this.channel} @value-changed=${this.dropdownValueChanged}>
       <wpt-dropdown-item value="any">Any</wpt-dropdown-item>
-      <template is="dom-repeat" items="[[channels]]" as="channel">
-        <wpt-dropdown-item value="[[channel]]">
-          <display-logo slot="icon" product="[[productWithChannel(browser, channel)]]" small></display-logo>
-          [[displayName(channel)]]
+      ${(this.channels || []).map(channel => html`
+        <wpt-dropdown-item .value=${channel}>
+          <display-logo slot="icon" .product=${this.productWithChannel(this.browser, channel)} small></display-logo>
+          ${this.displayName(channel)}
         </wpt-dropdown-item>
-      </template>
+      `)}
     </wpt-dropdown>
 `;
   }
 
-  static get properties() {
-    return {
-      browser: {
-        type: String,
-        value: DefaultBrowserNames[0],
-        notify: true,
-      },
-      channel: {
-        type: String,
-        value: 'stable',
-        notify: true,
-      },
-      channels: {
-        type: Array,
-        value: Array.from(Channels),
-      }
-    };
+  dropdownValueChanged(e) {
+    this.channel = e.detail.value;
   }
 
   productWithChannel(browser, channel) {

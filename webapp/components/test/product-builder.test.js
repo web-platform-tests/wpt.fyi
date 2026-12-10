@@ -1,4 +1,4 @@
-import { assert, fixtureSync, html } from '@open-wc/testing';
+import { assert, fixtureSync, html, waitUntil } from '@open-wc/testing';
 import '../product-builder.js';
 import { AllProducts } from '../product-info.js';
 
@@ -24,6 +24,29 @@ suite('ProductBuilder', () => {
   test('offers every product in its browser picker', () => {
     const picker = productBuilder.shadowRoot.querySelector('browser-picker');
     assert.strictEqual(picker.products, AllProducts);
+  });
+
+  test('follows the browser chosen in its browser picker', async() => {
+    const picker = productBuilder.shadowRoot.querySelector('browser-picker');
+    await picker.updateComplete;
+    const dropdown = picker.shadowRoot.querySelector('wpt-dropdown');
+    await waitUntil(() => dropdown.items.length === AllProducts.length, 'the browsers did not render');
+    dropdown.shadowRoot.querySelector('#button').click();
+    await waitUntil(() => dropdown.opened, 'dropdown did not open');
+    dropdown.items.find(item => item.value === 'firefox').click();
+    await waitUntil(() => productBuilder.browserName === 'firefox', 'browserName did not change');
+    assert.equal(productBuilder.spec, 'firefox');
+  });
+
+  test('shows its browserName in its browser picker', async() => {
+    const picker = productBuilder.shadowRoot.querySelector('browser-picker');
+    await picker.updateComplete;
+    const dropdown = picker.shadowRoot.querySelector('wpt-dropdown');
+    await waitUntil(() => dropdown.items.length === AllProducts.length, 'the browsers did not render');
+    assert.equal(picker.browser, 'chrome');
+    productBuilder.browserName = 'safari';
+    assert.equal(picker.browser, 'safari');
+    await waitUntil(() => dropdown.shadowRoot.querySelector('input').value === 'Safari', 'picker does not show Safari');
   });
 
   suite('ProductBuilder.prototype.*', () => {
