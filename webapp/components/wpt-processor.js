@@ -4,304 +4,347 @@
  * found in the LICENSE file.
  */
 
-import '../node_modules/@polymer/iron-icons/iron-icons.js';
+import { LitElement, css, html, nothing } from 'lit';
+import { live } from 'lit/directives/live.js';
 import './wpt-spinner.js';
-import '../node_modules/@polymer/polymer/lib/elements/dom-if.js';
-import '../node_modules/@polymer/polymer/lib/elements/dom-repeat.js';
-import { html, PolymerElement } from '../node_modules/@polymer/polymer/polymer-element.js';
-import { LoadingState } from './loading-state.js';
+import { LitLoadingState } from './loading-state.js';
 import { ProductInfo } from './product-info.js';
 import './wpt-icon.js';
 import './wpt-tabs.js';
 
-class WPTProcessor extends ProductInfo(LoadingState(PolymerElement)) {
-  static get template() {
-    return html`
-    <style>
-      :host {
-        display: flex;
-        flex-direction: column;
-      }
-      #before-grid p {
-        float: left;
-      }
-      #before-grid #select-columns {
-        float: right;
-      }
-      .timestamp {
-        text-align: right;
-        padding-right: 16px;
-      }
-      .time-ago {
-        text-align: left;
-        color: #ccc;
-      }
-      wpt-tabs {
-        margin-bottom: 20px;
-      }
-      /* The runs table scrolls inside the rest of the page's height, with its
-         header row kept in view. Its look follows the Vaadin grid it
-         replaces (Lumo theme). */
-      #runs {
-        flex-grow: 1;
-        height: 400px;
-        overflow: auto;
-        container-type: inline-size;
-        border: 1px solid rgba(28, 55, 90, 0.16);
-        background-color: white;
-      }
-      #runs table,
-      #column-menu {
-        font-family: -apple-system, BlinkMacSystemFont, "Roboto", "Segoe UI", Helvetica, Arial, sans-serif, "Apple Color Emoji", "Segoe UI Emoji", "Segoe UI Symbol";
-        font-size: 16px;
-        line-height: 22px;
-        color: rgba(24, 39, 57, 0.94);
-        -webkit-font-smoothing: antialiased;
-      }
-      #runs table {
-        width: 100%;
-        border-spacing: 0;
-      }
-      #runs th,
-      #runs td {
-        box-sizing: border-box;
-        height: 36px;
-        padding: 4px 16px;
-        text-align: left;
-        white-space: nowrap;
-      }
-      #runs th {
-        position: sticky;
-        top: 0;
-        z-index: 1;
-        height: 56px;
-        font-size: 14px;
-        font-weight: 500;
-        background-color: white;
-        border-bottom: 1px solid rgba(26, 57, 96, 0.1);
-      }
-      #runs tr.run + tr.details + tr.run td {
-        border-top: 1px solid rgba(26, 57, 96, 0.1);
-      }
-      /* A run's error wraps within the visible width of the table and stays
-         in view when the table scrolls sideways, without widening the
-         columns. */
-      #runs tr.details code {
-        display: block;
-        position: sticky;
-        left: 16px;
-        width: calc(100cqw - 32px);
-        white-space: normal;
-        overflow-wrap: anywhere;
-      }
-      /* Shows only the start of a SHA, but keeps all of it for find-in-page. */
-      #runs .sha {
-        width: 128px;
-        overflow: hidden;
-        text-overflow: ellipsis;
-      }
-      #runs input[type="checkbox"],
-      #column-menu input[type="checkbox"] {
-        width: 18px;
-        height: 18px;
-        margin: 3px;
-        vertical-align: middle;
-        accent-color: hsl(214, 90%, 52%);
-      }
-      /* The column menu opens below the "Select columns" button, aligned to
-         its right edge, and scrolls if the window is too short for it (see
-         _placeColumnMenu). */
-      #column-menu {
-        position: absolute;
-        inset: auto;
-        box-sizing: border-box;
-        overflow-y: auto;
-        margin: 0;
-        padding: 4px;
-        border: 0;
-        border-radius: 4px;
-        background-color: white;
-        box-shadow: 0 0 0 1px hsla(214, 50%, 22%, 0.1), 0 2px 4px -1px hsla(214, 53%, 23%, 0.2), 0 3px 12px -1px hsla(214, 50%, 22%, 0.3);
-      }
-      #column-menu label {
-        display: block;
-        padding: 4px 12px 4px 4px;
-        white-space: nowrap;
-      }
-      /* The look of the <vaadin-button theme="icon"> this button replaces,
-         with the values of Vaadin's Lumo theme. */
-      #select-columns {
-        all: unset;
-        display: inline-block;
-        position: relative;
-        box-sizing: border-box;
-        min-width: 36px;
-        height: 36px;
-        padding: 0 9px;
-        margin: 4px 0;
-        font-family: -apple-system, BlinkMacSystemFont, "Roboto", "Segoe UI", Helvetica, Arial, sans-serif, "Apple Color Emoji", "Segoe UI Emoji", "Segoe UI Symbol";
-        font-size: 16px;
-        font-weight: 500;
-        color: hsl(214, 90%, 52%);
-        background-color: hsla(214, 61%, 25%, 0.05);
-        border-radius: 4px;
-        cursor: default;
-        white-space: nowrap;
-        -webkit-tap-highlight-color: transparent;
-        -webkit-font-smoothing: antialiased;
-      }
-      /* The transparent outline does not show, except in forced colors mode,
-         which removes the box-shadow and gives the outline a visible color. */
-      #select-columns:focus-visible {
-        box-shadow: 0 0 0 2px hsla(214, 90%, 52%, 0.5);
-        outline: 2px solid transparent;
-      }
-      /* Shades for hover and press. */
-      #select-columns::before,
-      #select-columns::after {
-        content: "";
-        position: absolute;
-        z-index: 1;
-        top: 0;
-        right: 0;
-        bottom: 0;
-        left: 0;
-        background-color: currentColor;
-        border-radius: inherit;
+const TIMESTAMP_FORMAT = new Intl.DateTimeFormat('en-US', {
+  dateStyle: 'short',
+  timeStyle: 'medium',
+});
+
+class WPTProcessor extends ProductInfo(LitLoadingState(LitElement)) {
+  static styles = css`
+    :host {
+      display: flex;
+      flex-direction: column;
+    }
+    #before-grid p {
+      float: left;
+    }
+    #before-grid #select-columns {
+      float: right;
+    }
+    .timestamp {
+      text-align: right;
+      padding-right: 16px;
+    }
+    .time-ago {
+      text-align: left;
+      color: #ccc;
+    }
+    wpt-tabs {
+      margin-bottom: 20px;
+    }
+    /* The runs table scrolls inside the rest of the page's height, with its
+       header row kept in view. Its look follows the Vaadin grid it
+       replaces (Lumo theme). */
+    #runs {
+      flex-grow: 1;
+      height: 400px;
+      overflow: auto;
+      container-type: inline-size;
+      border: 1px solid rgba(28, 55, 90, 0.16);
+      background-color: white;
+    }
+    #runs table,
+    #column-menu {
+      font-family: -apple-system, BlinkMacSystemFont, "Roboto", "Segoe UI", Helvetica, Arial, sans-serif, "Apple Color Emoji", "Segoe UI Emoji", "Segoe UI Symbol";
+      font-size: 16px;
+      line-height: 22px;
+      color: rgba(24, 39, 57, 0.94);
+      -webkit-font-smoothing: antialiased;
+    }
+    #runs table {
+      width: 100%;
+      border-spacing: 0;
+    }
+    #runs th,
+    #runs td {
+      box-sizing: border-box;
+      height: 36px;
+      padding: 4px 16px;
+      text-align: left;
+      white-space: nowrap;
+    }
+    #runs th {
+      position: sticky;
+      top: 0;
+      z-index: 1;
+      height: 56px;
+      font-size: 14px;
+      font-weight: 500;
+      background-color: white;
+      border-bottom: 1px solid rgba(26, 57, 96, 0.1);
+    }
+    #runs tr.run + tr.details + tr.run td {
+      border-top: 1px solid rgba(26, 57, 96, 0.1);
+    }
+    /* A run's error wraps within the visible width of the table and stays
+       in view when the table scrolls sideways, without widening the
+       columns. */
+    #runs tr.details code {
+      display: block;
+      position: sticky;
+      left: 16px;
+      width: calc(100cqw - 32px);
+      white-space: normal;
+      overflow-wrap: anywhere;
+    }
+    /* Shows only the start of a SHA, but keeps all of it for find-in-page. */
+    #runs .sha {
+      width: 128px;
+      overflow: hidden;
+      text-overflow: ellipsis;
+    }
+    #runs input[type="checkbox"],
+    #column-menu input[type="checkbox"] {
+      width: 18px;
+      height: 18px;
+      margin: 3px;
+      vertical-align: middle;
+      accent-color: hsl(214, 90%, 52%);
+    }
+    /* The column menu opens below the "Select columns" button, aligned to
+       its right edge, and scrolls if the window is too short for it (see
+       _placeColumnMenu). */
+    #column-menu {
+      position: absolute;
+      inset: auto;
+      box-sizing: border-box;
+      overflow-y: auto;
+      margin: 0;
+      padding: 4px;
+      border: 0;
+      border-radius: 4px;
+      background-color: white;
+      box-shadow: 0 0 0 1px hsla(214, 50%, 22%, 0.1), 0 2px 4px -1px hsla(214, 53%, 23%, 0.2), 0 3px 12px -1px hsla(214, 50%, 22%, 0.3);
+    }
+    #column-menu label {
+      display: block;
+      padding: 4px 12px 4px 4px;
+      white-space: nowrap;
+    }
+    /* The look of the <vaadin-button theme="icon"> this button replaces,
+       with the values of Vaadin's Lumo theme. */
+    #select-columns {
+      all: unset;
+      display: inline-block;
+      position: relative;
+      box-sizing: border-box;
+      min-width: 36px;
+      height: 36px;
+      padding: 0 9px;
+      margin: 4px 0;
+      font-family: -apple-system, BlinkMacSystemFont, "Roboto", "Segoe UI", Helvetica, Arial, sans-serif, "Apple Color Emoji", "Segoe UI Emoji", "Segoe UI Symbol";
+      font-size: 16px;
+      font-weight: 500;
+      color: hsl(214, 90%, 52%);
+      background-color: hsla(214, 61%, 25%, 0.05);
+      border-radius: 4px;
+      cursor: default;
+      white-space: nowrap;
+      -webkit-tap-highlight-color: transparent;
+      -webkit-font-smoothing: antialiased;
+    }
+    /* The transparent outline does not show, except in forced colors mode,
+       which removes the box-shadow and gives the outline a visible color. */
+    #select-columns:focus-visible {
+      box-shadow: 0 0 0 2px hsla(214, 90%, 52%, 0.5);
+      outline: 2px solid transparent;
+    }
+    /* Shades for hover and press. */
+    #select-columns::before,
+    #select-columns::after {
+      content: "";
+      position: absolute;
+      z-index: 1;
+      top: 0;
+      right: 0;
+      bottom: 0;
+      left: 0;
+      background-color: currentColor;
+      border-radius: inherit;
+      opacity: 0;
+      transition: opacity 0.2s;
+      pointer-events: none;
+    }
+    #select-columns:hover::before {
+      opacity: 0.05;
+    }
+    @media (pointer: coarse) {
+      #select-columns:not(:active):hover::before {
         opacity: 0;
-        transition: opacity 0.2s;
-        pointer-events: none;
       }
-      #select-columns:hover::before {
-        opacity: 0.05;
-      }
-      @media (pointer: coarse) {
-        #select-columns:not(:active):hover::before {
-          opacity: 0;
-        }
-      }
-      #select-columns::after {
-        transition: opacity 1.4s, transform 0.1s;
-        filter: blur(8px);
-      }
-      #select-columns:active::before {
-        opacity: 0.1;
-        transition-duration: 0s;
-      }
-      #select-columns:active::after {
-        opacity: 0.1;
-        transition-duration: 0s, 0s;
-        transform: scale(0);
-      }
-      #select-columns .button-content {
-        display: inline-flex;
-        align-items: center;
-        justify-content: center;
-        text-align: center;
-        width: 100%;
-        height: 100%;
-        min-height: inherit;
-        text-shadow: inherit;
-        user-select: none;
-      }
-      /* Aligns the button on the baseline. */
-      #select-columns .button-content::before {
-        content: "\\2003";
-        display: inline-block;
-        width: 0;
-      }
-      #select-columns .button-label {
-        padding: 6px 0;
-        line-height: 1.25;
-        white-space: nowrap;
-        overflow: hidden;
-        text-overflow: ellipsis;
-      }
-      #select-columns wpt-icon {
-        display: inline-block;
-        width: 24px;
-        height: 24px;
-      }
-    </style>
+    }
+    #select-columns::after {
+      transition: opacity 1.4s, transform 0.1s;
+      filter: blur(8px);
+    }
+    #select-columns:active::before {
+      opacity: 0.1;
+      transition-duration: 0s;
+    }
+    #select-columns:active::after {
+      opacity: 0.1;
+      transition-duration: 0s, 0s;
+      transform: scale(0);
+    }
+    #select-columns .button-content {
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      text-align: center;
+      width: 100%;
+      height: 100%;
+      min-height: inherit;
+      text-shadow: inherit;
+      user-select: none;
+    }
+    /* Aligns the button on the baseline. */
+    #select-columns .button-content::before {
+      content: "\\2003";
+      display: inline-block;
+      width: 0;
+    }
+    #select-columns .button-label {
+      padding: 6px 0;
+      line-height: 1.25;
+      white-space: nowrap;
+      overflow: hidden;
+      text-overflow: ellipsis;
+    }
+    #select-columns wpt-icon {
+      display: inline-block;
+      width: 24px;
+      height: 24px;
+    }
+  `;
 
-    <wpt-tabs selected="{{selectedTab}}">
-      <wpt-tab>Pending runs</wpt-tab>
-      <wpt-tab>Invalid runs</wpt-tab>
-    </wpt-tabs>
+  render() {
+    return html`
+      <wpt-tabs .selected=${live(this.selectedTab)} @selected-changed=${e => (this.selectedTab = e.detail.value)}>
+        <wpt-tab>Pending runs</wpt-tab>
+        <wpt-tab>Invalid runs</wpt-tab>
+      </wpt-tabs>
 
-    <template is="dom-if" if="[[testRuns.length]]">
-      <div id="before-grid">
-        <p>Note: timestamps are displayed in your local timezone.</p>
-        <button type="button" id="select-columns" aria-label="Select columns" popovertarget="column-menu"><span class="button-content"><span class="button-label"><wpt-icon icon="icons:menu"></wpt-icon></span></span></button>
-        <div id="column-menu" popover on-beforetoggle="_positionColumnMenu" on-toggle="_columnMenuToggled" on-keydown="_columnMenuKeyDown" on-focusout="_columnMenuFocusOut">
-          <template is="dom-repeat" items="[[columns]]">
-            <label><input type="checkbox" checked="[[!item.hidden]]" on-change="_toggleColumn">[[item.header]]</label>
-          </template>
+      ${this.testRuns?.length ? html`
+        <div id="before-grid">
+          <p>Note: timestamps are displayed in your local timezone.</p>
+          <button type="button" id="select-columns" aria-label="Select columns" popovertarget="column-menu"><span class="button-content"><span class="button-label"><wpt-icon icon="icons:menu"></wpt-icon></span></span></button>
+          <div id="column-menu" popover @beforetoggle=${this._positionColumnMenu} @toggle=${this._columnMenuToggled} @keydown=${this._columnMenuKeyDown} @focusout=${this._columnMenuFocusOut}>
+            ${this.columns.map(column => html`
+              <label><input type="checkbox" .checked=${live(!column.hidden)} @change=${e => this._toggleColumn(e, column)}>${column.header}</label>
+            `)}
+          </div>
         </div>
-      </div>
 
-      <div id="runs">
-        <table aria-label="Test runs">
-          <thead>
-            <tr>
-              <th hidden$="[[_isHidden(columns, 'id')]]">ID</th>
-              <!-- TODO(Hexcles): Show this column by default when we have data. -->
-              <th hidden$="[[_isHidden(columns, 'checkRun')]]">GitHub Check Run</th>
-              <th hidden$="[[_isHidden(columns, 'product')]]">Product</th>
-              <th hidden$="[[_isHidden(columns, 'sha')]]">SHA</th>
-              <th hidden$="[[_isHidden(columns, 'uploader')]]">Uploader</th>
-              <th hidden$="[[_isHidden(columns, 'created')]]">Created</th>
-              <th hidden$="[[_isHidden(columns, 'updated')]]">Uploaded</th>
-              <th hidden$="[[_isHidden(columns, 'stage')]]">Stage</th>
-              <th hidden$="[[_isHidden(columns, 'error')]]">
-                Show error <input type="checkbox" id="show-all" aria-label="Show all" on-change="toggleAllDetails">
-              </th>
-            </tr>
-          </thead>
-          <tbody>
-            <template is="dom-repeat" items="[[testRuns]]">
-              <tr class="run">
-                <td hidden$="[[_isHidden(columns, 'id')]]">[[item.id]]</td>
-                <td hidden$="[[_isHidden(columns, 'checkRun')]]">[[item.check_run_id]]</td>
-                <td hidden$="[[_isHidden(columns, 'product')]]">[[_product(item)]]</td>
-                <td hidden$="[[_isHidden(columns, 'sha')]]"><div class="sha"><code>[[item.full_revision_hash]]</code></div></td>
-                <td hidden$="[[_isHidden(columns, 'uploader')]]">[[item.uploader]]</td>
-                <td hidden$="[[_isHidden(columns, 'created')]]">[[_timestamp(item.created)]]</td>
-                <td hidden$="[[_isHidden(columns, 'updated')]]">[[_timestamp(item.updated)]]</td>
-                <td hidden$="[[_isHidden(columns, 'stage')]]">[[item.stage]]</td>
-                <td hidden$="[[_isHidden(columns, 'error')]]">
-                  <input type="checkbox" class="show-details" aria-label$="Show error for [[item.id]]" checked="[[_isErrorShown(shownErrors, item)]]" on-change="_toggleError">
-                </td>
+        <div id="runs">
+          <table aria-label="Test runs">
+            <thead>
+              <tr>
+                <th ?hidden=${this._isHidden(this.columns, 'id')}>ID</th>
+                <!-- TODO(Hexcles): Show this column by default when we have data. -->
+                <th ?hidden=${this._isHidden(this.columns, 'checkRun')}>GitHub Check Run</th>
+                <th ?hidden=${this._isHidden(this.columns, 'product')}>Product</th>
+                <th ?hidden=${this._isHidden(this.columns, 'sha')}>SHA</th>
+                <th ?hidden=${this._isHidden(this.columns, 'uploader')}>Uploader</th>
+                <th ?hidden=${this._isHidden(this.columns, 'created')}>Created</th>
+                <th ?hidden=${this._isHidden(this.columns, 'updated')}>Uploaded</th>
+                <th ?hidden=${this._isHidden(this.columns, 'stage')}>Stage</th>
+                <th ?hidden=${this._isHidden(this.columns, 'error')}>
+                  Show error <input type="checkbox" id="show-all" aria-label="Show all" @change=${this.toggleAllDetails}>
+                </th>
               </tr>
-              <tr class="details" hidden$="[[!_isErrorShown(shownErrors, item)]]">
-                <td colspan$="[[_visibleColumnCount(columns)]]"><code>[[item.error]]</code></td>
-              </tr>
-            </template>
-          </tbody>
-        </table>
+            </thead>
+            <tbody>
+              ${this.testRuns.map(run => html`
+                <tr class="run">
+                  <td ?hidden=${this._isHidden(this.columns, 'id')}>${run.id}</td>
+                  <td ?hidden=${this._isHidden(this.columns, 'checkRun')}>${run.check_run_id}</td>
+                  <td ?hidden=${this._isHidden(this.columns, 'product')}>${this._product(run)}</td>
+                  <td ?hidden=${this._isHidden(this.columns, 'sha')}><div class="sha"><code>${run.full_revision_hash}</code></div></td>
+                  <td ?hidden=${this._isHidden(this.columns, 'uploader')}>${run.uploader}</td>
+                  <td ?hidden=${this._isHidden(this.columns, 'created')}>${this._timestamp(run.created)}</td>
+                  <td ?hidden=${this._isHidden(this.columns, 'updated')}>${this._timestamp(run.updated)}</td>
+                  <td ?hidden=${this._isHidden(this.columns, 'stage')}>${run.stage}</td>
+                  <td ?hidden=${this._isHidden(this.columns, 'error')}>
+                    <input type="checkbox" class="show-details" aria-label="Show error for ${run.id}" .checked=${live(this._isErrorShown(this.shownErrors, run))} @change=${e => this._toggleError(e, run)}>
+                  </td>
+                </tr>
+                <tr class="details" ?hidden=${!this._isErrorShown(this.shownErrors, run)}>
+                  <td colspan=${this._visibleColumnCount(this.columns)}><code>${run.error}</code></td>
+                </tr>
+              `)}
+            </tbody>
+          </table>
+        </div>
+      ` : nothing}
+
+      ${this.testRuns !== undefined && !this.testRuns?.length ? html`
+        <div>No runs found.</div>
+      ` : nothing}
+
+      ${this.resultsLoadFailed ? html`
+        <div>Failed to load runs.</div>
+      ` : nothing}
+
+      <div class="loading">
+        <wpt-spinner .active=${this.isLoading} class="blue"></wpt-spinner>
       </div>
-    </template>
-
-    <template is="dom-if" if="[[!testRuns.length]]">
-      <div>No runs found.</div>
-    </template>
-
-    <template is="dom-if" if="[[resultsLoadFailed]]">
-      <div>Failed to load runs.</div>
-    </template>
-
-    <div class="loading">
-      <wpt-spinner active="[[isLoading]]" class="blue"></wpt-spinner>
-    </div>
-`;
+    `;
   }
 
   static get is() {
     return 'wpt-processor';
   }
 
+  static properties = {
+    // Array({ sha, Array({ platform, run, sum }))
+    testRuns: {
+      type: Array,
+      attribute: 'test-runs',
+    },
+    resultsLoadFailed: {
+      type: Boolean,
+      attribute: 'results-load-failed',
+    },
+    selectedTab: {
+      type: Number,
+      attribute: 'selected-tab',
+    },
+    // The table's columns, in order, and whether each is hidden (from the
+    // column menu).
+    columns: {
+      type: Array,
+    },
+    // The runs (items of testRuns) whose error is shown.
+    shownErrors: {
+      type: Array,
+      attribute: 'shown-errors',
+    },
+  };
+
   constructor() {
     super();
+    this.resultsLoadFailed = false;
+    this.selectedTab = 0;
+    this.columns = [
+      { key: 'id', header: 'ID', hidden: false },
+      { key: 'checkRun', header: 'GitHub Check Run', hidden: true },
+      { key: 'product', header: 'Product', hidden: false },
+      { key: 'sha', header: 'SHA', hidden: false },
+      { key: 'uploader', header: 'Uploader', hidden: false },
+      { key: 'created', header: 'Created', hidden: false },
+      { key: 'updated', header: 'Uploaded', hidden: false },
+      { key: 'stage', header: 'Stage', hidden: false },
+      { key: 'error', header: 'Show error', hidden: false },
+    ];
+    this.shownErrors = [];
     this._placeColumnMenu = this._placeColumnMenu.bind(this);
   }
 
@@ -310,43 +353,10 @@ class WPTProcessor extends ProductInfo(LoadingState(PolymerElement)) {
     super.disconnectedCallback();
   }
 
-  static get properties() {
-    return {
-      // Array({ sha, Array({ platform, run, sum }))
-      testRuns: {
-        type: Array
-      },
-      resultsLoadFailed: {
-        type: Boolean,
-        value: false,
-      },
-      selectedTab: {
-        type: Number,
-        value: 0,
-        observer: '_selectedTabChanged',
-      },
-      // The table's columns, in order, and whether each is hidden (from the
-      // column menu).
-      columns: {
-        type: Array,
-        value: () => [
-          { key: 'id', header: 'ID', hidden: false },
-          { key: 'checkRun', header: 'GitHub Check Run', hidden: true },
-          { key: 'product', header: 'Product', hidden: false },
-          { key: 'sha', header: 'SHA', hidden: false },
-          { key: 'uploader', header: 'Uploader', hidden: false },
-          { key: 'created', header: 'Created', hidden: false },
-          { key: 'updated', header: 'Uploaded', hidden: false },
-          { key: 'stage', header: 'Stage', hidden: false },
-          { key: 'error', header: 'Show error', hidden: false },
-        ],
-      },
-      // The runs (items of testRuns) whose error is shown.
-      shownErrors: {
-        type: Array,
-        value: () => [],
-      },
-    };
+  willUpdate(changedProperties) {
+    if (changedProperties.has('selectedTab')) {
+      this._selectedTabChanged(this.selectedTab);
+    }
   }
 
   _selectedTabChanged(tab) {
@@ -375,17 +385,12 @@ class WPTProcessor extends ProductInfo(LoadingState(PolymerElement)) {
   }
 
   _product(item) {
-    // Polymer data binding does not recognize boolean literals as arguments to
-    // computed bindings, so we wrap the function call here.
     return this.getSpec(item, /* withRevision */ false);
   }
 
   _timestamp(date) {
-    const opts = {
-      dateStyle: 'short',
-      timeStyle: 'medium',
-    };
-    return new Date(date).toLocaleString('en-US', opts);
+    const d = new Date(date);
+    return Number.isNaN(d.getTime()) ? 'Invalid Date' : TIMESTAMP_FORMAT.format(d);
   }
 
   _isHidden(columns, key) {
@@ -396,8 +401,8 @@ class WPTProcessor extends ProductInfo(LoadingState(PolymerElement)) {
     return columns.filter(column => !column.hidden).length;
   }
 
-  _toggleColumn(e) {
-    const key = e.model.item.key;
+  _toggleColumn(e, toggled) {
+    const key = toggled.key;
     const hidden = !e.target.checked;
     this.columns = this.columns.map(column => column.key === key ? { ...column, hidden } : column);
   }
@@ -463,8 +468,7 @@ class WPTProcessor extends ProductInfo(LoadingState(PolymerElement)) {
     return shownErrors.includes(run);
   }
 
-  _toggleError(e) {
-    const run = e.model.item;
+  _toggleError(e, run) {
     this.shownErrors = e.target.checked ?
       [...this.shownErrors, run] :
       this.shownErrors.filter(shown => shown !== run);
