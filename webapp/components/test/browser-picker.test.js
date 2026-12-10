@@ -318,7 +318,7 @@ suite('<browser-multi-picker>', () => {
       [['chrome', true], ['edge', false], ['firefox', false], ['safari', false]]);
   });
 
-  test('fires selected-changed with the new selection when the user checks a box', async() => {
+  test('fires selected-changed with the new selection when the user unchecks a box', async() => {
     const el = await multiPicker();
     const changed = oneEvent(el, 'selected-changed');
     checkbox(el, 'safari').click();
