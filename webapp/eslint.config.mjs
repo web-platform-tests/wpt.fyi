@@ -23,7 +23,6 @@ const polymerFiles = [
     "components/channel-picker.js",
     "components/github-login.js",
     "components/interop-dashboard.js",
-    "components/interop-feature-chart.js",
     "components/product-builder.js",
     "components/reftest-analyzer.js",
     "components/self-navigator.js",

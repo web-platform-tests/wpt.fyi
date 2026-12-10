@@ -4,71 +4,109 @@
  * found in the LICENSE file.
  */
 
+import { LitElement, css, html } from 'lit';
 import './wpt-button.js';
-import './wpt-input.js';
-import '../node_modules/@polymer/polymer/lib/elements/dom-if.js';
-import '../node_modules/@polymer/polymer/lib/elements/dom-repeat.js';
-import { html, PolymerElement } from '../node_modules/@polymer/polymer/polymer-element.js';
 import './wpt-dialog.js';
+import './wpt-input.js';
 
 // InteropFeatureChart is a wrapper around a Google Charts chart. We cannot
 // use the polymer google-chart element as it does not support setting tooltip
 // actions, which we rely on to let users load a changelog between subsequent
 // versions of the same browser.
-class InteropFeatureChart extends PolymerElement {
-  static get template() {
+class InteropFeatureChart extends LitElement {
+  static styles = css`
+    .chart {
+      /* Reserve vertical space to avoid layout shift. Should be kept in sync
+         with the JavaScript defined height. */
+      height: 350px;
+      margin: 0 auto;
+      display: flex;
+      justify-content: center;
+    }
+
+    #customLegend {
+      display: flex;
+      flex-wrap: wrap;
+      justify-content: center;
+      column-gap: 20px;
+      padding-bottom: 8px;
+    }
+
+    .legend-item {
+      display: flex;
+      align-items: center;
+      font-size: 14px;
+      color: #333;
+      cursor: pointer;
+    }
+
+    .legend-line {
+      width: 30px;
+      height: 4px;
+      border-radius: 2px;
+      margin-right: 8px;
+    }
+
+    .legend-label {
+      font-weight: 500;
+    }
+
+    wpt-dialog::part(dialog) {
+      max-width: 600px;
+    }
+  `;
+
+  static properties = {
+    year: { type: String },
+    dataManager: { type: Object, attribute: 'data-manager' },
+    stable: { type: Boolean },
+    feature: { type: String },
+  };
+
+  static get is() {
+    return 'interop-feature-chart';
+  }
+
+  constructor() {
+    super();
+    this.selectedChartIndex = null;
+    // Google Charts is not responsive, even if one sets a percentage-width, so
+    // we add a resize listener to redraw the chart if the size changes.
+    this._onResize = () => {
+      this.updateChart(this.feature, this.stable);
+    };
+  }
+
+  connectedCallback() {
+    super.connectedCallback();
+    window.addEventListener('resize', this._onResize);
+  }
+
+  disconnectedCallback() {
+    window.removeEventListener('resize', this._onResize);
+    super.disconnectedCallback();
+  }
+
+  updated(changedProperties) {
+    super.updated(changedProperties);
+    if (changedProperties.has('feature') || changedProperties.has('stable')) {
+      this.updateChart(this.feature, this.stable);
+    }
+  }
+
+  render() {
+    const browserInfoList = this.dataManager ? (this.getYearProp('browserInfo') || []) : [];
     return html`
-      <style>
-        .chart {
-          /* Reserve vertical space to avoid layout shift. Should be kept in sync
-             with the JavaScript defined height. */
-          height: 350px;
-          margin: 0 auto;
-          display: flex;
-          justify-content: center;
-        }
-
-        #customLegend {
-            display: flex;
-            flex-wrap: wrap;
-            justify-content: center;
-            column-gap: 20px;
-            padding-bottom: 8px;
-        }
-
-        .legend-item {
-            display: flex;
-            align-items: center;
-            font-size: 14px;
-            color: #333;
-            cursor: pointer;
-        }
-
-        .legend-line {
-            width: 30px;
-            height: 4px;
-            border-radius: 2px;
-            margin-right: 8px;
-        }
-
-        .legend-label {
-            font-weight: 500;
-        }
-
-        wpt-dialog::part(dialog) {
-          max-width: 600px;
-        }
-      </style>
       <div id="customLegend">
-        <template is="dom-repeat" items="{{getYearProp('browserInfo')}}" as="browserInfo" index-as="index">
-          <div class="legend-item" data-index$="[[index]]" on-click="_onLegendItemClick">
-              <span class="legend-line" style="background-color: [[browserInfo.graphColor]];"></span>
-              <span class="legend-label">[[browserInfo.tableName]]</span>
+        ${browserInfoList.map((browserInfo, index) => html`
+          <div class="legend-item" data-index=${index} @click=${this._onLegendItemClick}>
+            <span class="legend-line" style="background-color: ${browserInfo.graphColor};"></span>
+            <span class="legend-label">${browserInfo.tableName}</span>
           </div>
-        </template>
-        <div class="legend-item" on-click="_onLegendItemClick">
-            <span class="legend-line" style="background-color: #123301;"></span>
-            <span class="legend-label">Interop</span>
+        `)}
+        <div class="legend-item" @click=${this._onLegendItemClick}>
+          <span class="legend-line" style="background-color: #123301;"></span>
+          <span class="legend-label">Interop</span>
         </div>
       </div>
       <div id="failuresChart" class="chart"></div>
@@ -88,70 +126,33 @@ class InteropFeatureChart extends PolymerElement {
 
         <div class="buttons">
           <wpt-button dialog-dismiss>Cancel</wpt-button>
-          <wpt-button dialog-confirm on-click="clickFirefoxNightlyDialogGoButton">Go</wpt-button>
+          <wpt-button dialog-confirm @click=${this.clickFirefoxNightlyDialogGoButton}>Go</wpt-button>
         </div>
       </wpt-dialog>
 
       <wpt-dialog with-backdrop id="safariDialog">
         <h2>Safari Changelogs</h2>
-        <template is="dom-if" if="[[stable]]">
+        ${this.stable ? html`
           <div>
             Stable releases of Safari do not publish changelogs, but some insight
             may be gained from the
             <a href="https://developer.apple.com/documentation/safari-release-notes"
                target="_blank">Release Notes</a>.
           </div>
-        </template>
-        <template is="dom-if" if="[[!stable]]">
+        ` : html`
           <div>
             For Safari Technology Preview releases, release notes can be found on
             the <a href="https://webkit.org/blog/" target="_blank">WebKit Blog</a>.
             Each post usually contains a revision changelog link - look for the
             text "This release covers WebKit revisions ...".
           </div>
-        </template>
+        `}
 
         <div class="buttons">
           <wpt-button dialog-dismiss>Dismiss</wpt-button>
         </div>
       </wpt-dialog>
-`;
-  }
-
-  static get properties() {
-    return {
-      year: String,
-      dataManager: Object,
-      stable: Boolean,
-      feature: String,
-      chart: {
-        type: Object,
-      },
-      selectedChartIndex: {
-        type: Number,
-        value: null,
-      },
-    };
-  }
-
-  static get observers() {
-    return [
-      'updateChart(feature, stable)'
-    ];
-  }
-
-  static get is() {
-    return 'interop-feature-chart';
-  }
-
-  ready() {
-    super.ready();
-
-    // Google Charts is not responsive, even if one sets a percentage-width, so
-    // we add a resize observer to redraw the chart if the size changes.
-    window.addEventListener('resize', () => {
-      this.updateChart(this.feature, this.stable);
-    });
+    `;
   }
 
   getYearProp(prop) {
@@ -160,7 +161,7 @@ class InteropFeatureChart extends PolymerElement {
 
   async updateChart(feature, stable) {
     // Our observer may be called before the feature is set, so debounce that.
-    if (!feature) {
+    if (!feature || !this.dataManager) {
       return;
     }
 
@@ -168,7 +169,10 @@ class InteropFeatureChart extends PolymerElement {
     const dataTable = await this.dataManager.getDataTable(feature, stable);
 
     this.selectedChartIndex = null;
-    const div = this.$.failuresChart;
+    const div = this.renderRoot.querySelector('#failuresChart');
+    if (!div) {
+      return;
+    }
     this.chart = new window.google.visualization.LineChart(div);
     this.chart.draw(dataTable, this.getChartOptions(feature));
   }
@@ -210,8 +214,8 @@ class InteropFeatureChart extends PolymerElement {
   }
 
   clickFirefoxNightlyDialogGoButton() {
-    const fromSha = this.$.firefoxNightlyDialogFrom.value;
-    const toSha = this.$.firefoxNightlyDialogTo.value;
+    const fromSha = this.renderRoot.querySelector('#firefoxNightlyDialogFrom').value;
+    const toSha = this.renderRoot.querySelector('#firefoxNightlyDialogTo').value;
     const url = `https://hg.mozilla.org/mozilla-unified/pushloghtml?fromchange=${fromSha}&tochange=${toSha}`;
     window.open(url);
   }

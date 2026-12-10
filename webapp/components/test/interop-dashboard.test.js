@@ -499,8 +499,29 @@ suite('<interop-dashboard>', () => {
       assert.equal(links[1][1], 'https://developer.mozilla.org/docs/Web/CSS/border-image');
       assert.deepEqual(new URL(links[2][1]).searchParams.getAll('label'), ['master', 'experimental']);
       await waitUntil(() => charts.some(chart =>
-        chart.container === shadow(el).querySelector('interop-feature-chart').$.failuresChart &&
+        chart.container === shadow(shadow(el).querySelector('interop-feature-chart')).querySelector('#failuresChart') &&
         chart.draws.length), 'expected a chart');
+    });
+
+    test('passes year, dataManager, stable and feature to the chart and redraws when Stable is clicked', async() => {
+      const el = await createDashboard();
+      const chartEl = shadow(el).querySelector('interop-feature-chart');
+      const container = shadow(chartEl).querySelector('#failuresChart');
+      const drawsForChart = () => charts.filter(c => c.container === container && c.draws.length);
+      assert.equal(chartEl.year, YEAR);
+      assert.strictEqual(chartEl.dataManager, el.dataManager);
+      assert.isFalse(chartEl.stable);
+      assert.equal(chartEl.feature, 'summary');
+      await waitUntil(() => drawsForChart().length >= 1, 'expected initial chart draw');
+      const beforeCount = drawsForChart().length;
+      const expTable = await el.dataManager.getDataTable('summary', false);
+      assert.strictEqual(drawsForChart()[beforeCount - 1].draws.at(-1).dataTable, expTable);
+
+      shadow(el).querySelector('#toggleStable').click();
+      assert.isTrue(chartEl.stable);
+      await waitUntil(() => drawsForChart().length > beforeCount, 'expected stable redraw');
+      const stableTable = await el.dataManager.getDataTable('summary', true);
+      assert.strictEqual(drawsForChart().at(-1).draws.at(-1).dataTable, stableTable);
     });
 
     test('reads the feature, stable and embedded options from the URL', async() => {

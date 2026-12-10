@@ -7,7 +7,7 @@
 // fake-google-charts.js must be imported before interop-data-manager.js; see
 // that file.
 import { charts } from './util/fake-google-charts.js';
-import { assert, fixture, html, waitUntil } from '@open-wc/testing';
+import { assert, fixture, html, nextFrame, waitUntil } from '@open-wc/testing';
 import { InteropDataManager } from '../interop-data-manager.js';
 import { InteropFeatureChart } from '../interop-feature-chart.js';
 import sinon from 'sinon';
@@ -18,9 +18,14 @@ window.customElements.define(InteropFeatureChart.is, InteropFeatureChart);
 // 2023's scores are frozen: its CSVs are checked in to webapp/static.
 const YEAR = '2023';
 
+function byId(el, id) {
+  return el.shadowRoot.querySelector(`#${id}`);
+}
+
 // The charts drawn into the given element's chart container.
 function chartsFor(el) {
-  return charts.filter(chart => chart.container === el.$.failuresChart);
+  const container = byId(el, 'failuresChart');
+  return charts.filter(chart => chart.container === container);
 }
 
 function lastDraw(el) {
@@ -139,6 +144,49 @@ suite('<interop-feature-chart>', () => {
       // Chrome/Edge, Firefox, Safari, Interop.
       assert.deepEqual(options.colors, ['#fbc013', '#fc7a3a', '#148cda', '#123301']);
       assert.deepEqual(options.legend, { position: 'none' });
+      assert.equal(options.height, 350);
+      assert.equal(options.width, '100%');
+      assert.equal(options.fontSize, 14);
+      assert.equal(options.lineWidth, 3);
+      assert.deepEqual(options.tooltip, { trigger: 'both' });
+      assert.deepEqual(options.explorer, {
+        actions: ['dragToZoom', 'rightClickToReset'],
+        axis: 'horizontal',
+        keepInBounds: true,
+        maxZoomIn: 4.0,
+      });
+      assert.deepEqual(options.chartArea, {
+        top: 8,
+        left: 60,
+        width: '100%',
+        height: '80%',
+      });
+    });
+
+    test('draws experimental scores when stable is omitted, and ignores unchanged or unrelated updates', async() => {
+      const el = await fixture(html`
+        <interop-feature-chart year="${YEAR}" .dataManager=${dataManager} feature="summary">
+        </interop-feature-chart>`);
+      await chartsDrawn(el, 1);
+      assert.strictEqual(lastDraw(el).dataTable, await dataManager.getDataTable('summary', false));
+
+      el.stable = true;
+      await chartsDrawn(el, 2);
+      assert.strictEqual(lastDraw(el).dataTable, await dataManager.getDataTable('summary', true));
+
+      // Setting the same values or an unrelated property does not redraw.
+      el.feature = 'summary';
+      el.stable = true;
+      el.year = '2024';
+      await nextFrame();
+      await new Promise(resolve => setTimeout(resolve, 50));
+      assert.lengthOf(chartsFor(el), 2);
+
+      // Clearing feature does not redraw.
+      el.feature = '';
+      await nextFrame();
+      await new Promise(resolve => setTimeout(resolve, 50));
+      assert.lengthOf(chartsFor(el), 2);
     });
   });
 
@@ -212,8 +260,8 @@ suite('<interop-feature-chart>', () => {
       const originalOpen = window.open;
       window.open = url => opened.push(url);
       try {
-        typeInto(el.$.firefoxNightlyDialogFrom, 'abc123');
-        typeInto(el.$.firefoxNightlyDialogTo, 'def456');
+        typeInto(byId(el, 'firefoxNightlyDialogFrom'), 'abc123');
+        typeInto(byId(el, 'firefoxNightlyDialogTo'), 'def456');
         el.clickFirefoxNightlyDialogGoButton();
       } finally {
         window.open = originalOpen;
@@ -224,8 +272,8 @@ suite('<interop-feature-chart>', () => {
 
     test('labels the revision fields', async() => {
       const el = await createChart();
-      assert.equal(el.$.firefoxNightlyDialogFrom.label, 'From revision');
-      assert.equal(el.$.firefoxNightlyDialogTo.label, 'To revision');
+      assert.equal(byId(el, 'firefoxNightlyDialogFrom').label, 'From revision');
+      assert.equal(byId(el, 'firefoxNightlyDialogTo').label, 'To revision');
     });
   });
 
@@ -245,11 +293,11 @@ suite('<interop-feature-chart>', () => {
     test('the Firefox Nightly dialog opens the pushlog of the given revisions', async() => {
       sandbox.stub(window, 'open');
       const el = await createChart();
-      const dialog = el.$.firefoxNightlyDialog;
+      const dialog = byId(el, 'firefoxNightlyDialog');
       dialog.open();
       await waitUntil(() => isDialogShown(dialog), 'the dialog opens');
-      el.$.firefoxNightlyDialogFrom.value = 'abc';
-      el.$.firefoxNightlyDialogTo.value = 'def';
+      byId(el, 'firefoxNightlyDialogFrom').value = 'abc';
+      byId(el, 'firefoxNightlyDialogTo').value = 'def';
       button(dialog, 'Go').click();
       await waitUntil(() => !isDialogShown(dialog), 'the dialog closes');
       assert.deepEqual(window.open.firstCall.args,
@@ -259,7 +307,7 @@ suite('<interop-feature-chart>', () => {
     test('Cancel and Escape close the Firefox Nightly dialog', async() => {
       sandbox.stub(window, 'open');
       const el = await createChart();
-      const dialog = el.$.firefoxNightlyDialog;
+      const dialog = byId(el, 'firefoxNightlyDialog');
       dialog.open();
       await waitUntil(() => isDialogShown(dialog), 'the dialog opens');
       button(dialog, 'Cancel').click();
@@ -273,12 +321,74 @@ suite('<interop-feature-chart>', () => {
 
     test('the Safari dialog has a backdrop and closes with Dismiss', async() => {
       const el = await createChart();
-      const dialog = el.$.safariDialog;
+      const dialog = byId(el, 'safariDialog');
       assert.isTrue(dialog.hasAttribute('with-backdrop'));
       dialog.open();
       await waitUntil(() => isDialogShown(dialog), 'the dialog opens');
       button(dialog, 'Dismiss').click();
       await waitUntil(() => !isDialogShown(dialog), 'the dialog closes');
+    });
+
+    test('the Firefox Nightly dialog has a backdrop and release page link', async() => {
+      const el = await createChart();
+      const dialog = byId(el, 'firefoxNightlyDialog');
+      assert.isTrue(dialog.hasAttribute('with-backdrop'));
+      assert.equal(dialog.querySelector('h2').textContent.trim(), 'Firefox Nightly Changelogs');
+      assert.equal(
+        dialog.querySelector('a').getAttribute('href'),
+        'https://hg.mozilla.org/mozilla-central/firefoxreleases');
+    });
+
+    test('the Safari dialog shows experimental or stable release notes matching stable', async() => {
+      const el = await createChart('summary', false);
+      const dialog = byId(el, 'safariDialog');
+      dialog.open();
+      await waitUntil(() => isDialogShown(dialog), 'the dialog opens');
+
+      const visibleLinks = () => [...dialog.querySelectorAll('div:not(.buttons) a')]
+        .filter(a => a.getClientRects().length > 0)
+        .map(a => a.getAttribute('href'));
+      const visibleText = () => [...dialog.querySelectorAll('div:not(.buttons)')]
+        .filter(d => d.getClientRects().length > 0)
+        .map(d => d.textContent.trim())
+        .join(' ');
+
+      assert.deepEqual(visibleLinks(), ['https://webkit.org/blog/']);
+      assert.include(visibleText(), 'Safari Technology Preview');
+      assert.notInclude(visibleText(), 'Stable releases of Safari');
+
+      el.stable = true;
+      await waitUntil(
+        () => visibleLinks()[0] === 'https://developer.apple.com/documentation/safari-release-notes',
+        'switches to stable release notes');
+      assert.deepEqual(visibleLinks(), ['https://developer.apple.com/documentation/safari-release-notes']);
+      assert.include(visibleText(), 'Stable releases of Safari');
+      assert.notInclude(visibleText(), 'Safari Technology Preview');
+
+      el.stable = false;
+      await waitUntil(
+        () => visibleLinks()[0] === 'https://webkit.org/blog/',
+        'switches back to Technology Preview');
+      assert.deepEqual(visibleLinks(), ['https://webkit.org/blog/']);
+    });
+  });
+
+  suite('changelog URL helpers', () => {
+    test('builds a Chrome changelog URL and strips dev suffixes', async() => {
+      const el = await createChart();
+      assert.equal(
+        el.getChromeChangelogUrl('120.0.6099.109 dev', '121.0.6167.85 dev'),
+        'https://chromium.googlesource.com/chromium/src/+log/120.0.6099.109..121.0.6167.85?pretty=fuller&n=10000');
+      assert.equal(
+        el.getChromeChangelogUrl('120.0.6099.109', '121.0.6167.85'),
+        'https://chromium.googlesource.com/chromium/src/+log/120.0.6099.109..121.0.6167.85?pretty=fuller&n=10000');
+    });
+
+    test('builds a Firefox stable pushlog URL', async() => {
+      const el = await createChart();
+      assert.equal(
+        el.getFirefoxStableChangelogUrl('120.0.1', '121.0.0'),
+        'https://hg.mozilla.org/mozilla-unified/pushloghtml?fromchange=FIREFOX_120_0_1_RELEASE&tochange=FIREFOX_121_0_0_RELEASE');
     });
   });
 });
