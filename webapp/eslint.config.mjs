@@ -40,7 +40,6 @@ const polymerFiles = [
     "components/test/wpt-flags.test.js",
     "components/wpt-header.js",
     "components/wpt-insights.js",
-    "components/wpt-permalinks.js",
     "components/wpt-runs.js",
 ];
 
