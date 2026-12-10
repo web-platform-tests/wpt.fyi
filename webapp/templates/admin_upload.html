@@ -1,11 +1,9 @@
 <!DOCTYPE html>
 <meta charset="utf-8">
 <title>Results upload</title>
-{{ template "_import_map.html" }}
 <link rel="stylesheet" href="/static/theme.css">
-<script type="module" src="/node_modules/@polymer/iron-input/iron-input.js"></script>
-<script type="module" src="/node_modules/@polymer/paper-button/paper-button.js"></script>
-<script type="module" src="/node_modules/@polymer/paper-input/paper-input.js"></script>
+<!-- The Roboto font that the Material Design fields and button use. -->
+<link rel="stylesheet" href="https://fonts.googleapis.com/css?family=Roboto+Mono:400,700|Roboto:400,300,300italic,400italic,500,500italic,700,700italic" crossorigin="anonymous">
 
 <style>
   h2 { clear: both; }
@@ -24,18 +22,148 @@
     background: none;
     border: none;
   }
-  paper-button.blue {
+
+  /*
+   * Text fields with the look of Material Design's (paper-input-container):
+   * the label is in the empty field, and floats above it, smaller, once the
+   * field has a value (always, for file fields). The underline turns blue
+   * while the field has focus, and the floating label too. Fields marked
+   * auto-validate turn red while their value isn't valid (e.g. not a URL).
+   */
+  .field {
+    display: block;
+    padding: 8px 0;
+    --field-font: 400 16px/24px 'Roboto', 'Noto', sans-serif;
+    --field-color: #737373;
+    --field-focus-color: #3f51b5;
+    --field-invalid-color: #dd2c00;
+  }
+  .label-space {
+    font: 400 12px/20px 'Roboto', 'Noto', sans-serif;
+    letter-spacing: 0.011em;
+    white-space: nowrap;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    -webkit-font-smoothing: antialiased;
+  }
+  .input-content {
+    position: relative;
+  }
+  .field label {
+    position: absolute;
+    top: 0;
+    left: 0;
+    width: 100%;
+    min-height: 1px;
+    font: var(--field-font);
+    color: var(--field-color);
+    white-space: nowrap;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    -webkit-font-smoothing: antialiased;
+    transform-origin: left top;
+    transition: transform 0.25s, width 0.25s;
+  }
+  .field.float-label label,
+  .field:has(input:not(:placeholder-shown)) label {
+    transform: translateY(-75%) scale(0.75);
+    width: 133%;
+  }
+  .field.float-label:focus-within label,
+  .field:focus-within:has(input:not(:placeholder-shown)) label {
+    color: var(--field-focus-color);
+  }
+  .field.auto-validate:has(input:invalid) label {
+    color: var(--field-invalid-color);
+  }
+  .input-box,
+  .field input {
+    position: relative;
+    display: inline-block;
+    width: 100%;
+    max-width: 100%;
+    margin: 0;
+    padding: 0;
+    border: none;
+    outline: none;
+    box-shadow: none;
+    background: transparent;
+    color: #212121;
+    font: var(--field-font);
+    text-align: inherit;
+    vertical-align: bottom;
+    -webkit-appearance: none;
+    -webkit-font-smoothing: antialiased;
+  }
+  .underline {
+    position: relative;
+    height: 2px;
+  }
+  .underline::before,
+  .underline::after {
+    content: '';
+    position: absolute;
+    inset: 0;
+  }
+  .underline::before {
+    border-bottom: 1px solid var(--field-color);
+  }
+  .underline::after {
+    border-bottom: 2px solid var(--field-focus-color);
+    transform: scale3d(0, 1, 1);
+  }
+  .field:focus-within .underline::after,
+  .field.auto-validate:has(input:invalid) .underline::after {
+    transform: none;
+    transition: transform 0.25s;
+  }
+  .field.auto-validate:has(input:invalid) .underline::after {
+    border-color: var(--field-invalid-color);
+  }
+
+  /* A raised blue button with the look of Material Design's (paper-button). */
+  .button {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    position: relative;
+    box-sizing: border-box;
+    min-width: 5.14em;
+    margin: 0 0.29em;
+    padding: 0.7em 0.57em;
+    border-radius: 3px;
     background: var(--wpt-blue-500);
     color: white;
+    font: inherit;
+    font-family: 'Roboto', 'Noto', sans-serif;
+    -webkit-font-smoothing: antialiased;
+    text-transform: uppercase;
+    user-select: none;
+    cursor: pointer;
+    z-index: 0;
+    box-shadow: var(--wpt-shadow-2dp);
+    transition: box-shadow 0.28s cubic-bezier(0.4, 0, 0.2, 1);
+  }
+  button:active .button {
+    box-shadow: 0 8px 10px 1px rgba(0, 0, 0, 0.14),
+                0 3px 14px 2px rgba(0, 0, 0, 0.12),
+                0 5px 5px -3px rgba(0, 0, 0, 0.4);
+  }
+  /* Instead of paper-button's ink ripple, it lightens while pressed, as much
+     as a fully grown ripple (as <wpt-button> does). */
+  .button::after {
+    content: '';
+    position: absolute;
+    inset: 0;
+    border-radius: inherit;
+    background: currentColor;
+    opacity: 0;
+    pointer-events: none;
+  }
+  button:active .button::after {
+    opacity: 0.25;
   }
 </style>
-<custom-style>
-  <style is="custom-style">
-    input.paper-input {
-      @apply --paper-input-container-shared-input-style;
-    }
-  </style>
-</custom-style>
 
 
 <div class="row">
@@ -44,68 +172,86 @@
   <h2>File payload</h2>
   <form method="POST" action="/api/results/upload" enctype="multipart/form-data">
     {{if .Data.CallbackURL}}<input type="hidden" name="callback_url" value="{{.Data.CallbackURL}}">{{end}}
-    <paper-input-container auto-validate>
-      <label slot="label">Uploader</label>
-      <iron-input slot="input" required>
-        <input class="paper-input" name="user">
-      </iron-input>
-    </paper-input-container>
-    <paper-input-container always-float-label auto-validate>
-      <label slot="label">Results file(s)</label>
-      <iron-input slot="input" required>
-        <input class="paper-input" name="result_file" type="file" multiple accept=".gz">
-      </iron-input>
-    </paper-input-container>
-    <paper-input-container always-float-label>
-      <label slot="label">Screenshots file(s)</label>
-      <iron-input slot="input">
-        <input class="paper-input" name="screenshot_file" type="file" multiple accept=".gz">
-      </iron-input>
-    </paper-input-container>
-    <paper-input-container>
-      <label slot="label">Labels (comma-separated)</label>
-      <iron-input slot="input">
-        <input class="paper-input" name="labels">
-      </iron-input>
-    </paper-input-container>
+    <div class="field auto-validate">
+      <div class="label-space" aria-hidden="true">&nbsp;</div>
+      <div class="input-content">
+        <label for="file-user">Uploader</label>
+        <span class="input-box"><input id="file-user" name="user" placeholder=" "></span>
+      </div>
+      <div class="underline"></div>
+    </div>
+    <div class="field float-label auto-validate">
+      <div class="label-space" aria-hidden="true">&nbsp;</div>
+      <div class="input-content">
+        <label for="file-result_file">Results file(s)</label>
+        <span class="input-box"><input id="file-result_file" name="result_file" type="file" multiple accept=".gz"></span>
+      </div>
+      <div class="underline"></div>
+    </div>
+    <div class="field float-label">
+      <div class="label-space" aria-hidden="true">&nbsp;</div>
+      <div class="input-content">
+        <label for="file-screenshot_file">Screenshots file(s)</label>
+        <span class="input-box"><input id="file-screenshot_file" name="screenshot_file" type="file" multiple accept=".gz"></span>
+      </div>
+      <div class="underline"></div>
+    </div>
+    <div class="field">
+      <div class="label-space" aria-hidden="true">&nbsp;</div>
+      <div class="input-content">
+        <label for="file-labels">Labels (comma-separated)</label>
+        <span class="input-box"><input id="file-labels" name="labels" placeholder=" "></span>
+      </div>
+      <div class="underline"></div>
+    </div>
 
     <div class="note">
       The following fields override the metadata included in the report. Generally
       speaking, you should only fill these fields if the report doesn&apos;t have them.
     </div>
-    <paper-input-container>
-      <label slot="label">Revision</label>
-      <iron-input slot="input">
-        <input class="paper-input" name="revision">
-      </iron-input>
-    </paper-input-container>
-    <paper-input-container>
-      <label slot="label">Browser name</label>
-      <iron-input slot="input">
-        <input class="paper-input" name="browser_name">
-      </iron-input>
-    </paper-input-container>
-    <paper-input-container>
-      <label slot="label">Browser version</label>
-      <iron-input slot="input">
-        <input class="paper-input" name="browser_version">
-      </iron-input>
-    </paper-input-container>
-    <paper-input-container>
-      <label slot="label">OS name</label>
-      <iron-input slot="input">
-        <input class="paper-input" name="os_name">
-      </iron-input>
-    </paper-input-container>
-    <paper-input-container>
-      <label slot="label">OS version</label>
-      <iron-input slot="input">
-        <input class="paper-input" name="os_version">
-      </iron-input>
-    </paper-input-container>
+    <div class="field">
+      <div class="label-space" aria-hidden="true">&nbsp;</div>
+      <div class="input-content">
+        <label for="file-revision">Revision</label>
+        <span class="input-box"><input id="file-revision" name="revision" placeholder=" "></span>
+      </div>
+      <div class="underline"></div>
+    </div>
+    <div class="field">
+      <div class="label-space" aria-hidden="true">&nbsp;</div>
+      <div class="input-content">
+        <label for="file-browser_name">Browser name</label>
+        <span class="input-box"><input id="file-browser_name" name="browser_name" placeholder=" "></span>
+      </div>
+      <div class="underline"></div>
+    </div>
+    <div class="field">
+      <div class="label-space" aria-hidden="true">&nbsp;</div>
+      <div class="input-content">
+        <label for="file-browser_version">Browser version</label>
+        <span class="input-box"><input id="file-browser_version" name="browser_version" placeholder=" "></span>
+      </div>
+      <div class="underline"></div>
+    </div>
+    <div class="field">
+      <div class="label-space" aria-hidden="true">&nbsp;</div>
+      <div class="input-content">
+        <label for="file-os_name">OS name</label>
+        <span class="input-box"><input id="file-os_name" name="os_name" placeholder=" "></span>
+      </div>
+      <div class="underline"></div>
+    </div>
+    <div class="field">
+      <div class="label-space" aria-hidden="true">&nbsp;</div>
+      <div class="input-content">
+        <label for="file-os_version">OS version</label>
+        <span class="input-box"><input id="file-os_version" name="os_version" placeholder=" "></span>
+      </div>
+      <div class="underline"></div>
+    </div>
 
     <button type="submit">
-      <paper-button class="blue" raised>Submit</paper-button>
+      <span class="button">Submit</span>
     </button>
   </form>
 </div>
@@ -114,68 +260,86 @@
   <h2>URL payload</h2>
   <form method="POST" action="/api/results/upload">
     {{if .Data.CallbackURL}}<input type="hidden" name="callback_url" value="{{.Data.CallbackURL}}">{{end}}
-    <paper-input-container auto-validate>
-      <label slot="label">Uploader</label>
-      <iron-input slot="input" required>
-        <input class="paper-input" name="user">
-      </iron-input>
-    </paper-input-container>
-    <paper-input-container auto-validate>
-      <label slot="label">Results URL</label>
-      <iron-input slot="input" required>
-        <input class="paper-input" name="result_url" type="url">
-      </iron-input>
-    </paper-input-container>
-    <paper-input-container>
-      <label slot="label">Screenshots URL</label>
-      <iron-input slot="input">
-        <input class="paper-input" name="screenshot_url" type="url">
-      </iron-input>
-    </paper-input-container>
-    <paper-input-container>
-      <label slot="label">Labels (comma-separated)</label>
-      <iron-input slot="input">
-        <input class="paper-input" name="labels">
-      </iron-input>
-    </paper-input-container>
+    <div class="field auto-validate">
+      <div class="label-space" aria-hidden="true">&nbsp;</div>
+      <div class="input-content">
+        <label for="url-user">Uploader</label>
+        <span class="input-box"><input id="url-user" name="user" placeholder=" "></span>
+      </div>
+      <div class="underline"></div>
+    </div>
+    <div class="field auto-validate">
+      <div class="label-space" aria-hidden="true">&nbsp;</div>
+      <div class="input-content">
+        <label for="url-result_url">Results URL</label>
+        <span class="input-box"><input id="url-result_url" name="result_url" type="url" placeholder=" "></span>
+      </div>
+      <div class="underline"></div>
+    </div>
+    <div class="field">
+      <div class="label-space" aria-hidden="true">&nbsp;</div>
+      <div class="input-content">
+        <label for="url-screenshot_url">Screenshots URL</label>
+        <span class="input-box"><input id="url-screenshot_url" name="screenshot_url" type="url" placeholder=" "></span>
+      </div>
+      <div class="underline"></div>
+    </div>
+    <div class="field">
+      <div class="label-space" aria-hidden="true">&nbsp;</div>
+      <div class="input-content">
+        <label for="url-labels">Labels (comma-separated)</label>
+        <span class="input-box"><input id="url-labels" name="labels" placeholder=" "></span>
+      </div>
+      <div class="underline"></div>
+    </div>
 
     <div class="note">
       The following fields override the metadata included in the report. Generally
       speaking, you should only fill these fields if the report doesn&apos;t have them.
     </div>
-    <paper-input-container>
-      <label slot="label">Revision</label>
-      <iron-input slot="input">
-        <input class="paper-input" name="revision">
-      </iron-input>
-    </paper-input-container>
-    <paper-input-container>
-      <label slot="label">Browser name</label>
-      <iron-input slot="input">
-        <input class="paper-input" name="browser_name">
-      </iron-input>
-    </paper-input-container>
-    <paper-input-container>
-      <label slot="label">Browser version</label>
-      <iron-input slot="input">
-        <input class="paper-input" name="browser_version">
-      </iron-input>
-    </paper-input-container>
-    <paper-input-container>
-      <label slot="label">OS name</label>
-      <iron-input slot="input">
-        <input class="paper-input" name="os_name">
-      </iron-input>
-    </paper-input-container>
-    <paper-input-container>
-      <label slot="label">OS version</label>
-      <iron-input slot="input">
-        <input class="paper-input" name="os_version">
-      </iron-input>
-    </paper-input-container>
+    <div class="field">
+      <div class="label-space" aria-hidden="true">&nbsp;</div>
+      <div class="input-content">
+        <label for="url-revision">Revision</label>
+        <span class="input-box"><input id="url-revision" name="revision" placeholder=" "></span>
+      </div>
+      <div class="underline"></div>
+    </div>
+    <div class="field">
+      <div class="label-space" aria-hidden="true">&nbsp;</div>
+      <div class="input-content">
+        <label for="url-browser_name">Browser name</label>
+        <span class="input-box"><input id="url-browser_name" name="browser_name" placeholder=" "></span>
+      </div>
+      <div class="underline"></div>
+    </div>
+    <div class="field">
+      <div class="label-space" aria-hidden="true">&nbsp;</div>
+      <div class="input-content">
+        <label for="url-browser_version">Browser version</label>
+        <span class="input-box"><input id="url-browser_version" name="browser_version" placeholder=" "></span>
+      </div>
+      <div class="underline"></div>
+    </div>
+    <div class="field">
+      <div class="label-space" aria-hidden="true">&nbsp;</div>
+      <div class="input-content">
+        <label for="url-os_name">OS name</label>
+        <span class="input-box"><input id="url-os_name" name="os_name" placeholder=" "></span>
+      </div>
+      <div class="underline"></div>
+    </div>
+    <div class="field">
+      <div class="label-space" aria-hidden="true">&nbsp;</div>
+      <div class="input-content">
+        <label for="url-os_version">OS version</label>
+        <span class="input-box"><input id="url-os_version" name="os_version" placeholder=" "></span>
+      </div>
+      <div class="underline"></div>
+    </div>
 
     <button type="submit">
-      <paper-button class="blue" raised>Submit</paper-button>
+      <span class="button">Submit</span>
     </button>
   </form>
 </div>
