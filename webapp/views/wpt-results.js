@@ -27,68 +27,50 @@ import { html } from '../node_modules/@polymer/polymer/polymer-element.js';
 import { PathInfo } from '../components/path.js';
 import { Pluralizer } from '../components/pluralize.js';
 import { isViewOnlyQuery } from '../components/query-state.js';
+import {
+  PASSING_STATUSES,
+  VIEW_ENUM,
+  aggregateTestTotals,
+  buildDisplayedNodes,
+  compareTestNameDefaultOrder,
+  computeDiffURL,
+  computeDifferences,
+  computeDisplayedTests,
+  computeTestPaths,
+  defaultButtonClass,
+  formatCellDisplay,
+  formatCellDisplayInterop,
+  formatCellDisplayTestView,
+  getDiffDelta,
+  getDiffDeltaStr,
+  getNodePassProp,
+  getNodeResult,
+  getNodeResultDataByPropertyName,
+  getNodeTotalProp,
+  getSortIcon,
+  getStatusDisplay,
+  getTestNumbersDisplay,
+  getTotalDisplay,
+  getTotalText,
+  interopButtonClass,
+  isDefaultView,
+  isDiff,
+  isInteropView,
+  isSubtestView,
+  isTestView,
+  nextTestPath,
+  shouldDisplayHarnessWarning,
+  sortNodesByName,
+  sortNodesByResult,
+  subtestNamesFromRows,
+  viewURL,
+} from '../components/results-model.js';
 import '../components/wpt-icon.js';
 import '../components/wpt-icon-button.js';
 
 const TEST_TYPES = ['manual', 'reftest', 'testharness', 'visual', 'wdspec', 'test262'];
 
-// Map of abbreviations for status values stored in summary files.
-// This is used to expand the status to its full value after being
-// abbreviated for smaller storage in summary files.
-// NOTE: If a new status abbreviation is added here, the mapping
-// at results_processor/wptreport.py will also require the change.
-const STATUS_ABBREVIATIONS = {
-  'P': 'PASS',
-  'O': 'OK',
-  'F': 'FAIL',
-  'S': 'SKIP',
-  'E': 'ERROR',
-  'N': 'NOTRUN',
-  'C': 'CRASH',
-  'T': 'TIMEOUT',
-  'PF': 'PRECONDITION_FAILED'
-};
-const PASSING_STATUSES = ['O', 'P'];
-
-// VIEW_ENUM contains the different values for the `view` query parameter.
-export const VIEW_ENUM = {
-  Subtest: 'subtest',
-  Interop: 'interop',
-  Test: 'test'
-}
-
-/**
- * Determines if a test result for view=test should be considered a "PASS".
- * This function is defined outside the WPTResults class to avoid 'this' binding issues.
- * For example, if this function were a method of WPTResults and passed as a callback
- * to another function (e.g., within a loop), the 'this' context within the callback
- * might not refer to the WPTResults instance, leading to errors when trying to
- * access component properties or methods.
- * @param {number} total - The total number of subtests.
- * @param {number} passes - The number of passing subtests.
- * @param {string | undefined} status - The status of the test.
- * @returns {boolean}
- */
-function isViewTestPass(total, passes, status) {
-  return (passes === total && !isTestMissing(total, status) && (
-    (status === undefined) || (status === '') || (PASSING_STATUSES.includes(status))
-  ));
-}
-
-/**
- * Determines if a test result is missing.
- * This function is defined outside the WPTResults class to avoid 'this' binding issues.
- * For example, if this function were a method of WPTResults and passed as a callback
- * to another function (e.g., within a loop), the 'this' context within the callback
- * might not refer to the WPTResults instance, leading to errors when trying to
- * access component properties or methods.
- * @param {number} total - The total number of subtests.
- * @param {string | undefined} status - The status of the test.
- * @returns {boolean}
- */
-function isTestMissing(total, status) {
-  return status === '' && total === 0
-}
+export { VIEW_ENUM };
 
 class WPTResults extends AmendMetadataMixin(Pluralizer(WPTColors(WPTFlags(PathInfo(LoadingState(TestRunsUIBase)))))) {
   static get template() {
@@ -542,26 +524,15 @@ class WPTResults extends AmendMetadataMixin(Pluralizer(WPTColors(WPTFlags(PathIn
   }
 
   computeTestPaths(searchResults) {
-    const paths = searchResults && searchResults.map(r => r.test) || [];
-    return new Set(paths);
+    return computeTestPaths(searchResults);
   }
 
   computeDisplayedTests(path, searchResults) {
-    return searchResults
-      && searchResults.map(r => r.test).filter(name => name.startsWith(path))
-      || [];
+    return computeDisplayedTests(path, searchResults);
   }
 
   computeDiffURL(testRuns) {
-    if (!testRuns || testRuns.length !== 2) {
-      return;
-    }
-    let url = new URL('/api/diff', window.location);
-    for (const run of testRuns) {
-      url.searchParams.append('run_id', run.id);
-    }
-    url.searchParams.set('filter', this.diffFilter);
-    return url;
+    return computeDiffURL(testRuns, this.diffFilter, window.location);
   }
 
   constructor() {
@@ -642,13 +613,7 @@ class WPTResults extends AmendMetadataMixin(Pluralizer(WPTColors(WPTFlags(PathIn
   }
 
   handleGetSubtestRows(event) {
-    this.subtestNames = event.detail.rows.map(subtestRow => {
-      // The overall test status is given as an empty string.
-      if(subtestRow.name === 'Harness status' || subtestRow.name === 'Test status') {
-        return '';
-      }
-      return subtestRow.name.replace(/\s/g, ' ');
-    }).filter(subtestName => subtestName !== 'Duration')
+    this.subtestNames = subtestNamesFromRows(event.detail.rows);
   }
 
   fetchResults(q) {
@@ -747,81 +712,7 @@ class WPTResults extends AmendMetadataMixin(Pluralizer(WPTColors(WPTFlags(PathIn
   }
 
   aggregateTestTotals(nodes, row, rs, diffRun) {
-    // Aggregation is done by test aggregation and subtest aggregation.
-    const aggregateTotalsBySubtest = (rs, i, diffRun) => {
-      const status = rs[i].status;
-      let passes = rs[i].passes;
-      let total = rs[i].total;
-      if (status) {
-        // Increment 'OK' status totals specifically for diff views.
-        // Diff views will still take harness status into account.
-        if (diffRun) {
-          total++;
-          if (status === 'O') passes++;
-        } else if (rs[i].total === 0) {
-          // If we're in subtest view and we have a test with no subtests,
-          // we should NOT ignore the test status and add it to the subtest count.
-          total++;
-          if (status === 'P') passes++;
-        }
-      }
-      return [passes, total];
-    };
-
-    const aggregateTotalsByTest = (rs, i) => {
-      const passingStatus = PASSING_STATUSES.includes(rs[i].status);
-      let passes = 0;
-      // If this is an old summary, aggregate using the old process.
-      if (!rs[i].newAggProcess) {
-        // Ignore aggregating test if there are no results.
-        if (rs[i].total === 0) {
-          return [0, 0];
-        }
-        // Take the passes / total subtests to get a percentage passing.
-        passes = rs[i].passes / rs[i].total;
-      // If we have a total of 0 subtests but the status is passing,
-      // mark as 100% passing.
-      } else if (passingStatus && rs[i].total === 0) {
-        passes = 1;
-      // Otherwise, the passing percentage is the number of passes divided by the total.
-      } else if (rs[i].total > 0) {
-        passes = rs[i].passes / rs[i].total;
-      }
-
-      return [passes, 1];
-    };
-
-    for (let i = 0; i < rs.length; i++) {
-      const status = rs[i].status;
-      const isMissing = isTestMissing(rs[i].total, status);
-      row.results[i].singleSubtest = (rs[i].total === 0 && status && status !== 'O') || isMissing;
-      row.results[i].status = status;
-      let passes, total = 0;
-      [passes, total] = aggregateTotalsByTest(rs, i);
-      // Add the results to the total count of tests.
-      row.results[i].passes += passes;
-      nodes.totals[i].passes += passes;
-      row.results[i].total += total;
-      nodes.totals[i].total+= total;
-
-      [passes, total] = aggregateTotalsBySubtest(rs, i, diffRun);
-      // Initialize subtest counts to zero if not started.
-      if (!('subtest_total' in row.results[i])) {
-        row.results[i].subtest_passes = 0;
-        row.results[i].subtest_total = 0;
-        row.results[i].test_view_passes = 0;
-        row.results[i].test_view_total = 0;
-      }
-      row.results[i].subtest_passes += passes;
-      nodes.totals[i].subtest_passes += passes;
-      row.results[i].subtest_total += total;
-      nodes.totals[i].subtest_total += total;
-      const test_view_pass = isViewTestPass(total, passes, status) ? 1: 0;
-      row.results[i].test_view_passes += test_view_pass;
-      nodes.totals[i].test_view_passes += test_view_pass;
-      row.results[i].test_view_total++;
-      nodes.totals[i].test_view_total++;
-    }
+    aggregateTestTotals(nodes, row, rs, diffRun);
   }
 
   refreshDisplayedNodes() {
@@ -829,147 +720,23 @@ class WPTResults extends AmendMetadataMixin(Pluralizer(WPTColors(WPTFlags(PathIn
       this.displayedNodes = [];
       return;
     }
-    // Prefix: includes trailing slash, whether or not the path has one.
-    const prefix = this.path && this.path.endsWith('/') ? this.path : `${this.path}/`;
-    const collapsePathOnto = (testPath, nodes) => {
-      const suffix = testPath.substring(prefix.length);
-      const slashIdx = suffix.split('?')[0].indexOf('/');
-      const isDir = slashIdx !== -1;
-      const name = isDir ? suffix.substring(0, slashIdx) : suffix;
-      // Either add new node to acc, or add passes, total to an
-      // existing node.
-      if (!(name in nodes)) {
-        nodes[name] = {
-          path: `${prefix}${name}`,
-          isDir,
-          results: this.testRuns.map(() => ({
-            passes: 0,
-            total: 0,
-          })),
-        };
-      }
-      return name;
-    };
-
-    const aggregateTestTotals = this.aggregateTestTotals;
-    const diffRun = this.diffRun
-
-    const resultsByPath = this.searchResults
-      // Filter out files not in this directory.
-      .filter(r => r.test.startsWith(prefix))
-      // Accumulate displayedNodes from remaining files. The rows are kept by
-      // name apart from the totals, in an object without a prototype, so that
-      // any file or folder name (e.g. "totals" or "constructor") is just a row.
-      .reduce((acc, r) => {
-        // Compute dir/file name that is direct descendant of this.path.
-        let testPath = r.test;
-        let previousTestPath;
-        if (this.diffResults && this.diffResults.renames) {
-          if (testPath in this.diffResults.renames) {
-            // This path was renamed; ignore.
-            return acc;
-          }
-          const rename = Object.entries(this.diffResults.renames).find(e => e[1] === testPath);
-          if (rename) {
-            // This is the new path name; store the old one.
-            previousTestPath = rename[0];
-          }
-        }
-        const name = collapsePathOnto(testPath, acc.rows);
-
-        const rs = r.legacy_status;
-        const row = acc.rows[name];
-        if (!rs) {
-          return acc;
-        }
-
-        // Keep track of overall total.
-        if (!acc.totals) {
-          acc.totals = this.testRuns.map(() => {
-            return { passes: 0, total: 0, subtest_passes: 0, subtest_total: 0, test_view_passes: 0, test_view_total: 0 };
-          });
-        }
-        // Accumulate the sums.
-        aggregateTestTotals(acc, row, r.legacy_status, diffRun);
-
-        if (previousTestPath) {
-          const previous = this.searchResults.find(r => r.test === previousTestPath);
-          if (previous) {
-            row.results[0].subtest_passes += previous.legacy_status[0].passes;
-            row.results[0].subtest_total += previous.legacy_status[0].total;
-          }
-        }
-        if (this.diff && rs.length === 2) {
-          let diff;
-          if (this.diffResults) {
-            diff = this.diffResults.diff[r.test];
-          } else if (r.diff) {
-            diff = r.diff;
-          } else {
-            const [before, after] = rs;
-            diff = this.computeDifferences(before, after);
-          }
-          if (diff) {
-            row.diff = row.diff || {
-              passes: 0,
-              regressions: 0,
-              total: 0,
-            };
-            row.diff.passes += diff[0];
-            row.diff.regressions += diff[1];
-            row.diff.total += diff[2];
-          }
-        }
-        return acc;
-      }, { rows: Object.create(null), totals: undefined });
-
+    const { nodes, totals } = buildDisplayedNodes({
+      searchResults: this.searchResults,
+      path: this.path,
+      testRuns: this.testRuns,
+      diffResults: this.diffResults,
+      diff: this.diff,
+      diffRun: this.diffRun,
+      diffFilter: this.diffFilter,
+      onlyShowDifferences: this.onlyShowDifferences,
+    });
     // Take the calculated totals to be displayed at bottom of results page.
-    this.displayedTotals = resultsByPath.totals;
-
-    this.displayedNodes = Object.values(resultsByPath.rows)
-      .filter(row => {
-        if (!this.onlyShowDifferences) {
-          return true;
-        }
-        return row.diff;
-      });
+    this.displayedTotals = totals;
+    this.displayedNodes = nodes;
   }
 
   computeDifferences(before, after) {
-    // Count statuses for diff views.
-    let beforePasses = before.passes;
-    let beforeTotal = before.total;
-    if (before.status) {
-      beforeTotal++;
-      if (PASSING_STATUSES.includes(before.status)) beforePasses++;
-    }
-    let afterPasses = after.passes;
-    let afterTotal = after.total;
-    if (after.status) {
-      afterTotal++;
-      if (PASSING_STATUSES.includes(after.status)) afterPasses++;
-    }
-
-    const deleted = beforeTotal > 0 && afterTotal === 0;
-    const added = afterTotal > 0 && beforeTotal === 0;
-    if (deleted && !this.diffFilter.includes('D')
-      || added && !this.diffFilter.includes('A')) {
-      return;
-    }
-    const failingBefore = beforeTotal - beforePasses;
-    const failingAfter = afterTotal - afterPasses;
-    const diff = [
-      Math.max(afterPasses - beforePasses, 0), // passes
-      Math.max(failingAfter - failingBefore, 0), // regressions
-      afterTotal - beforeTotal // total
-    ];
-    const hasChanges = diff.some(v => v !== 0);
-    if ((this.diffFilter.includes('A') && added)
-      || (this.diffFilter.includes('D') && deleted)
-      || (this.diffFilter.includes('C') && hasChanges)
-      || (this.diffFilter.includes('U') && !hasChanges)) {
-      return diff;
-    }
+    return computeDifferences(before, after, this.diffFilter);
   }
 
   platformID({ browser_name, browser_version, os_name, os_version }) {
@@ -1041,11 +808,11 @@ class WPTResults extends AmendMetadataMixin(Pluralizer(WPTColors(WPTFlags(PathIn
   }
 
   interopButtonClass(view) {
-    return (view === VIEW_ENUM.Interop) ? 'selected' : 'unselected';
+    return interopButtonClass(view);
   }
 
   defaultButtonClass(view) {
-    return (view !== VIEW_ENUM.Interop && view !== VIEW_ENUM.Test) ? 'selected' : 'unselected';
+    return defaultButtonClass(view);
   }
 
   clickInterop() {
@@ -1067,39 +834,20 @@ class WPTResults extends AmendMetadataMixin(Pluralizer(WPTColors(WPTFlags(PathIn
       return;
     }
     // Change query string to display correct view.
-    let query = location.search;
-    if (query.length > 0) {
-      query = query.substring(1)
-    }
-    let viewStr = `view=${view}`;
-    const params = query.split('&');
-    let viewFound = false;
-    for(let i = 0; i < params.length; i++) {
-      if (params[i].includes('view=')) {
-        viewFound = true;
-        params[i] = viewStr;
-      }
-    }
-    if (!viewFound) {
-      params.push(viewStr)
-    }
-
-    let url = location.pathname;
-    url += `?${params.join('&')}`;
-    history.pushState('', '', url)
+    history.pushState('', '', viewURL(location.pathname, location.search, view));
   }
 
   isDefaultView() {
     // Checks if a special view is active.
-    return !this.isInteropView() && !this.isTestView();
+    return isDefaultView(this.view);
   }
 
   isInteropView() {
-    return this.view === VIEW_ENUM.Interop;
+    return isInteropView(this.view);
   }
 
   isTestView() {
-    return this.view === VIEW_ENUM.Test;
+    return isTestView(this.view);
   }
 
   getTotalsClass(totalInfo) {
@@ -1117,22 +865,11 @@ class WPTResults extends AmendMetadataMixin(Pluralizer(WPTColors(WPTFlags(PathIn
   }
 
   getDiffDelta(node, prop) {
-    let val = 0;
-    if (!prop) {
-      val = Object.values(node.diff).forEach(v => val += Math.abs(v));
-    } else {
-      val = node.diff[prop];
-    }
-    return prop === 'regressions' ? -val : val;
+    return getDiffDelta(node, prop);
   }
 
   getDiffDeltaStr(node, prop) {
-    const delta = this.getDiffDelta(node, prop);
-    if (delta === 0) {
-      return '0';
-    }
-    const posOrNeg = delta > 0 ? '+' : '';
-    return `${posOrNeg}${delta}`;
+    return getDiffDeltaStr(node, prop);
   }
 
   hasResults(node, testRun) {
@@ -1140,194 +877,64 @@ class WPTResults extends AmendMetadataMixin(Pluralizer(WPTColors(WPTFlags(PathIn
   }
 
   isDiff(testRun) {
-    return testRun && testRun.revision === 'diff';
+    return isDiff(testRun);
   }
 
   getNodeResultDataByPropertyName(node, index, testRun, property) {
-    if (this.isDiff(testRun)) {
-      return this.getDiffDeltaStr(node, property);
-    }
-    if (index >= 0 && index < node.results.length) {
-      return node.results[index][property];
-    }
+    return getNodeResultDataByPropertyName(node, index, testRun, property);
   }
 
   shouldDisplayHarnessWarning(node, index) {
-    // Determine if a warning sign should be displayed next to subtest counts.
-    const status = node.results[index].status;
-    return !node.isDir && status && !PASSING_STATUSES.includes(status)
-      && !node.results.every(testInfo => testInfo.singleSubtest);
+    return shouldDisplayHarnessWarning(node, index);
   }
 
   getStatusDisplay(node, index) {
-    let status = node.results[index].status;
-    if (status in STATUS_ABBREVIATIONS) {
-      status = STATUS_ABBREVIATIONS[status];
-    }
-    return status;
+    return getStatusDisplay(node.results[index].status);
   }
 
   // Formats the numbers shown on the results page for test aggregation.
   getTestNumbersDisplay(passes, total, isDir=true) {
-    const formatPasses = parseFloat(passes.toFixed(2));
-    let cellDisplay = '';
-
-    // To differentiate subtests from tests, a different separator is used.
-    let separator = ' / ';
-    if (!isDir) {
-      separator = ' of ';
-    }
-
-    // Show flat '0 / total' or 'total / total' only if none or all tests/subtests pass.
-    // Display in parentheses if representing subtests.
-    if (passes === 0) {
-      cellDisplay = `0${separator}${total}`;
-    } else if (passes === total) {
-      cellDisplay = `${total}${separator}${total}`;
-    } else if (formatPasses < 0.01) {
-      // If there are passing tests, but only enough to round to 0.00,
-      // show 0.01 rather than 0.00 to differentiate between possible error states.
-      cellDisplay = `0.01${separator}${total}`;
-    } else if (formatPasses === parseFloat(total)) {
-      // If almost every test is passing, but there are some failures,
-      // don't round up to 'total / total' so that it's clear some failure exists.
-      cellDisplay = `${formatPasses - 0.01}${separator}${total}`;
-    } else {
-      cellDisplay = `${formatPasses}${separator}${total}`;
-    }
-    return `${cellDisplay}`;
+    return getTestNumbersDisplay(passes, total, isDir);
   }
 
   // Formats the numbers shown on the results page for the interop view.
   formatCellDisplayInterop(passes, total, isDir) {
-
-    // Just show subtest numbers if we're at a single test view.
-    if (!isDir) {
-      return `${this.getTestNumbersDisplay(passes, total, isDir)} subtests`;
-    }
-
-    const formatPercent = parseFloat((Math.floor(passes / total * 1000)) / 10);
-    let cellDisplay = '';
-    // Show flat 0% or 100% only if none or all tests/subtests pass.
-    if (passes === 0) {
-      cellDisplay = '0';
-    } else if (passes === total) {
-      cellDisplay = '100';
-    } else if (formatPercent === 0.0) {
-      // If there are passing tests, but only enough to round to 0.00,
-      // show 0.01 rather than 0.00 to differentiate between possible error states.
-      cellDisplay = '0.1';
-    } else if (formatPercent === 100.0) {
-      // If almost every test is passing, but there are some failures,
-      // don't round up to 'total / total' so that it's clear some failure exists.
-      cellDisplay = '99.9';
-    } else {
-      cellDisplay = `${formatPercent}`;
-    }
-    return `${this.getTestNumbersDisplay(passes, total, isDir)} (${cellDisplay}%)`;
+    return formatCellDisplayInterop(passes, total, isDir);
   }
 
   // Formats the numbers shown on the results page for the test view.
   formatCellDisplayTestView(passes, total, status, isDir) {
-
-    // At the test level:
-    // 1. Show PASS is passes == total for subtests AND (status is undefined or empty string (legacy) OR isPassingStatus (v2)).
-    // 2. Show FAIL if status is undefined (legacy summaries) or 'O' (because showing OK would be misleading).
-    // 3. Show FAIL otherwise.
-    if (!isDir) {
-      if (isViewTestPass(total, passes, status)) {
-        return "PASS"
-      } else if ((status === undefined) || (status === 'O')) {
-        return "FAIL";
-      } else if (status in STATUS_ABBREVIATIONS) {
-        return STATUS_ABBREVIATIONS[status];
-      } else {
-        return "FAIL";
-      }
-    }
-
-    // Only display the the numbers without percentages.
-    return `${this.getTestNumbersDisplay(passes, total, isDir)}`;
+    return formatCellDisplayTestView(passes, total, status, isDir);
   }
 
   // Formats the numbers that will be shown in each cell on the results page.
   formatCellDisplay(passes, total, status=undefined, isDir=true) {
-    // Display 'Missing' text if there are no tests or subtests.
-    if (total === 0 && !status) {
-      return 'Missing';
-    }
-
-    // If the view is not the default view (subtest), then check for the 'interop' view.
-    // If view is 'interop', use that format instead.
-    if (this.isInteropView()) {
-      return this.formatCellDisplayInterop(passes, total, isDir);
-    }
-
-    // If the view is not the default view (subtest), then check for the 'test' view.
-    // If view is 'test', use that format instead.
-    if (this.isTestView()) {
-      return this.formatCellDisplayTestView(passes, total, status, isDir);
-    }
-
-    // If we're in the subtest view and there are no subtests but a status exists,
-    // we should count the status as the test total.
-    if (total === 0) {
-      if (status === 'P') return `${passes + 1} / ${total + 1}`;
-      return `${passes} / ${total + 1}`;
-    }
-    return `${passes} / ${total}`;
+    return formatCellDisplay(this.view, passes, total, status, isDir);
   }
 
   isSubtestView(node) {
-    return this.isDefaultView() || !node.isDir;
+    return isSubtestView(this.view, node);
   }
 
   getNodeTotalProp(node) {
-    if (this.isTestView()) {
-      return  'test_view_total';
-    }
-    // Display test numbers at directory level, but subtest numbers when showing a single test.
-    return this.isSubtestView(node) ? 'subtest_total': 'total';
+    return getNodeTotalProp(this.view, node);
   }
 
   getNodePassProp(node) {
-    if (this.isTestView()) {
-      return 'test_view_passes';
-    }
-    // Display test numbers at directory level, but subtest numbers when showing a single test.
-    return this.isSubtestView(node) ? 'subtest_passes': 'passes';
+    return getNodePassProp(this.view, node);
   }
 
   getNodeResult(node, index) {
-    const status = node.results[index].status;
-    const passesProp = this.getNodePassProp(node);
-    const totalProp = this.getNodeTotalProp(node);
-    // Calculate what should be displayed in a given results row.
-    let passes = node.results[index][passesProp];
-    let total = node.results[index][totalProp];
-    return this.formatCellDisplay(passes, total, status, node.isDir);
+    return getNodeResult(this.view, node, index);
   }
 
   // Format and display the information shown in the totals cells.
   getTotalDisplay(totalInfo) {
-    let passes = totalInfo.subtest_passes;
-    let total = totalInfo.subtest_total;
-    if (this.isInteropView()) {
-      passes = totalInfo.passes;
-      total = totalInfo.total;
-    }
-    if (this.isTestView()) {
-      passes = totalInfo.test_view_passes;
-      total = totalInfo.test_view_total;
-    }
-    return this.formatCellDisplay(passes, total);
+    return getTotalDisplay(this.view, totalInfo);
   }
 
   getTotalText() {
-    if (this.isDefaultView()) {
-      return 'Subtest Total';
-    }
-    return 'Test Total';
+    return getTotalText(this.view);
   }
 
   /* Function for getting total numbers.
@@ -1397,18 +1004,11 @@ class WPTResults extends AmendMetadataMixin(Pluralizer(WPTColors(WPTFlags(PathIn
   }
 
   _move(forward) {
-    if (!this.searchResults || !this.searchResults.length) {
+    const next = nextTestPath(this.searchResults, this.path, forward);
+    if (next === undefined) {
       return;
     }
-    const n = this.searchResults.length;
-    let next = this.searchResults.findIndex(r => r.test.startsWith(this.path));
-    if (next < 0) {
-      next = (forward ? 0 : -1);
-    } else if (this.searchResults[next].test === this.path) { // Only advance 1 for exact match.
-      next = next + (forward ? 1 : -1);
-    }
-    // % in js is not modulo, it's remainder. Ensure it's positive.
-    this.path = this.searchResults[(n + next) % n].test;
+    this.path = next;
   }
 
   sortTestName() {
@@ -1418,34 +1018,18 @@ class WPTResults extends AmendMetadataMixin(Pluralizer(WPTColors(WPTFlags(PathIn
 
     this.isPathSorted = !this.isPathSorted;
     this.sortCol = new Array(this.testRuns.length).fill(false);
-    const sortedNodes = this.displayedNodes.slice();
-    sortedNodes.sort((a, b) => {
-      if (this.isPathSorted) {
-        return this.compareTestNameDefaultOrder(a, b);
-      }
-      return this.compareTestNameDefaultOrder(b, a);
-    });
-    this.displayedNodes = sortedNodes;
+    this.displayedNodes = sortNodesByName(this.displayedNodes, this.isPathSorted);
   }
 
   compareTestName(a, b) {
     if (this.isPathSorted) {
-      return this.compareTestNameDefaultOrder(a, b);
+      return compareTestNameDefaultOrder(a, b);
     }
-    return this.compareTestNameDefaultOrder(b, a);
+    return compareTestNameDefaultOrder(b, a);
   }
 
   compareTestNameDefaultOrder(a, b) {
-    const pathA = a.path.toLowerCase();
-    const pathB = b.path.toLowerCase();
-    if (pathA < pathB) {
-      return -1;
-    }
-
-    if (pathA > pathB) {
-      return 1;
-    }
-    return 0;
+    return compareTestNameDefaultOrder(a, b);
   }
 
   sortTestResults(index) {
@@ -1454,42 +1038,7 @@ class WPTResults extends AmendMetadataMixin(Pluralizer(WPTColors(WPTFlags(PathIn
         return;
       }
 
-      const sortedNodes = this.displayedNodes.slice();
-      sortedNodes.sort((a, b) => {
-        if (this.sortCol[index]) {
-          // Switch a and b to reverse the order;
-          const c = a;
-          a = b;
-          b = c;
-        }
-        // Use numbers based on view.
-        let passesParam = 'passes';
-        let totalParam = 'total';
-        if (this.isDefaultView()) {
-          passesParam = 'subtest_passes';
-          totalParam = 'subtest_total';
-        } else if (this.isTestView()) {
-          passesParam = 'test_view_passes';
-          totalParam = 'test_view_total';
-        }
-
-        // Both 0/0 cases; compare test names.
-        if (a.results[index][totalParam] === 0 && b.results[index][totalParam] === 0) {
-          return this.compareTestNameDefaultOrder(a, b);
-        }
-
-        // One of them is 0/0; compare passes;
-        if (a.results[index][totalParam] === 0 || b.results[index][totalParam] === 0) {
-          return a.results[index][totalParam] - b.results[index][totalParam];
-        }
-        const percentageA = a.results[index][passesParam] / a.results[index][totalParam];
-        const percentageB = b.results[index][passesParam] / b.results[index][totalParam];
-        if (percentageA === percentageB) {
-          return this.compareTestNameDefaultOrder(a, b);
-        }
-        return percentageA - percentageB;
-      });
-
+      const sortedNodes = sortNodesByResult(this.displayedNodes, index, this.sortCol[index], this.view);
       const newSortCol = new Array(this.sortCol.length).fill(false);
       newSortCol[index] = !this.sortCol[index];
       this.sortCol = newSortCol;
@@ -1499,10 +1048,7 @@ class WPTResults extends AmendMetadataMixin(Pluralizer(WPTColors(WPTFlags(PathIn
   }
 
   getSortIcon(isSorted) {
-    if (isSorted) {
-      return '/static/expand_more.svg';
-    }
-    return '/static/expand_less.svg';
+    return getSortIcon(isSorted);
   }
 
   handleTriageMode(isTriageMode) {
