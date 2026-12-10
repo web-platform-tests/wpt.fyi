@@ -188,6 +188,27 @@ suite('<browser-picker>', () => {
       // Like Polymer's notifications, it doesn't bubble.
       assert.isFalse(event.bubbles);
     });
+
+    test('keeps a browser set a microtask after another update', async() => {
+      const el = await rendered(await fixture(html`<browser-picker></browser-picker>`), 4);
+      el.browser = 'firefox';
+      await Promise.resolve();
+      el.browser = 'safari';
+      await nextFrame();
+      assert.equal(el.browser, 'safari');
+      assert.equal(shownValue(el), 'Safari');
+    });
+
+    test('follows browser set back right after the user chooses another', async() => {
+      const el = await rendered(await fixture(html`<browser-picker></browser-picker>`), 4);
+      el.addEventListener('change', () => {
+        el.browser = 'chrome';
+      }, { once: true });
+      await choose(el, 'edge');
+      await nextFrame();
+      assert.equal(el.browser, 'chrome');
+      assert.equal(shownValue(el), 'Chrome');
+    });
   });
 });
 

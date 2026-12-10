@@ -32,7 +32,7 @@ class BrowserPicker extends PolymerNotify(ProductInfo(LitElement)) {
 
   render() {
     return html`
-  <wpt-dropdown label="Browser" .value=${this.browser} @value-changed=${this.dropdownValueChanged}>
+  <wpt-dropdown label="Browser" .value=${live(this.browser)} @change=${this.dropdownChanged}>
     ${(this.products || []).map(product => html`
       <wpt-dropdown-item .value=${product.browser_name}>
         <display-logo slot="icon" .product=${product} small></display-logo>
@@ -43,8 +43,8 @@ class BrowserPicker extends PolymerNotify(ProductInfo(LitElement)) {
 `;
   }
 
-  dropdownValueChanged(e) {
-    this.browser = e.detail.value;
+  dropdownChanged(e) {
+    this.browser = e.currentTarget.value;
   }
 }
 window.customElements.define(BrowserPicker.is, BrowserPicker);

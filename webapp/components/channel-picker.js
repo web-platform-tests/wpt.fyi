@@ -1,4 +1,5 @@
 import { LitElement, html } from 'lit';
+import { live } from 'lit/directives/live.js';
 import './display-logo.js';
 import { PolymerNotify } from './polymer-notify.js';
 import './wpt-dropdown.js';
@@ -32,7 +33,7 @@ class ChannelPicker extends PolymerNotify(ProductInfo(LitElement)) {
 
   render() {
     return html`
-    <wpt-dropdown label="Channel" .value=${this.channel} @value-changed=${this.dropdownValueChanged}>
+    <wpt-dropdown label="Channel" .value=${live(this.channel)} @change=${this.dropdownChanged}>
       <wpt-dropdown-item value="any">Any</wpt-dropdown-item>
       ${(this.channels || []).map(channel => html`
         <wpt-dropdown-item .value=${channel}>
@@ -44,8 +45,8 @@ class ChannelPicker extends PolymerNotify(ProductInfo(LitElement)) {
 `;
   }
 
-  dropdownValueChanged(e) {
-    this.channel = e.detail.value;
+  dropdownChanged(e) {
+    this.channel = e.currentTarget.value;
   }
 
   productWithChannel(browser, channel) {

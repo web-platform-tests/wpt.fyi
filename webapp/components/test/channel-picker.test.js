@@ -4,7 +4,7 @@
  * found in the LICENSE file.
  */
 
-import { assert, fixture, html, oneEvent, waitUntil } from '@open-wc/testing';
+import { assert, fixture, html, nextFrame, oneEvent, waitUntil } from '@open-wc/testing';
 import '../channel-picker.js';
 
 function dropdown(el) {
@@ -221,6 +221,27 @@ suite('<channel-picker>', () => {
       el.browser = 'safari';
       assert.equal(el.channel, 'beta');
       assert.equal(shownValue(el), 'Beta');
+    });
+
+    test('keeps a channel set a microtask after another update', async() => {
+      const el = await rendered(await fixture(html`<channel-picker></channel-picker>`), 4);
+      el.channel = 'beta';
+      await Promise.resolve();
+      el.channel = 'experimental';
+      await nextFrame();
+      assert.equal(el.channel, 'experimental');
+      assert.equal(shownValue(el), 'Experimental');
+    });
+
+    test('follows channel set back right after the user chooses another', async() => {
+      const el = await rendered(await fixture(html`<channel-picker></channel-picker>`), 4);
+      el.addEventListener('change', () => {
+        el.channel = 'stable';
+      }, { once: true });
+      await choose(el, 'beta');
+      await nextFrame();
+      assert.equal(el.channel, 'stable');
+      assert.equal(shownValue(el), 'Stable');
     });
   });
 });
