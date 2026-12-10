@@ -21,7 +21,6 @@ const compat = new FlatCompat({
 const polymerFiles = [
     "components/interop-dashboard.js",
     "components/product-builder.js",
-    "components/self-navigator.js",
     "components/test-file-results-table.js",
     "components/test-file-results.js",
     "components/test-runs-query-builder.js",
@@ -32,12 +31,10 @@ const polymerFiles = [
     "components/test/polymer-notify.test.js",
     "components/test/product-info.test.js",
     "components/test/results-navigation.test.js",
-    "components/test/self-navigator.test.js",
     "components/test/test-runs-query.test.js",
     "components/test/wpt-amend-metadata.test.js",
     "components/test/wpt-flags.test.js",
     "components/wpt-insights.js",
-    "components/wpt-runs.js",
 ];
 
 export default [...compat.extends("eslint:recommended"), {

@@ -6,19 +6,17 @@
 
 import { assert, fixture, html } from '@open-wc/testing';
 import sinon from 'sinon';
-import { PolymerElement } from '../../node_modules/@polymer/polymer/polymer-element.js';
+import { LitElement } from 'lit';
 import { SelfNavigation } from '../self-navigator.js';
 
-class SelfNavigationTest extends SelfNavigation(PolymerElement) {
+class SelfNavigationTest extends SelfNavigation(LitElement) {
   static get is() {
     return 'self-navigation-test';
   }
 
-  static get properties() {
-    return {
-      queryParams: Object,
-    };
-  }
+  static properties = {
+    queryParams: { type: Object },
+  };
 }
 window.customElements.define(SelfNavigationTest.is, SelfNavigationTest);
 
@@ -233,6 +231,23 @@ suite('SelfNavigation', () => {
       el.path = '/d.html';
       assert.isTrue(onLocationUpdated.calledOnce);
       assert.deepEqual(onLocationUpdated.firstCall.args, ['/d.html', { q: 'z' }]);
+    });
+
+    test('does nothing when set to the same path', async() => {
+      const onLocationUpdated = sinon.spy();
+      const el = await createAt('/a.html');
+      el.onLocationUpdated = onLocationUpdated;
+      el.path = '/a.html';
+      assert.isFalse(onLocationUpdated.called);
+    });
+
+    test('exposes PathInfo computed properties for the current path', async() => {
+      const file = await createAt('/a/b.html');
+      assert.isTrue(file.pathIsATestFile);
+      assert.isFalse(file.pathIsRootDir);
+      const root = await createAt('/');
+      assert.isTrue(root.pathIsRootDir);
+      assert.isFalse(root.pathIsATestFile);
     });
   });
 
