@@ -19,7 +19,6 @@ const compat = new FlatCompat({
 // and native HTML (#2986). Each file leaves this list when it stops importing
 // them. Don't add files to it.
 const polymerFiles = [
-    "components/github-login.js",
     "components/interop-dashboard.js",
     "components/interop-feature-chart.js",
     "components/product-builder.js",
@@ -39,7 +38,6 @@ const polymerFiles = [
     "components/test/wpt-amend-metadata.test.js",
     "components/test/wpt-flags.test.js",
     "components/wpt-amend-metadata.js",
-    "components/wpt-header.js",
     "components/wpt-insights.js",
     "components/wpt-permalinks.js",
     "components/wpt-processor.js",

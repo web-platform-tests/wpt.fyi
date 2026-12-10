@@ -4,252 +4,245 @@
  * found in the LICENSE file.
  */
 
-import '../node_modules/@polymer/polymer/lib/elements/dom-if.js';
-import { html } from '../node_modules/@polymer/polymer/polymer-element.js';
-import { PolymerElement } from '../node_modules/@polymer/polymer/polymer-element.js';
+import { LitElement, css, html } from 'lit';
 import './github-login.js';
 import './info-banner.js';
-import { WPTFlags } from './wpt-flags.js';
+import { LitWPTFlags } from './wpt-flags.js';
 
-class WPTHeader extends WPTFlags(PolymerElement) {
-  static get template() {
-    return html`
-    <style>
-      :host {
-        display: block;
-        position: relative;
-        background: #fff;
-      }
-      * {
-        margin: 0;
-        padding: 0;
-      }
-      img {
-        display: inline-block;
-        height: 32px;
-        margin-right: 16px;
-        width: 32px;
-      }
-      a {
-        text-decoration: none;
-        color: #0d5de6;
-      }
-      header {
-        padding: 0.5em 0;
-      }
+class WPTHeader extends LitWPTFlags(LitElement) {
+  static styles = css`
+    :host {
+      display: block;
+      position: relative;
+      background: #fff;
+    }
+    * {
+      margin: 0;
+      padding: 0;
+    }
+    img {
+      display: inline-block;
+      height: 32px;
+      margin-right: 16px;
+      width: 32px;
+    }
+    a {
+      text-decoration: none;
+      color: #0d5de6;
+    }
+    header {
+      padding: 0.5em 0;
+    }
+    header h1 {
+      font-size: 1.5em;
+      line-height: 1.5em;
+      margin-bottom: 0.2em;
+      display: flex;
+      align-items: center;
+    }
+    header > div {
+      align-items: center;
+      display: flex;
+    }
+    header nav a {
+      margin-right: 1em;
+    }
+    #title-area {
+      justify-content: space-between;
+    }
+    .mobile-title {
+      display: none;
+    }
+    .logo-area > a {
+      align-items: center;
+      gap: 16px;
+    }
+    .logo-area img {
+      height: 32px;
+      width: 32px;
+      vertical-align: middle;
+    }
+    .login-area {
+      display: none;
+    }
+
+    .menu-button {
+      display: none;
+      flex-direction: column;
+      justify-content: space-around;
+      width: 30px;
+      height: 30px;
+      background: transparent;
+      border: none;
+      cursor: pointer;
+      padding: 0;
+      z-index: 3;
+    }
+    .menu-button span {
+      display: block;
+      width: 100%;
+      height: 3px;
+      background: #333;
+      border-radius: 3px;
+      transition: all 0.3s ease;
+    }
+    /* Hamburger to "X" animation */
+    .menu-button.open span:nth-of-type(1) {
+      transform: rotate(45deg) translate(7px, 7px);
+    }
+    .menu-button.open span:nth-of-type(2) {
+      opacity: 0;
+    }
+    .menu-button.open span:nth-of-type(3) {
+      transform: rotate(-45deg) translate(7px, -7px);
+    }
+
+    header nav a {
+      margin-right: 1em;
+    }
+    .nav-links {
+      display: flex;
+      align-items: center;
+      gap: 1.5em;
+    }
+    .nav-links a {
+      font-weight: 500;
+      color: #555;
+    }
+    .nav-links a:last-of-type {
+      margin-right: 0;
+    }
+
+    @media (max-width: 768px) {
       header h1 {
-        font-size: 1.5em;
-        line-height: 1.5em;
-        margin-bottom: 0.2em;
-        display: flex;
-        align-items: center;
+        margin-bottom: 0;
       }
-      header > div {
-        align-items: center;
-        display: flex;
+      #desktop-login {
+        display: none;
       }
-      header nav a {
-        margin-right: 1em;
+      #mobile-navigation {
+        z-index: 2;
       }
-      #title-area {
-        justify-content: space-between;
+      .desktop-title {
+        display: none;
       }
       .mobile-title {
-        display: none;
+        display: flex;
       }
-      .logo-area > a {
-        align-items: center;
-        gap: 16px;
-      }
-      .logo-area img {
-        height: 32px;
-        width: 32px;
-        vertical-align: middle;
-      }
-      .login-area {
-        display: none;
-      }
-
       .menu-button {
-        display: none;
-        flex-direction: column;
-        justify-content: space-around;
-        width: 30px;
-        height: 30px;
-        background: transparent;
-        border: none;
-        cursor: pointer;
-        padding: 0;
-        z-index: 3;
-      }
-      .menu-button span {
-        display: block;
-        width: 100%;
-        height: 3px;
-        background: #333;
-        border-radius: 3px;
-        transition: all 0.3s ease;
-      }
-      /* Hamburger to "X" animation */
-      .menu-button.open span:nth-of-type(1) {
-        transform: rotate(45deg) translate(7px, 7px);
-      }
-      .menu-button.open span:nth-of-type(2) {
-        opacity: 0;
-      }
-      .menu-button.open span:nth-of-type(3) {
-        transform: rotate(-45deg) translate(7px, -7px);
-      }
-
-      header nav a {
-        margin-right: 1em;
+        display: flex;
       }
       .nav-links {
         display: flex;
+        flex-direction: column;
         align-items: center;
-        gap: 1.5em;
+        justify-content: flex-start;
+        gap: 1em;
+        background: #fff;
+        position: fixed;
+        top: 0;
+        right: 0;
+        height: 100vh;
+        width: 80%;
+        max-width: 300px;
+        padding-top: 6em;
+        box-shadow: -2px 0 8px rgba(0,0,0,0.1);
+        transform: translateX(100%);
+        transition: transform 0.3s ease-in-out;
+      }
+      .nav-links.open {
+        transform: translateX(0);
       }
       .nav-links a {
-        font-weight: 500;
-        color: #555;
+        font-size: 1.2em;
+        width: 100%;
+        text-align: center;
+        padding: 0.5em 0;
+        margin: 0;
       }
-      .nav-links a:last-of-type {
-        margin-right: 0;
+      nav {
+        display: none;
       }
+    }
 
-      @media (max-width: 768px) {
-        header h1 {
-          margin-bottom: 0;
-        }
-        #desktop-login {
-          display: none;
-        }
-        #mobile-navigation {
-          z-index: 2;
-        }
-        .desktop-title {
-          display: none;
-        }
-        .mobile-title {
-          display: flex;
-        }
-        .menu-button {
-          display: flex;
-        }
-        .nav-links {
-          display: flex;
-          flex-direction: column;
-          align-items: center;
-          justify-content: flex-start;
-          gap: 1em;
-          background: #fff;
-          position: fixed;
-          top: 0;
-          right: 0;
-          height: 100vh;
-          width: 80%;
-          max-width: 300px;
-          padding-top: 6em;
-          box-shadow: -2px 0 8px rgba(0,0,0,0.1);
-          transform: translateX(100%);
-          transition: transform 0.3s ease-in-out;
-        }
-        .nav-links.open {
-          transform: translateX(0);
-        }
-        .nav-links a {
-          font-size: 1.2em;
-          width: 100%;
-          text-align: center;
-          padding: 0.5em 0;
-          margin: 0;
-        }
-        nav {
-          display: none;
-        }
+    @media (min-width: 769px) {
+      .login-area {
+        display: block;
       }
 
-      @media (min-width: 769px) {
-        .login-area {
-          display: block;
-        }
-
-        #mobile-navigation {
-          display: none;
-        }
+      #mobile-navigation {
+        display: none;
       }
-    </style>
-    <header>
-    <div id="title-area">
-      <div class="logo-area">
-        <h1>
-          <img src="/static/logo.svg" alt="wpt.fyi logo">
-          <a class=desktop-title href="/">web-platform-tests dashboard</a>
-          <a class="mobile-title" href="/">WPT dashboard</a>
-        <h1>
-      </div>
-      <div id="desktop-login">
-          <github-login user="[[user]]" is-triage-mode="[[isTriageMode]]"></github-login>
-        </div>
-      <button
-          class$="[[_computeMenuButtonClass(_isMenuOpen)]]"
-          on-click="_toggleMenu"
-          aria-label$="[[_computeAriaLabel(_isMenuOpen)]]"
-          aria-expanded$="[[_isMenuOpen]]"
-          aria-controls="mobile-navigation">
-        <span></span>
-        <span></span>
-        <span></span>
-      </button>
-    </div>
-
-      <nav>
-        <!-- TODO: handle onclick with wpt-results.navigate if available -->
-        <a href="/">Latest Run</a>
-        <a href="/runs">Recent Runs</a>
-        <a href="/interop">&#10024;Interop 2026&#10024;</a>
-        <a href="/insights">Insights</a>
-        <a href="/status">Processor</a>
-        <a href="/about">About</a>
-      </nav>
-
-      <div id="mobile-navigation" class$="[[_computeNavLinksClass(_isMenuOpen)]]">
-        <a href="/">Latest Run</a>
-        <a href="/runs">Recent Runs</a>
-        <a href="/interop">&#10024;Interop 2026&#10024;</a>
-        <a href="/insights">Insights</a>
-        <a href="/status">Processor</a>
-        <a href="/about">About</a>
-        <github-login user="[[user]]" is-triage-mode="[[isTriageMode]]"></github-login>
-      </div>
-    </header>
-`;
-  }
+    }
+  `;
 
   static get is() {
     return 'wpt-header';
   }
 
-  static get properties() {
-    return {
-      path: {
-        type: String,
-        value: '',
-      },
-      query: {
-        type: String,
-        value: '',
-      },
-      user: String,
-      isTriageMode: {
-        type: Boolean,
-      },
-      // New property to manage the menu's open/closed state
-      _isMenuOpen: {
-        type: Boolean,
-        value: false,
-      }
-    };
+  static properties = {
+    path: { type: String },
+    query: { type: String },
+    user: { type: String },
+    isTriageMode: { type: Boolean, attribute: 'is-triage-mode' },
+    // New property to manage the menu's open/closed state
+    _isMenuOpen: { state: true },
+  };
+
+  constructor() {
+    super();
+    this.path = '';
+    this.query = '';
+    this._isMenuOpen = false;
+  }
+
+  render() {
+    return html`
+      <header>
+        <div id="title-area">
+          <div class="logo-area">
+            <h1>
+              <img src="/static/logo.svg" alt="wpt.fyi logo">
+              <a class="desktop-title" href="/">web-platform-tests dashboard</a>
+              <a class="mobile-title" href="/">WPT dashboard</a>
+            </h1>
+          </div>
+          <div id="desktop-login">
+            <github-login .user=${this.user ?? null} .isTriageMode=${this.isTriageMode}></github-login>
+          </div>
+          <button
+              class=${this._computeMenuButtonClass(this._isMenuOpen)}
+              @click=${this._toggleMenu}
+              aria-label=${this._computeAriaLabel(this._isMenuOpen)}
+              aria-expanded=${String(this._isMenuOpen)}
+              aria-controls="mobile-navigation">
+            <span></span>
+            <span></span>
+            <span></span>
+          </button>
+        </div>
+
+        <nav>
+          <!-- TODO: handle onclick with wpt-results.navigate if available -->
+          <a href="/">Latest Run</a>
+          <a href="/runs">Recent Runs</a>
+          <a href="/interop">&#10024;Interop 2026&#10024;</a>
+          <a href="/insights">Insights</a>
+          <a href="/status">Processor</a>
+          <a href="/about">About</a>
+        </nav>
+
+        <div id="mobile-navigation" class=${this._computeNavLinksClass(this._isMenuOpen)}>
+          <a href="/">Latest Run</a>
+          <a href="/runs">Recent Runs</a>
+          <a href="/interop">&#10024;Interop 2026&#10024;</a>
+          <a href="/insights">Insights</a>
+          <a href="/status">Processor</a>
+          <a href="/about">About</a>
+          <github-login .user=${this.user ?? null} .isTriageMode=${this.isTriageMode}></github-login>
+        </div>
+      </header>
+    `;
   }
 
   /**
@@ -287,3 +280,5 @@ class WPTHeader extends WPTFlags(PolymerElement) {
   }
 }
 window.customElements.define(WPTHeader.is, WPTHeader);
+
+export { WPTHeader };
