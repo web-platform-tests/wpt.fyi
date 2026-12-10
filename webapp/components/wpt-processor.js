@@ -12,6 +12,11 @@ import { ProductInfo } from './product-info.js';
 import './wpt-icon.js';
 import './wpt-tabs.js';
 
+const TIMESTAMP_FORMAT = new Intl.DateTimeFormat('en-US', {
+  dateStyle: 'short',
+  timeStyle: 'medium',
+});
+
 class WPTProcessor extends ProductInfo(LitLoadingState(LitElement)) {
   static styles = css`
     :host {
@@ -384,11 +389,8 @@ class WPTProcessor extends ProductInfo(LitLoadingState(LitElement)) {
   }
 
   _timestamp(date) {
-    const opts = {
-      dateStyle: 'short',
-      timeStyle: 'medium',
-    };
-    return new Date(date).toLocaleString('en-US', opts);
+    const d = new Date(date);
+    return Number.isNaN(d.getTime()) ? 'Invalid Date' : TIMESTAMP_FORMAT.format(d);
   }
 
   _isHidden(columns, key) {

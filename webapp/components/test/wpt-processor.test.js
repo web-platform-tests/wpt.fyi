@@ -338,6 +338,17 @@ suite('<wpt-processor>', () => {
       assert.include(messages(el), 'Note: timestamps are displayed in your local timezone.');
     });
 
+    test('shows "Invalid Date" for an unparseable timestamp', async() => {
+      responses['/api/status/pending'] = () => jsonResponse([
+        { ...PENDING_RUNS[0], created: 'not-a-date', updated: '' },
+      ]);
+      const el = await fixture(html`<wpt-processor></wpt-processor>`);
+      const table = await rowsRendered(el, 1);
+      const [row] = rowTexts(table);
+      assert.equal(row[4], 'Invalid Date');
+      assert.equal(row[5], 'Invalid Date');
+    });
+
     test('starts with every error hidden and labels each row checkbox', async() => {
       const el = await fixture(html`<wpt-processor></wpt-processor>`);
       const table = await rowsRendered(el, 2);
