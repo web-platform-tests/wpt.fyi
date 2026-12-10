@@ -108,10 +108,14 @@ class WptDropdownItem extends LitElement {
     }
   }
 
-  /** The item's text, without its icon. */
+  /**
+   * The item's text, without its icon. Comments, such as the markers Lit
+   * renders around its expressions, aren't part of it.
+   */
   get label() {
     return [...this.childNodes]
-      .filter(node => !(node.nodeType === Node.ELEMENT_NODE && node.getAttribute('slot') === 'icon'))
+      .filter(node => node.nodeType === Node.TEXT_NODE ||
+        (node.nodeType === Node.ELEMENT_NODE && node.getAttribute('slot') !== 'icon'))
       .map(node => node.textContent)
       .join('')
       .replace(/\s+/g, ' ')

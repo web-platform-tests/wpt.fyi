@@ -4,7 +4,7 @@
  * found in the LICENSE file.
  */
 
-import { assert, fixture, html, oneEvent, waitUntil } from '@open-wc/testing';
+import { assert, fixture, html, nextFrame, oneEvent, waitUntil } from '@open-wc/testing';
 import '../channel-picker.js';
 
 function dropdown(el) {
@@ -135,11 +135,26 @@ suite('<channel-picker>', () => {
       ]);
     });
 
+    test('offers only Any when there are no channels', async() => {
+      const el = await rendered(await fixture(html`<channel-picker></channel-picker>`), 4);
+      el.channels = null;
+      await rendered(el, 1);
+      assert.deepEqual((await options(el)).map(o => o.value), ['any']);
+    });
+
     test('shows small logos', async() => {
       const el = await rendered(await fixture(html`<channel-picker></channel-picker>`), 4);
       const logos = optionItems(el).map(item => item.querySelector('display-logo')).filter(l => l);
       assert.lengthOf(logos, 3);
       assert.isTrue(logos.every(logo => logo.small));
+    });
+
+    test('shows nothing chosen when the channel isn\'t offered', async() => {
+      // The default channel, stable, isn't one of the given channels.
+      const el = await rendered(await fixture(html`
+        <channel-picker channels='["beta", "experimental"]'></channel-picker>`), 3);
+      assert.equal(el.channel, 'stable');
+      assert.equal(shownValue(el), '');
     });
 
     test('is labelled "Channel"', async() => {
@@ -197,6 +212,8 @@ suite('<channel-picker>', () => {
       el.channel = 'beta';
       const event = await changed;
       assert.equal(event.detail.value, 'beta');
+      // Like Polymer's notifications, it doesn't bubble.
+      assert.isFalse(event.bubbles);
     });
 
     test('doesn\'t change when the browser changes', async() => {
@@ -204,6 +221,27 @@ suite('<channel-picker>', () => {
       el.browser = 'safari';
       assert.equal(el.channel, 'beta');
       assert.equal(shownValue(el), 'Beta');
+    });
+
+    test('keeps a channel set a microtask after another update', async() => {
+      const el = await rendered(await fixture(html`<channel-picker></channel-picker>`), 4);
+      el.channel = 'beta';
+      await Promise.resolve();
+      el.channel = 'experimental';
+      await nextFrame();
+      assert.equal(el.channel, 'experimental');
+      assert.equal(shownValue(el), 'Experimental');
+    });
+
+    test('follows channel set back right after the user chooses another', async() => {
+      const el = await rendered(await fixture(html`<channel-picker></channel-picker>`), 4);
+      el.addEventListener('change', () => {
+        el.channel = 'stable';
+      }, { once: true });
+      await choose(el, 'beta');
+      await nextFrame();
+      assert.equal(el.channel, 'stable');
+      assert.equal(shownValue(el), 'Stable');
     });
   });
 });

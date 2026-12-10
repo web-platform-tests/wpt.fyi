@@ -144,6 +144,22 @@ suite('<wpt-dropdown-item>', () => {
     assert.equal(item(el, 'chrome').label, 'Chrome');
     assert.equal(item(el, 'firefox_android').label, 'Firefox Android');
   });
+
+  test('leaves comments out of its text', async() => {
+    // Lit renders a comment before each expression, as in the pickers' items.
+    const name = 'Chrome';
+    const el = await fixture(html`
+      <wpt-dropdown label="Browser" value="chrome">
+        <wpt-dropdown-item value="chrome"><span slot="icon"></span>
+          ${name}<!-- a comment --> <b>Beta</b>
+        </wpt-dropdown-item>
+      </wpt-dropdown>`);
+    await el.updateComplete;
+    const chrome = el.items[0];
+    assert.isTrue([...chrome.childNodes].some(node => node.nodeType === Node.COMMENT_NODE));
+    assert.equal(chrome.label, 'Chrome Beta');
+    assert.equal(part(el, 'input').value, 'Chrome Beta');
+  });
 });
 
 suite('<wpt-dropdown>', () => {
