@@ -646,5 +646,28 @@ suite('<wpt-app> page', () => {
       el.dispatchEvent(new CustomEvent('triagemode', { detail: { val: false } }));
       assert.isFalse(results(el).isTriageMode);
     });
+
+    test('toggling triage mode in the header updates wpt-app and wpt-results', async() => {
+      const el = await createApp('/results/dom/', HOME);
+      el.user = 'octocat';
+      const header = el.shadowRoot.querySelector('wpt-header');
+      await header.updateComplete;
+      const login = header.shadowRoot.querySelector('#desktop-login github-login');
+      await login.updateComplete;
+      await nextFrame();
+      const toggle = login.shadowRoot.querySelector('[aria-label="Toggle Triage Mode"]');
+      assert.exists(toggle);
+      assert.isFalse(toggle.checked);
+
+      toggle.click();
+      assert.isTrue(el.isTriageMode);
+      assert.isTrue(header.isTriageMode);
+      assert.isTrue(results(el).isTriageMode);
+
+      toggle.click();
+      assert.isFalse(el.isTriageMode);
+      assert.isFalse(header.isTriageMode);
+      assert.isFalse(results(el).isTriageMode);
+    });
   });
 });
