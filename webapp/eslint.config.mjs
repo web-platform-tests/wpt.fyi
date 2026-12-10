@@ -29,7 +29,6 @@ const polymerFiles = [
     "components/self-navigator.js",
     "components/test-file-results-table.js",
     "components/test-file-results.js",
-    "components/test-runs-query-builder.js",
     "components/test-runs.js",
     "components/test/loading-state.test.js",
     "components/test/path.test.js",
