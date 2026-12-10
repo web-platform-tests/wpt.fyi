@@ -77,6 +77,8 @@ class BrowserMultiPicker extends PolymerNotify(ProductInfo(LitElement)) {
     },
     products: {
       type: Array,
+      // Its setter selects every product right away, like Polymer's observer.
+      noAccessor: true,
     },
     selected: {
       type: Array,
@@ -85,17 +87,30 @@ class BrowserMultiPicker extends PolymerNotify(ProductInfo(LitElement)) {
     },
   };
 
+  #products;
+
   constructor() {
     super();
     this.browser = DefaultBrowserNames[0];
+    // Also selects them all.
     this.products = DefaultProducts.map(p => Object.assign({}, p));
-    this.selected = DefaultProducts.map(p => p.browser_name);
   }
 
-  willUpdate(changedProperties) {
-    if (changedProperties.has('products')) {
-      this.productsChanged(this.products);
+  get products() {
+    return this.#products;
+  }
+
+  // Selects every product when they change, before the setter returns, so a
+  // parent that sets the products and then the selection in the same tick
+  // keeps its selection, as with Polymer.
+  set products(products) {
+    const old = this.#products;
+    if (products === old) {
+      return;
     }
+    this.#products = products;
+    this.requestUpdate('products', old);
+    this.productsChanged(products);
   }
 
   // The user toggles the checkboxes, so `live` compares each box's current

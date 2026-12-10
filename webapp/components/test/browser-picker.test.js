@@ -248,7 +248,6 @@ suite('<browser-multi-picker>', () => {
   test('selects all the products again when the products change', async() => {
     const el = await multiPicker();
     el.products = [{ browser_name: 'servo' }, { browser_name: 'deno' }];
-    await el.updateComplete;
     assert.deepEqual(el.selected, ['servo', 'deno']);
     await waitUntil(() => checkboxes(el).length === 2, 'checkboxes did not update');
     assert.deepEqual(checkboxes(el).map(b => b.value), ['servo', 'deno']);
@@ -262,6 +261,17 @@ suite('<browser-multi-picker>', () => {
     assert.deepEqual(event.detail.value, ['servo', 'deno']);
     // Like Polymer's notifications, it doesn't bubble.
     assert.isFalse(event.bubbles);
+  });
+
+  test('keeps a selection set in the same tick as new products', async() => {
+    // As wpt-anomalies does when its browser and others change together.
+    const el = await multiPicker();
+    el.products = [{ browser_name: 'servo' }, { browser_name: 'deno' }, { browser_name: 'edge' }];
+    el.selected = ['deno'];
+    await waitUntil(() => checkboxes(el).length === 3, 'checkboxes did not update');
+    assert.deepEqual(el.selected, ['deno']);
+    assert.deepEqual(checkboxes(el).map(b => [b.value, b.checked]),
+      [['servo', false], ['deno', true], ['edge', false]]);
   });
 
   test('keeps the selection when given the same products again', async() => {
