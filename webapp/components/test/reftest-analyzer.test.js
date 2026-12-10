@@ -1,4 +1,4 @@
-import { assert, fixtureSync, html, waitUntil } from '@open-wc/testing';
+import { aTimeout, assert, fixtureSync, html, waitUntil } from '@open-wc/testing';
 import sinon from 'sinon';
 import '../reftest-analyzer.js';
 
@@ -23,6 +23,7 @@ suite('ReftestAnalyzer', () => {
   });
 
   test('the radio buttons choose the image to show', async() => {
+    await analyzer.updateComplete;
     const [actual, expected] = analyzer.shadowRoot.querySelectorAll('wpt-radio-button');
     assert.equal(analyzer.selectedImage, 'before');
     await waitUntil(() => actual.checked, 'Actual screenshot is checked');
@@ -32,6 +33,7 @@ suite('ReftestAnalyzer', () => {
     assert.isFalse(actual.checked);
     // The page's 1 and 2 keys set selectedImage.
     analyzer.selectedImage = 'before';
+    await analyzer.updateComplete;
     assert.isTrue(actual.checked);
     assert.isFalse(expected.checked);
   });
@@ -40,18 +42,369 @@ suite('ReftestAnalyzer', () => {
     assert.isTrue(analyzer instanceof window.customElements.get('reftest-analyzer'));
   });
 
-  test('explains the highlight diff checkbox in a tooltip', () => {
+  test('explains the highlight diff checkbox in a tooltip', async() => {
+    await analyzer.updateComplete;
     const tooltip = analyzer.shadowRoot.querySelector('wpt-tooltip');
     assert.equal(tooltip.target && tooltip.target.id, 'diff-button');
     assert.include(tooltip.textContent, 'the areas where two images differ');
   });
 
-  test('the Highlight diff checkbox turns the diff on and off', () => {
+  test('the Highlight diff checkbox turns the diff on and off', async() => {
+    await analyzer.updateComplete;
     const checkbox = analyzer.shadowRoot.querySelector('#diff-button');
     assert.isTrue(checkbox.checked);
     checkbox.click();
     assert.isFalse(analyzer.showDiff);
     checkbox.click();
     assert.isTrue(analyzer.showDiff);
+  });
+});
+
+// Draws a 20x10 white PNG, then lets draw() paint on it.
+function png(draw) {
+  const canvas = document.createElement('canvas');
+  canvas.width = 20;
+  canvas.height = 10;
+  const ctx = canvas.getContext('2d');
+  ctx.fillStyle = 'rgb(255, 255, 255)';
+  ctx.fillRect(0, 0, 20, 10);
+  draw(ctx);
+  return canvas.toDataURL('image/png');
+}
+
+// Both images have a blue 2x2 square in the top left corner. The expected one
+// also has a 3x2 block at (10, 5) whose green differs by 200 from white.
+const BEFORE = png(ctx => {
+  ctx.fillStyle = 'rgb(0, 0, 255)';
+  ctx.fillRect(0, 0, 2, 2);
+});
+const AFTER = png(ctx => {
+  ctx.fillStyle = 'rgb(0, 0, 255)';
+  ctx.fillRect(0, 0, 2, 2);
+  ctx.fillStyle = 'rgb(255, 55, 255)';
+  ctx.fillRect(10, 5, 3, 2);
+});
+
+suite('ReftestAnalyzer with screenshots', () => {
+  let el, sandbox;
+
+  const $ = selector => el.shadowRoot.querySelector(selector);
+  const text = selector => $(selector).textContent.replace(/\s+/g, ' ').trim();
+  // Waits until a Lit element has no update pending (a Polymer element updates
+  // synchronously, apart from its dom-if, which renders in a microtask).
+  const updated = async(element = el) => {
+    if (element.updateComplete) {
+      while (!await element.updateComplete) { /* Another update is pending. */ }
+    } else {
+      await Promise.resolve();
+    }
+  };
+  const settle = async() => {
+    await updated();
+    await aTimeout(0);
+    await updated();
+  };
+  const loaded = () => waitUntil(
+    () => el.totalPixels !== undefined && !el.isLoading, 'the diff is computed');
+  // Moves the pointer over (x, y) of target, which covers the images.
+  const moveTo = (target, x, y) => {
+    const box = target.getBoundingClientRect();
+    target.dispatchEvent(new MouseEvent('mousemove', {
+      bubbles: true, composed: true, clientX: box.left + x, clientY: box.top + y,
+    }));
+  };
+  // The fills of the zoomed-in 5x5 grid, as [x][y] for each image.
+  const zoomFills = () => {
+    const paths = [...el.shadowRoot.querySelectorAll('#zoomed path')];
+    const grid = offset => [0, 1, 2, 3, 4].map(
+      x => [0, 1, 2, 3, 4].map(y => paths[offset + x * 5 + y].getAttribute('fill')));
+    return { before: grid(0), after: grid(25) };
+  };
+
+  setup(() => {
+    sandbox = sinon.createSandbox();
+    el = fixtureSync(html`<reftest-analyzer before=${BEFORE} after=${AFTER}></reftest-analyzer>`);
+  });
+
+  teardown(() => {
+    sandbox.restore();
+  });
+
+  test('has the defaults', async() => {
+    const empty = fixtureSync(html`<reftest-analyzer></reftest-analyzer>`);
+    assert.equal(empty.before, '');
+    assert.equal(empty.after, '');
+    assert.equal(empty.selectedImage, 'before');
+    assert.isTrue(empty.showDiff);
+    assert.isUndefined(empty.curX);
+    assert.isUndefined(empty.curY);
+    assert.isUndefined(empty.totalPixels);
+    assert.isUndefined(empty.maxDifference);
+    await updated(empty);
+    const info = empty.shadowRoot.querySelector('#info').textContent.replace(/\s+/g, ' ').trim();
+    assert.isTrue(info.startsWith('Pixel at: , Actual: Expected: The grid above'), info);
+    assert.include(info, 'expected. maxDifference: totalPixels: Any suggestions?');
+  });
+
+  test('loads the before and after attributes into the images', async() => {
+    assert.equal(el.before, BEFORE);
+    assert.equal(el.after, AFTER);
+    await settle();
+    assert.equal($('#before').getAttribute('src'), BEFORE);
+    assert.equal($('#after').getAttribute('src'), AFTER);
+    assert.equal($('#before').getAttribute('crossorigin'), 'anonymous');
+    assert.equal($('#after').getAttribute('crossorigin'), 'anonymous');
+  });
+
+  test('counts as loading, with the spinner on, until the diff is ready', async() => {
+    await updated();
+    assert.isTrue(el.isLoading);
+    const spinner = $('wpt-spinner');
+    assert.isTrue(spinner.classList.contains('blue'));
+    assert.isTrue(spinner.active);
+    await loaded();
+    await settle();
+    assert.equal(el.loadingCount, 0);
+    assert.isFalse(spinner.active);
+  });
+
+  test('draws both images onto canvases', async() => {
+    await loaded();
+    for (const canvas of [el.canvasBefore, el.canvasAfter]) {
+      assert.equal(canvas.localName, 'canvas');
+      assert.equal(canvas.width, 20);
+      assert.equal(canvas.height, 10);
+    }
+    assert.equal(el.getRGB(el.canvasBefore, 11, 5), 'RGB(255, 255, 255)');
+    assert.equal(el.getRGB(el.canvasAfter, 11, 5), 'RGB(255, 55, 255)');
+    assert.equal(el.getRGB(el.canvasAfter, 1, 1), 'RGB(0, 0, 255)');
+    assert.isUndefined(el.getRGB(undefined, 1, 1));
+    assert.isUndefined(el.getRGB(el.canvasAfter, undefined, 1));
+    assert.isUndefined(el.getRGB(el.canvasAfter, 1, undefined));
+  });
+
+  test('computes and shows the differing pixels', async() => {
+    await loaded();
+    await settle();
+    assert.equal(el.totalPixels, 6);
+    assert.equal(el.maxDifference, 200);
+    assert.isTrue(el.diff.startsWith('data:image/png;base64,'));
+    assert.include(text('#info'), 'maxDifference: 200 totalPixels: 6');
+
+    const pixels = $('#different-pixels');
+    assert.equal(pixels.getAttribute('width'), '20');
+    assert.equal(pixels.getAttribute('height'), '10');
+    assert.equal(pixels.getAttributeNS('http://www.w3.org/1999/xlink', 'href'), el.diff);
+    const layer = $('#diff-layer');
+    assert.equal(layer.getAttribute('width'), '20');
+    assert.equal(layer.getAttribute('height'), '10');
+    const rect = $('#diff-layer rect');
+    assert.equal(rect.getAttribute('width'), '20');
+    assert.equal(rect.getAttribute('height'), '10');
+    assert.equal(rect.getAttribute('filter'), 'url(#diff-filter)');
+    assert.notEqual(getComputedStyle(layer).display, 'none');
+
+    // The diff marks exactly the 3x2 block that differs.
+    const diff = new Image();
+    diff.src = el.diff;
+    await diff.decode();
+    const canvas = document.createElement('canvas');
+    canvas.width = 20;
+    canvas.height = 10;
+    const ctx = canvas.getContext('2d');
+    ctx.drawImage(diff, 0, 0);
+    const marked = [];
+    for (let y = 0; y < 10; y++) {
+      for (let x = 0; x < 20; x++) {
+        if (ctx.getImageData(x, y, 1, 1).data[3]) {
+          marked.push(`${x},${y}`);
+        }
+      }
+    }
+    assert.deepEqual(marked, ['10,5', '11,5', '12,5', '10,6', '11,6', '12,6']);
+  });
+
+  test('shows the selected image', async() => {
+    await settle();
+    assert.equal($('#source').className, 'before');
+    assert.notEqual(getComputedStyle($('#before')).display, 'none');
+    assert.equal(getComputedStyle($('#after')).display, 'none');
+
+    const [actual, expected] = el.shadowRoot.querySelectorAll('wpt-radio-button');
+    expected.click();
+    assert.equal(el.selectedImage, 'after');
+    await settle();
+    assert.equal($('#source').className, 'after');
+    assert.equal(getComputedStyle($('#before')).display, 'none');
+    assert.notEqual(getComputedStyle($('#after')).display, 'none');
+
+    // As with the page's 1 and 2 keys.
+    el.selectedImage = 'before';
+    await settle();
+    assert.equal($('#source').className, 'before');
+    assert.isTrue(actual.checked);
+    assert.isFalse(expected.checked);
+    assert.notEqual(getComputedStyle($('#before')).display, 'none');
+  });
+
+  test('Highlight diff hides and shows the same diff layer', async() => {
+    await loaded();
+    await settle();
+    const layer = $('#diff-layer');
+    const checkbox = $('#diff-button');
+    checkbox.click();
+    assert.isFalse(el.showDiff);
+    await settle();
+    assert.isFalse(checkbox.checked);
+    assert.equal(getComputedStyle(layer).display, 'none');
+
+    checkbox.click();
+    assert.isTrue(el.showDiff);
+    await settle();
+    assert.isTrue($('#diff-layer') === layer);
+    assert.notEqual(getComputedStyle(layer).display, 'none');
+    assert.equal(layer.getAttribute('width'), '20');
+    assert.equal($('#different-pixels').getAttributeNS('http://www.w3.org/1999/xlink', 'href'), el.diff);
+
+    // Setting showDiff updates the checkbox.
+    el.showDiff = false;
+    await settle();
+    assert.isFalse(checkbox.checked);
+    assert.equal(getComputedStyle(layer).display, 'none');
+
+    // Also right after a click.
+    checkbox.click();
+    assert.isTrue(el.showDiff);
+    el.showDiff = false;
+    await settle();
+    assert.isFalse(checkbox.checked);
+    assert.equal(getComputedStyle(layer).display, 'none');
+  });
+
+  test('computes the diff again when a canvas changes', async() => {
+    await loaded();
+    const { canvasBefore, canvasAfter } = el;
+    el.canvasBefore = canvasAfter;
+    await waitUntil(() => el.totalPixels === 0, 'no pixels differ');
+    assert.equal(el.maxDifference, 0);
+    el.canvasAfter = canvasBefore;
+    await waitUntil(() => el.totalPixels === 6, 'the block differs again');
+    assert.equal(el.maxDifference, 200);
+  });
+
+  test('draws an empty 5x5 zoom grid for each image', async() => {
+    await loaded();
+    const paths = el.shadowRoot.querySelectorAll('#zoomed path');
+    assert.equal(paths.length, 50);
+    assert.equal(paths[0].getAttribute('d'), 'M1,1 H49 L1,49 V1');
+    assert.equal(paths[7].getAttribute('d'), 'M51,101 H99 L51,149 V101');
+    assert.equal(paths[25].getAttribute('d'), 'M49,1 V49 H1 L49,1');
+    assert.equal(paths[49].getAttribute('d'), 'M249,201 V249 H201 L249,201');
+    for (const path of paths) {
+      assert.equal(path.getAttribute('fill'), 'white');
+    }
+    assert.equal(el.shadowRoot.querySelectorAll('#zoomed rect').length, 1);
+  });
+
+  test('zooms into the pixels around the pointer', async() => {
+    await loaded();
+    moveTo($('#before'), 11, 5);
+    assert.equal(el.curX, 11);
+    assert.equal(el.curY, 5);
+    await settle();
+    const info = text('#info');
+    assert.include(info, 'Pixel at: 11, 5');
+    assert.include(info, 'Actual: RGB(255, 255, 255)');
+    assert.include(info, 'Expected: RGB(255, 55, 255)');
+
+    const white = 'rgba(255,255,255,1)';
+    const pink = 'rgba(255,55,255,1)';
+    const { before, after } = zoomFills();
+    // Columns 9..13 and rows 3..7 of the images.
+    assert.deepEqual(before, Array(5).fill(Array(5).fill(white)));
+    assert.deepEqual(after, [
+      Array(5).fill(white),
+      [white, white, pink, pink, white],
+      [white, white, pink, pink, white],
+      [white, white, pink, pink, white],
+      Array(5).fill(white),
+    ]);
+  });
+
+  test('zooms from the diff layer and the expected image', async() => {
+    await loaded();
+    await settle();
+    moveTo($('#diff-layer rect'), 1, 0);
+    assert.equal(el.curX, 1);
+    assert.equal(el.curY, 0);
+    await settle();
+    assert.include(text('#info'), 'Pixel at: 1, 0');
+    assert.include(text('#info'), 'Actual: RGB(0, 0, 255)');
+    const blue = 'rgba(0,0,255,1)';
+    const white = 'rgba(255,255,255,1)';
+    // Pixels (2..4, 0..2) are inside the image; the top left of the grid isn't.
+    assert.equal(zoomFills().before[2][2], blue);
+    assert.equal(zoomFills().before[3][2], white);
+    assert.equal(zoomFills().after[2][3], blue);
+    assert.equal(zoomFills().after[1][1], 'white');
+
+    el.selectedImage = 'after';
+    await settle();
+    moveTo($('#after'), 12, 6);
+    assert.equal(el.curX, 12);
+    assert.equal(el.curY, 6);
+  });
+
+  test('does not zoom until the images are drawn', async() => {
+    const empty = fixtureSync(html`<reftest-analyzer></reftest-analyzer>`);
+    await updated(empty);
+    await aTimeout(0);
+    const img = empty.shadowRoot.querySelector('#before');
+    const box = img.getBoundingClientRect();
+    img.dispatchEvent(new MouseEvent('mousemove', { clientX: box.left + 1, clientY: box.top + 1 }));
+    assert.isUndefined(empty.curX);
+    assert.isUndefined(empty.curY);
+  });
+
+  test('stops loading when an image is missing', async() => {
+    const errors = sandbox.stub(console, 'error');
+    const empty = fixtureSync(html`<reftest-analyzer before=${BEFORE}></reftest-analyzer>`);
+    await waitUntil(() => errors.called, 'the error is logged');
+    assert.include(String(errors.firstCall.args[0]), 'after is empty');
+    await waitUntil(() => !empty.isLoading, 'loading ends');
+    assert.isUndefined(empty.canvasBefore);
+  });
+
+  test('shows an error message when an image fails to load', async() => {
+    sandbox.stub(console, 'error');
+    const broken = fixtureSync(html`<reftest-analyzer before="data:image/png;base64,AAAA" after=${AFTER}></reftest-analyzer>`);
+    const display = () => broken.shadowRoot.querySelector('#display');
+    const message = () => broken.shadowRoot.querySelector('#error-message');
+    await updated(broken);
+    assert.notEqual(getComputedStyle(display()).display, 'none');
+    assert.equal(getComputedStyle(message()).display, 'none');
+    await waitUntil(() => display().style.display === 'none', 'the images are hidden');
+    assert.equal(message().style.display, 'block');
+    assert.include(message().textContent, 'Failed to load images.');
+    await waitUntil(() => !broken.isLoading, 'loading ends');
+    assert.isUndefined(broken.totalPixels);
+  });
+
+  test('shows an error message when the expected image fails to load', async() => {
+    sandbox.stub(console, 'error');
+    const broken = fixtureSync(html`<reftest-analyzer before=${BEFORE} after="data:image/png;base64,AAAA"></reftest-analyzer>`);
+    const display = () => broken.shadowRoot.querySelector('#display');
+    await waitUntil(() => display() && display().style.display === 'none', 'the images are hidden');
+    assert.equal(broken.shadowRoot.querySelector('#error-message').style.display, 'block');
+  });
+
+  test('links to a new issue and goes back', async() => {
+    await settle();
+    const link = $('#info a');
+    assert.equal(link.getAttribute('href'), 'https://github.com/web-platform-tests/wpt.fyi/issues/new?template=screenshots.md&projects=web-platform-tests/wpt.fyi/9');
+    assert.equal(link.getAttribute('target'), '_blank');
+    const back = sandbox.stub(window.history, 'back');
+    $('#info button').click();
+    assert.isTrue(back.calledOnce);
   });
 });
