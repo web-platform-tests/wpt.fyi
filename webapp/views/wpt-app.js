@@ -7,8 +7,8 @@ import { WPTFlags } from '../components/wpt-flags.js';
 import '../components/wpt-header.js';
 import '../components/wpt-spinner.js';
 import '../components/wpt-permalinks.js';
-import '../components/wpt-bsf.js';
 import '../components/wpt-collapse.js';
+import '../components/wpt-interop-graph.js';
 import '../node_modules/@polymer/app-route/app-location.js';
 import '../node_modules/@polymer/app-route/app-route.js';
 import '../node_modules/@polymer/polymer/lib/elements/dom-if.js';
@@ -74,6 +74,28 @@ class WPTApp extends PathInfo(WPTFlags(TestRunsUIBase)) {
           padding: 0px;
           height: 28px;
         }
+        .track-toggle {
+          display: flex;
+          gap: 6px;
+          align-items: center;
+          margin: 8px 12px 2px 12px;
+        }
+        .track-toggle wpt-button {
+          color: #1e293b;
+          text-transform: none;
+          font-size: 12.5px;
+          border: 1px solid #cbd5e1;
+          min-width: auto;
+          margin: 0;
+        }
+        .track-toggle .unselected {
+          background-color: white;
+        }
+        .track-toggle .selected {
+          background-color: var(--wpt-blue-100);
+          border-color: #2563eb;
+          font-weight: 600;
+        }
       </style>
 
       <app-location route="{{route}}" url-space-regex="^/(results)/"></app-location>
@@ -118,12 +140,22 @@ class WPTApp extends PathInfo(WPTFlags(TestRunsUIBase)) {
       <template is="dom-if" if="[[showBSFGraph]]">
         <div onmouseenter="[[enterBSF]]" onmouseleave="[[exitBSF]]">
           <info-banner>
-            <wpt-icon-button src="[[getCollapseIcon(isBSFCollapsed)]]" onclick="[[handleCollapse]]" aria-label="Hide BSF graph"></wpt-icon-button>
+            <wpt-icon-button src="[[getCollapseIcon(isBSFCollapsed)]]" onclick="[[handleCollapse]]" aria-label="Hide Feature Interop graph"></wpt-icon-button>
             [[bsfBannerMessage]]
           </info-banner>
           <template is="dom-if" if="[[!isBSFCollapsed]]">
             <wpt-collapse opened="[[!isBSFCollapsed]]">
-              <wpt-bsf is-interacting="[[isInteracting]]" on-interactingchanged="bsfIsInteractingChanged"></wpt-bsf>
+              <div class="track-toggle">
+                <wpt-button class$="[[trackButtonClass(interopTrack, 'interop-track')]]"
+                            data-track="interop-track"
+                            title="Average pass rate across Baseline and Interop focus-area features"
+                            onclick="[[selectInteropTrack]]">Interop Track</wpt-button>
+                <wpt-button class$="[[trackButtonClass(interopTrack, 'all-features')]]"
+                            data-track="all-features"
+                            title="Average pass rate or browser-specific failures across all mapped web features"
+                            onclick="[[selectInteropTrack]]">All Web Features</wpt-button>
+              </div>
+              <wpt-interop-graph scope="[[interopTrack]]"></wpt-interop-graph>
             </wpt-collapse>
           </template>
         </div>
@@ -206,9 +238,13 @@ class WPTApp extends PathInfo(WPTFlags(TestRunsUIBase)) {
         computed: 'computeResultsTotalsRangeMessage(page, path, searchResults, shas, productSpecs, from, to, maxCount, labels, master, runIds, subtestRowCount)',
       },
       subtestRowCount: Number,
+      interopTrack: {
+        type: String,
+        value: 'interop-track',
+      },
       bsfBannerMessage: {
         type: String,
-        computed: 'computeBSFBannerMessage(isBSFCollapsed)',
+        computed: 'computeBSFBannerMessage(isBSFCollapsed, interopTrack)',
       },
       showBSFGraph: {
         type: Boolean,
@@ -286,6 +322,12 @@ class WPTApp extends PathInfo(WPTFlags(TestRunsUIBase)) {
         });
       }
       this.bsfStartTime = null;
+    };
+    this.selectInteropTrack = e => {
+      const track = e.currentTarget.getAttribute('data-track');
+      if (track === 'interop-track' || track === 'all-features') {
+        this.interopTrack = track;
+      }
     };
     this.submitQuery = this.handleSubmitQuery.bind(this);
     this.addMasterLabel = this.handleAddMasterLabel.bind(this);
@@ -465,9 +507,14 @@ class WPTApp extends PathInfo(WPTFlags(TestRunsUIBase)) {
     return msg;
   }
 
-  computeBSFBannerMessage(isBSFCollapsed) {
+  trackButtonClass(current, target) {
+    return current === target ? 'selected' : 'unselected';
+  }
+
+  computeBSFBannerMessage(isBSFCollapsed, interopTrack) {
     const actionText = isBSFCollapsed ? 'expand' : 'collapse';
-    return `Browser Specific Failures graph (click the arrow to ${actionText})`;
+    const label = interopTrack === 'all-features' ? 'All Web Features' : 'Interop Track';
+    return `Feature Interop: ${label} (click the arrow to ${actionText})`;
   }
 
   // Currently we only have BSF data for the entirety of the WPT test suite. To avoid
