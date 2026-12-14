@@ -4,10 +4,10 @@
  * found in the LICENSE file.
  */
 
+import { LitElement, html } from 'lit';
+import { live } from 'lit/directives/live.js';
 import './wpt-input.js';
-import '../node_modules/@polymer/paper-item/paper-item.js';
 import './wpt-toast.js';
-import { html, PolymerElement } from '../node_modules/@polymer/polymer/polymer-element.js';
 import './wpt-tabs.js';
 import { paramsToQuery } from './query-state.js';
 import './wpt-button.js';
@@ -17,84 +17,95 @@ import './wpt-dialog.js';
 // The permalinks only turn the query params they're given into URLs. They
 // don't use the QueryBuilder mixin, whose round trip through the query string
 // would replace those params with their string forms (true becomes '').
-class Permalinks extends PolymerElement {
+class Permalinks extends LitElement {
   static get is() {
     return 'wpt-permalinks';
   }
 
-  static get template() {
+  static properties = {
+    path: { type: String },
+    queryParams: { type: Object, attribute: 'query-params' },
+    // Path lead-up, instead of '/', e.g. '/results/'.
+    pathPrefix: { type: String, attribute: 'path-prefix' },
+    testRuns: { type: Array, attribute: 'test-runs' },
+    includePath: { type: Boolean, attribute: 'include-path' },
+    includeSearch: { type: Boolean, attribute: 'include-search' },
+    selectedTab: { type: Number, attribute: 'selected-tab' },
+  };
+
+  constructor() {
+    super();
+    this.queryParams = {};
+    this.includePath = true;
+    this.includeSearch = true;
+    this.selectedTab = 0;
+    this.copyToClipboard = this.handleCopyToClipboard.bind(this);
+  }
+
+  render() {
     return html`
       <wpt-dialog>
-        <wpt-tabs selected="{{selectedTab}}">
+        <wpt-tabs .selected=${live(this.selectedTab)}
+          @selected-changed=${e => (this.selectedTab = e.detail.value)}>
           <wpt-tab title="Link to these specific runs, via their IDs">These runs</wpt-tab>
           <wpt-tab title="Link to this query, showing the latest matching runs">This query</wpt-tab>
         </wpt-tabs>
-        <wpt-checkbox checked="{{includePath}}">
+        <wpt-checkbox .checked=${live(this.includePath)}
+          @checked-changed=${e => (this.includePath = e.detail.value)}>
           Include the current path (directory)
         </wpt-checkbox>
         <br>
-        <wpt-checkbox checked="{{includeSearch}}">
+        <wpt-checkbox .checked=${live(this.includeSearch)}
+          @checked-changed=${e => (this.includeSearch = e.detail.value)}>
           Include the search query
         </wpt-checkbox>
 
-        <wpt-input value="[[url]]"></wpt-input>
+        <wpt-input .value=${live(`${this.url}`)}></wpt-input>
 
         <div class="buttons">
-        <wpt-button onclick="[[copyToClipboard]]" title="Copy URL to the clipboard" autofocus>Copy link</wpt-button>
+        <wpt-button @click=${this.copyToClipboard} title="Copy URL to the clipboard" autofocus>Copy link</wpt-button>
         <wpt-button dialog-dismiss>Dismiss</wpt-button>
         </div>
       </wpt-dialog>
       <wpt-toast id="toast"></wpt-toast>
-`;
+    `;
   }
 
-  static get properties() {
-    return {
-      path: String,
-      queryParams: {
-        type: Object,
-        value: {}
-      },
-      // Path lead-up, instead of '/', e.g. '/results/'.
-      pathPrefix: String,
-      testRuns: Array,
-      includePath: {
-        type: Boolean,
-        value: true,
-      },
-      includeSearch: {
-        type: Boolean,
-        value: true,
-      },
-      selectedTab: {
-        type: Number,
-        value: 0,
-      },
-      url: {
-        type: String,
-        computed: 'computeURL(selectedTab, queryParams, pathPrefix, path, includePath, includeSearch, testRuns)',
-      }
-    };
-  }
-
-  constructor() {
-    super();
-    this.copyToClipboard = this.handleCopyToClipboard.bind(this);
+  get url() {
+    return this.computeURL(
+      this.selectedTab,
+      this.queryParams,
+      this.pathPrefix,
+      this.path,
+      this.includePath,
+      this.includeSearch,
+      this.testRuns
+    );
   }
 
   get dialog() {
-    return this.shadowRoot.querySelector('wpt-dialog');
+    return this.renderRoot.querySelector('wpt-dialog');
   }
 
   get toast() {
-    return this.shadowRoot.querySelector('#toast');
+    return this.renderRoot.querySelector('#toast');
   }
 
   open() {
-    this.dialog.open();
+    if (this.dialog) {
+      this.dialog.open();
+    } else {
+      this.updateComplete.then(() => {
+        if (this.dialog) {
+          this.dialog.open();
+        }
+      });
+    }
   }
 
   computeURL(selectedTab, queryParams, pathPrefix, path, includePath, includeSearch, testRuns) {
+    // A parent may pass queryParams before it has any.
+    queryParams = queryParams || {};
     let params;
     if (selectedTab === 0) {
       params = {};
@@ -111,7 +122,7 @@ class Permalinks extends PolymerElement {
         params.run_id = testRuns.map(r => r.id);
       }
     } else {
-      params = Object.assign({}, this.queryParams);
+      params = Object.assign({}, queryParams);
     }
     if (!includeSearch && 'q' in params) {
       delete params.q;
@@ -130,6 +141,7 @@ class Permalinks extends PolymerElement {
 
   async handleCopyToClipboard() {
     try {
+      await this.updateComplete;
       // The field may not have rendered its input yet.
       const field = this.shadowRoot.querySelector('wpt-input');
       await field.updateComplete;
@@ -147,3 +159,4 @@ class Permalinks extends PolymerElement {
 
 window.customElements.define(Permalinks.is, Permalinks);
 
+export { Permalinks };
