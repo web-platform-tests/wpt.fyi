@@ -445,6 +445,9 @@ class AmendMetadata extends LitLoadingState(LitPathInfo(ProductInfo(LitElement))
     this.displayedMetadata = [];
     // Info to keep track of which fields have been filled.
     this.fieldsFilled = {filled: [], numEmpty: 0};
+    // Every field starts empty again, also when the dialog was last closed by
+    // Escape or a click outside it, which doesn't go through close().
+    this.triageSubmitDisabled = true;
 
     const browserMap = {};
     for (const entry of this.selectedMetadata) {

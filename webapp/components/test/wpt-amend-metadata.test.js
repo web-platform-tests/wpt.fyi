@@ -594,6 +594,59 @@ suite('wpt-amend-metadata', () => {
         assert.isTrue(appFixture.triageSubmitDisabled);
       });
 
+      test('reopening after Escape keeps the selection and disables Triage again', async() => {
+        sandbox.stub(window, 'fetch').resolves(new Response('ok'));
+        appFixture.path = '/abc';
+        appFixture.selectedMetadata = [{ product: 'chrome', test: 'testA.html' }];
+        appFixture.open();
+        await waitUntil(() => isDialogShown(appFixture.dialog), 'the dialog opens');
+        await waitUntil(() => bugUrlInputs().length === 1, 'input rendered');
+        typeIn(bugUrlInputs()[0], 'https://bugs.example/1');
+        assert.isFalse(appFixture.triageSubmitDisabled);
+
+        // <wpt-dialog> closes itself on Escape, without calling close().
+        document.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape', bubbles: true }));
+        await waitUntil(() => !isDialogShown(appFixture.dialog), 'the dialog closes');
+        assert.deepEqual(appFixture.selectedMetadata, [{ product: 'chrome', test: 'testA.html' }]);
+
+        appFixture.open();
+        await waitUntil(() => isDialogShown(appFixture.dialog), 'the dialog reopens');
+        await waitUntil(() => bugUrlInputs()[0].value === '', 'input value reset on reopen');
+        assert.isTrue(appFixture.triageSubmitDisabled);
+        const triage = [...appFixture.dialog.querySelectorAll('wpt-button')].find(b => b.textContent.trim() === 'Triage');
+        await waitUntil(() => triage.disabled, 'Triage is disabled again');
+        appFixture.dialog.dispatchEvent(new KeyboardEvent('keydown', { key: 'Enter', keyCode: 13, which: 13 }));
+        assert.equal(window.fetch.callCount, 0);
+        assert.deepEqual(appFixture.selectedMetadata, [{ product: 'chrome', test: 'testA.html' }]);
+      });
+
+      test('open() before the first render opens the dialog once rendered', async() => {
+        const el = fixtureSync(html`<wpt-amend-metadata></wpt-amend-metadata>`);
+        el.path = '/abc';
+        el.selectedMetadata = [{ product: 'chrome', test: 'testA.html' }];
+        assert.isTrue(el.dialog === null, 'not rendered yet');
+        el.open();
+        await waitUntil(() => el.dialog && isDialogShown(el.dialog), 'the dialog opens after the first render');
+        assert.equal(el.dialog.querySelectorAll('wpt-input[label="Bug URL"]').length, 1);
+        el.close();
+        await waitUntil(() => !isDialogShown(el.dialog), 'the dialog closes');
+      });
+
+      test('open() then close() before the first render leaves the dialog closed', async() => {
+        const el = fixtureSync(html`<wpt-amend-metadata></wpt-amend-metadata>`);
+        el.path = '/abc';
+        el.selectedMetadata = [{ product: 'chrome', test: 'testA.html' }];
+        assert.isTrue(el.dialog === null, 'not rendered yet');
+        el.open();
+        el.close();
+        await el.updateComplete;
+        await new Promise(resolve => requestAnimationFrame(() => requestAnimationFrame(resolve)));
+        assert.isFalse(el.dialog.opened);
+        assert.isFalse(isDialogShown(el.dialog));
+        assert.isTrue(el.triageSubmitDisabled);
+        assert.deepEqual(el.selectedMetadata, []);
+      });
+
       test('Enter submits only when enabled, fires triagemetadata, and opens PR toast', async() => {
         const prUrl = 'https://github.com/web-platform-tests/wpt-metadata/pull/99';
         sandbox.stub(window, 'fetch').resolves(new Response(prUrl, { status: 200 }));
