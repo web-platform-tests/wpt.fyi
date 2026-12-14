@@ -10,6 +10,7 @@ import (
 	"errors"
 	"net/http"
 	"net/http/httptest"
+	"regexp"
 	"strings"
 	"testing"
 
@@ -89,6 +90,16 @@ func TestShowAdminUploadForm(t *testing.T) {
 		assert.Equal(t, 1, strings.Count(body, `name="`+name+`"`), name)
 	}
 	assert.Equal(t, 2, strings.Count(body, `<button type="submit">`))
+	// Every <div> is closed.
+	assert.Equal(t, strings.Count(body, "<div"), strings.Count(body, "</div>"))
+	// Only a field whose input can be :invalid is marked auto-validate: the
+	// results URL (type="url"). The other fields have no constraints.
+	var autoValidated []string
+	for _, m := range regexp.MustCompile(`class="field[^"]*\bauto-validate\b[^"]*">(?s:.*?)<input id="([^"]*)"`).
+		FindAllStringSubmatch(body, -1) {
+		autoValidated = append(autoValidated, m[1])
+	}
+	assert.Equal(t, []string{"url-result_url"}, autoValidated)
 	// The page is plain HTML and CSS, without Polymer elements or scripts.
 	assert.NotContains(t, body, "<paper-")
 	assert.NotContains(t, body, "<iron-")

@@ -172,7 +172,7 @@
   <h2>File payload</h2>
   <form method="POST" action="/api/results/upload" enctype="multipart/form-data">
     {{if .Data.CallbackURL}}<input type="hidden" name="callback_url" value="{{.Data.CallbackURL}}">{{end}}
-    <div class="field auto-validate">
+    <div class="field">
       <div class="label-space" aria-hidden="true">&nbsp;</div>
       <div class="input-content">
         <label for="file-user">Uploader</label>
@@ -180,7 +180,7 @@
       </div>
       <div class="underline"></div>
     </div>
-    <div class="field float-label auto-validate">
+    <div class="field float-label">
       <div class="label-space" aria-hidden="true">&nbsp;</div>
       <div class="input-content">
         <label for="file-result_file">Results file(s)</label>
@@ -260,7 +260,7 @@
   <h2>URL payload</h2>
   <form method="POST" action="/api/results/upload">
     {{if .Data.CallbackURL}}<input type="hidden" name="callback_url" value="{{.Data.CallbackURL}}">{{end}}
-    <div class="field auto-validate">
+    <div class="field">
       <div class="label-space" aria-hidden="true">&nbsp;</div>
       <div class="input-content">
         <label for="url-user">Uploader</label>
@@ -342,4 +342,6 @@
       <span class="button">Submit</span>
     </button>
   </form>
+</div>
+
 </div>
