@@ -22,6 +22,20 @@ import './wpt-scroll-threshold.js';
 import './wpt-spinner.js';
 import './wpt-toast.js';
 
+// The Intl.DateTimeFormat for a locale and options, made once rather than on
+// every call of toLocaleDateString() or toLocaleTimeString() (which format the
+// same way). Keyed by locale too, so that a change of navigator.language shows.
+const dateTimeFormats = new Map();
+function dateTimeFormat(locale, opts) {
+  const key = `${locale} ${JSON.stringify(opts)}`;
+  let format = dateTimeFormats.get(key);
+  if (!format) {
+    format = new Intl.DateTimeFormat(locale, opts);
+    dateTimeFormats.set(key, format);
+  }
+  return format;
+}
+
 class WPTRuns extends Pluralizer(LitWPTFlags(SelfNavigation(LitLoadingState(LitTestRunsUIBase)))) {
   static styles = css`
     a {
@@ -210,7 +224,7 @@ class WPTRuns extends Pluralizer(LitWPTFlags(SelfNavigation(LitLoadingState(LitT
       && date.getYear() !== new Date().getYear()) {
       opts.year = 'numeric';
     }
-    return date && date.toLocaleDateString(navigator.language, opts);
+    return date && dateTimeFormat(navigator.language, opts).format(date);
   }
 
   computeTimeDisplay(results) {
@@ -218,11 +232,11 @@ class WPTRuns extends Pluralizer(LitWPTFlags(SelfNavigation(LitLoadingState(LitT
       return;
     }
     const date = results.date;
-    return date && date.toLocaleTimeString(navigator.language, {
+    return date && dateTimeFormat(navigator.language, {
       hour: 'numeric',
       minute: '2-digit',
       hour12: false,
-    });
+    }).format(date);
   }
 
   testRunsLoaded(testRuns) {
@@ -393,6 +407,10 @@ class WPTRuns extends Pluralizer(LitWPTFlags(SelfNavigation(LitLoadingState(LitT
   }
 
   render() {
+    // The revision rows show only testRunsBySHA, browsers and query (which
+    // revisionLink() reads), so they're guard()ed on those: selecting runs,
+    // editing the query and loading don't render them all again. A selected
+    // <test-run> shows by the selected attribute that handleSelectRun() sets.
     return html`
     <wpt-toast id="selected-toast" duration="0">
       <div style="display: flex;">
@@ -448,10 +466,10 @@ class WPTRuns extends Pluralizer(LitWPTFlags(SelfNavigation(LitLoadingState(LitT
           </tr>
         </thead>
         <tbody>
-        ${(this.testRunsBySHA || []).map(results => html`
+        ${guard([this.testRunsBySHA, this.browsers, this.query], () => (this.testRunsBySHA || []).map(results => html`
           <tr>
             <td>
-              <a class="github" href=${this.revisionLink(results)}>
+              <a class="github" href=${this.revisionLink(results).href}>
                 ${results.commitType ? html`
                   <img src="/static/${results.commitType}.svg">
                   ${this.githubRevision(results.sha)}
@@ -478,7 +496,7 @@ class WPTRuns extends Pluralizer(LitWPTFlags(SelfNavigation(LitLoadingState(LitT
               <span class="time">${results.date ? ` ${this.computeTimeDisplay(results)} ` : nothing}</span>
             </td>
           </tr>
-        `)}
+        `))}
           <tr>
             <td colspan="999" no-padding>
               <wpt-progress ?hidden=${!this.isLoading}></wpt-progress>

@@ -581,4 +581,138 @@ suite('<wpt-runs>', () => {
       assert.isTrue(showSpy.secondCall.calledWith(true));
     });
   });
+
+  suite('re-rendering', () => {
+    test('selecting runs, editing and loading do not render the revision rows again', async() => {
+      const el = await createRuns();
+      const methods = ['revisionLink', 'computeDateDisplay', 'computeTimeDisplay', 'runClass', 'runList'];
+      const spies = methods.map(method => sandbox.spy(el, method));
+      const runEl = el.shadowRoot.querySelector('test-run');
+      runEl.click();
+      await el.updateComplete;
+      el.shadowRoot.querySelector('info-banner wpt-button').click();
+      await el.updateComplete;
+      el.loadingCount = 1;
+      await el.updateComplete;
+      el.loadingCount = 0;
+      await el.updateComplete;
+      methods.forEach((method, i) => assert.equal(spies[i].callCount, 0, `${method} calls`));
+      // What those changes show is still shown.
+      assert.isTrue(el.shadowRoot.querySelector('test-run') === runEl);
+      assert.isTrue(runEl.hasAttribute('selected'));
+      const toast = el.shadowRoot.querySelector('#selected-toast');
+      assert.isTrue(toast.opened);
+      assert.match(toast.textContent.replace(/\s+/g, ' '), /1 run selected/);
+      assert.isTrue(el.shadowRoot.querySelector('wpt-collapse').opened);
+    });
+
+    test('renders the revision rows again when the runs, browsers or query change', async() => {
+      const el = await createRuns();
+      const link = () => new URL(rows(el)[0].querySelector('a.github').href);
+      assert.notInclude(link().searchParams.getAll('label'), 'experimental');
+
+      el.browsers = ['chrome', 'firefox'];
+      await el.updateComplete;
+      assert.deepEqual(rows(el).map(row => row.querySelectorAll('td.runs').length), [2, 2]);
+
+      el.query = 'product=chrome&label=experimental';
+      await el.updateComplete;
+      assert.include(link().searchParams.getAll('label'), 'experimental');
+
+      el.testRuns = [...el.testRuns, ...MORE_RUNS];
+      await el.updateComplete;
+      assert.lengthOf(rows(el), 3);
+      assert.deepEqual(rows(el).map(row => row.querySelectorAll('td.runs').length), [3, 3, 3]);
+    });
+
+    test('does not set the links of unchanged rows again when more runs load', async() => {
+      const el = await createRuns();
+      const links = rows(el).map(row => row.querySelector('a.github'));
+      const records = [];
+      const observer = new MutationObserver(r => records.push(...r));
+      observer.observe(el.shadowRoot, { subtree: true, attributes: true, attributeFilter: ['href'] });
+      el.testRuns = [...el.testRuns, ...MORE_RUNS];
+      await el.updateComplete;
+      records.push(...observer.takeRecords());
+      observer.disconnect();
+      assert.lengthOf(rows(el), 3);
+      assert.isTrue(rows(el)[0].querySelector('a.github') === links[0]);
+      assert.equal(records.filter(r => links.includes(r.target)).length, 0);
+      assert.equal(new URL(links[0].href).searchParams.get('sha'), SHA_NEW);
+    });
+  });
+
+  suite('date and time formatting', () => {
+    // Undefined means the browser's own navigator.language.
+    const LANGUAGES = [undefined, 'en-US', 'en-GB', 'de-DE', 'fr-CA', 'ja-JP', 'ar-EG', 'hi-IN'];
+
+    function withLanguage(language, fn) {
+      if (language === undefined) {
+        return fn();
+      }
+      Object.defineProperty(navigator, 'language', { configurable: true, get: () => language });
+      try {
+        assert.equal(navigator.language, language);
+        return fn();
+      } finally {
+        delete navigator.language;
+      }
+    }
+
+    test('formats exactly as toLocaleDateString and toLocaleTimeString do, per language', async() => {
+      const el = await createRuns();
+      const thisYear = new Date().getFullYear();
+      const dates = [
+        new Date(thisYear, 0, 1, 0, 0),
+        new Date(thisYear, 2, 2, 13, 5),
+        new Date(2025, 11, 31, 23, 59),
+        new Date(2024, 5, 15, 9, 0),
+      ];
+      const seen = new Set();
+      for (const language of LANGUAGES) {
+        withLanguage(language, () => {
+          for (const date of dates) {
+            for (const yearBoundary of [false, true]) {
+              const results = { date, day_boundary: true, year_boundary: yearBoundary };
+              const opts = { month: 'short', day: 'numeric' };
+              if (yearBoundary && date.getFullYear() !== thisYear) {
+                opts.year = 'numeric';
+              }
+              const display = el.computeDateDisplay(results);
+              assert.equal(display, date.toLocaleDateString(navigator.language, opts),
+                `${navigator.language} ${date} ${JSON.stringify(opts)}`);
+              seen.add(display);
+            }
+            const time = el.computeTimeDisplay({ date });
+            assert.equal(time, date.toLocaleTimeString(navigator.language, {
+              hour: 'numeric',
+              minute: '2-digit',
+              hour12: false,
+            }), `${navigator.language} ${date}`);
+            seen.add(time);
+          }
+        });
+      }
+      // The languages do change the output.
+      assert.isAbove(seen.size, 2 * dates.length * 3);
+    });
+
+    test('reuses its date and time formats', async() => {
+      const el = await createRuns();
+      const dateSpy = sandbox.spy(Date.prototype, 'toLocaleDateString');
+      const timeSpy = sandbox.spy(Date.prototype, 'toLocaleTimeString');
+      const formatSpy = sandbox.spy(Intl, 'DateTimeFormat');
+      const results = { date: new Date(2024, 5, 15, 9, 0), day_boundary: true, year_boundary: true };
+      withLanguage('sv-SE', () => {
+        for (let i = 0; i < 3; i++) {
+          assert.isString(el.computeDateDisplay(results));
+          assert.isString(el.computeTimeDisplay(results));
+        }
+      });
+      assert.isFalse(dateSpy.called);
+      assert.isFalse(timeSpy.called);
+      // One date format (with the year) and one time format.
+      assert.equal(formatSpy.callCount, 2);
+    });
+  });
 });
