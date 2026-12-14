@@ -104,6 +104,8 @@ class Permalinks extends LitElement {
   }
 
   computeURL(selectedTab, queryParams, pathPrefix, path, includePath, includeSearch, testRuns) {
+    // A parent may pass queryParams before it has any.
+    queryParams = queryParams || {};
     let params;
     if (selectedTab === 0) {
       params = {};
@@ -120,7 +122,7 @@ class Permalinks extends LitElement {
         params.run_id = testRuns.map(r => r.id);
       }
     } else {
-      params = Object.assign({}, this.queryParams);
+      params = Object.assign({}, queryParams);
     }
     if (!includeSearch && 'q' in params) {
       delete params.q;

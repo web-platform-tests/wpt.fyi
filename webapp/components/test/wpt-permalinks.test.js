@@ -30,6 +30,22 @@ suite('wpt-permalinks', () => {
     });
   });
 
+  suite('missing query params', () => {
+    test('treats null or undefined queryParams as empty on both tabs', async() => {
+      for (const value of [null, undefined]) {
+        const el = await fixture(html`<wpt-permalinks path-prefix="/results/" path="/css"></wpt-permalinks>`);
+        el.queryParams = value;
+        await el.updateComplete;
+        assert.strictEqual(el.url.search, '');
+        assert.strictEqual(el.url.pathname, '/results/css');
+        el.selectedTab = 1;
+        await el.updateComplete;
+        assert.strictEqual(el.url.search, '');
+        assert.isTrue(el.renderRoot.querySelector('wpt-dialog') !== null, 'the dialog still renders');
+      }
+    });
+  });
+
   suite('include search', () => {
     test('run ids', () => {
       permalinks.queryParams = {q: 'foo'};
