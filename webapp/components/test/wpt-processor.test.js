@@ -4,7 +4,7 @@
  * found in the LICENSE file.
  */
 
-import { assert, fixture, html, waitUntil } from '@open-wc/testing';
+import { aTimeout, assert, fixture, html, waitUntil } from '@open-wc/testing';
 import sinon from 'sinon';
 import '../wpt-processor.js';
 
@@ -336,6 +336,17 @@ suite('<wpt-processor>', () => {
       assert.match(created, /^\d{1,2}\/\d{1,2}\/\d{2}, \d{1,2}:\d{2}:\d{2} [AP]M$/);
       assert.equal(created, localTimestamp(PENDING_RUNS[0].created));
       assert.include(messages(el), 'Note: timestamps are displayed in your local timezone.');
+    });
+
+    test('shows "Invalid Date" for an unparseable timestamp', async() => {
+      responses['/api/status/pending'] = () => jsonResponse([
+        { ...PENDING_RUNS[0], created: 'not-a-date', updated: '' },
+      ]);
+      const el = await fixture(html`<wpt-processor></wpt-processor>`);
+      const table = await rowsRendered(el, 1);
+      const [row] = rowTexts(table);
+      assert.equal(row[4], 'Invalid Date');
+      assert.equal(row[5], 'Invalid Date');
     });
 
     test('starts with every error hidden and labels each row checkbox', async() => {
@@ -807,6 +818,170 @@ suite('<wpt-processor>', () => {
       const el = await fixture(html`<wpt-processor></wpt-processor>`);
       await rowsRendered(el, 2);
       assert.notInclude(messages(el), 'Failed to load runs.');
+    });
+  });
+
+  suite('properties', () => {
+    test('has the defaults', async() => {
+      const el = await fixture(html`<wpt-processor></wpt-processor>`);
+      assert.equal(el.selectedTab, 0);
+      assert.isFalse(el.resultsLoadFailed);
+      assert.deepEqual(el.shownErrors, []);
+      assert.deepEqual(el.columns.map(c => [c.key, c.header, c.hidden]), [
+        ['id', 'ID', false],
+        ['checkRun', 'GitHub Check Run', true],
+        ['product', 'Product', false],
+        ['sha', 'SHA', false],
+        ['uploader', 'Uploader', false],
+        ['created', 'Created', false],
+        ['updated', 'Uploaded', false],
+        ['stage', 'Stage', false],
+        ['error', 'Show error', false],
+      ]);
+      // Each element has its own columns.
+      const other = await fixture(html`<wpt-processor></wpt-processor>`);
+      assert.isFalse(other.columns === el.columns);
+      assert.isFalse(other.shownErrors === el.shownErrors);
+    });
+
+    test('shows no message and no table until the first response', async() => {
+      let resolve;
+      responses['/api/status/pending'] = () => new Promise(r => {
+        resolve = r;
+      });
+      const el = await fixture(html`<wpt-processor></wpt-processor>`);
+      await aTimeout(0);
+      assert.isUndefined(el.testRuns);
+      assert.deepEqual(messages(el), []);
+      assert.isFalse(isShown(getTable(el)));
+      assert.isFalse(isShown($(el, '#select-columns')));
+
+      resolve(new Response(JSON.stringify([])));
+      await waitUntil(() => messages(el).includes('No runs found.'), 'message should show');
+    });
+
+    test('shows "No runs found." when the API returns null', async() => {
+      // Go marshals an empty nil slice from Datastore as JSON null.
+      responses['/api/status/pending'] = () => jsonResponse(null);
+      const el = await fixture(html`<wpt-processor></wpt-processor>`);
+      await waitUntil(() => messages(el).includes('No runs found.'), 'message should show');
+      assert.isNull(el.testRuns);
+      assert.isFalse(isShown(getTable(el)));
+    });
+
+    test('shows both "No runs found." and "Failed to load runs." when loading fails', async() => {
+      responses['/api/status/pending'] = () => Promise.resolve(new Response('', {status: 500}));
+      const el = await fixture(html`<wpt-processor></wpt-processor>`);
+      await waitUntil(() => messages(el).includes('Failed to load runs.'), 'error should show');
+      assert.deepEqual(messages(el), ['No runs found.', 'Failed to load runs.']);
+    });
+
+    test('setting selectedTab selects the tab and loads its runs', async() => {
+      const el = await fixture(html`<wpt-processor></wpt-processor>`);
+      await rowsRendered(el, 2);
+      el.selectedTab = 1;
+      const table = await rowsRendered(el, 1);
+      assert.deepEqual(window.fetch.getCalls().map(c => c.args[0]),
+        ['/api/status/pending', '/api/status/invalid']);
+      assert.equal(rowTexts(table)[0][0], String(INVALID_RUNS[0].id));
+      await waitUntil(() => tabs(el)[1].selected, 'the second tab should be selected');
+      assert.isFalse(tabs(el)[0].selected);
+      assert.equal($(el, 'wpt-tabs').selected, 1);
+    });
+
+    test('clicking the selected tab again does not reload', async() => {
+      const el = await fixture(html`<wpt-processor></wpt-processor>`);
+      await rowsRendered(el, 2);
+      tabs(el)[0].click();
+      await aTimeout(50);
+      assert.equal(window.fetch.callCount, 1);
+      assert.equal(el.selectedTab, 0);
+    });
+
+    test('the tabs follow selectedTab set right after a click', async() => {
+      const el = await fixture(html`<wpt-processor></wpt-processor>`);
+      await rowsRendered(el, 2);
+      tabs(el)[1].click();
+      el.selectedTab = 0;
+      await waitUntil(() => window.fetch.lastCall.args[0] === '/api/status/pending' && !el.isLoading, 'pending runs should load');
+      await aTimeout(0);
+      assert.isTrue(tabs(el)[0].selected);
+      assert.isFalse(tabs(el)[1].selected);
+      assert.equal($(el, 'wpt-tabs').selected, 0);
+      assert.equal(rowTexts(getTable(el))[0][0], String(PENDING_RUNS[0].id));
+    });
+
+    test('clicking a tab sets selectedTab', async() => {
+      const el = await fixture(html`<wpt-processor></wpt-processor>`);
+      await rowsRendered(el, 2);
+      tabs(el)[1].click();
+      assert.equal(el.selectedTab, 1);
+      await rowsRendered(el, 1);
+    });
+
+    test('renders testRuns set from script', async() => {
+      const el = await fixture(html`<wpt-processor></wpt-processor>`);
+      await rowsRendered(el, 2);
+      el.testRuns = [INVALID_RUNS[0]];
+      const table = await rowsRendered(el, 1);
+      assert.equal(rowTexts(table)[0][0], String(INVALID_RUNS[0].id));
+      el.testRuns = [];
+      await waitUntil(() => messages(el).includes('No runs found.'), 'message should show');
+      assert.isFalse(isShown(getTable(el)));
+      el.testRuns = PENDING_RUNS;
+      await rowsRendered(el, 2);
+      assert.deepEqual(messages(el), ['Note: timestamps are displayed in your local timezone.']);
+    });
+
+    test('shows the errors in shownErrors set from script', async() => {
+      const el = await fixture(html`<wpt-processor></wpt-processor>`);
+      const table = await rowsRendered(el, 2);
+      el.shownErrors = [el.testRuns[1]];
+      await waitUntil(() => !detailsRow(bodyRows(table)[1]).hidden, 'details should open');
+      assert.isTrue(detailsRow(bodyRows(table)[0]).hidden);
+      assert.isFalse(rowCheckbox(table, 0).checked);
+      assert.isTrue(rowCheckbox(table, 1).checked);
+      el.shownErrors = [];
+      await waitUntil(() => detailsRow(bodyRows(table)[1]).hidden, 'details should close');
+      assert.isFalse(rowCheckbox(table, 1).checked);
+    });
+
+    test('hides the columns set from script', async() => {
+      const el = await fixture(html`<wpt-processor></wpt-processor>`);
+      const table = await rowsRendered(el, 2);
+      el.columns = el.columns.map(c => ({ ...c, hidden: c.key !== 'id' && c.key !== 'stage' }));
+      await waitUntil(() => sameList(headerTexts(table), ['ID', 'Stage']), 'columns should hide');
+      assert.deepEqual(rowTexts(table)[0], [String(PENDING_RUNS[0].id), 'WPTFYI_PROCESSING']);
+      assert.equal(detailsRow(bodyRows(table)[0]).querySelector('td').colSpan, 2);
+      const menuChecks = Array.from($(el, '#column-menu').querySelectorAll('input')).map(c => c.checked);
+      assert.deepEqual(menuChecks, [true, false, false, false, false, false, false, true, false]);
+    });
+
+    test('a checked row keeps its error shown after another row is checked', async() => {
+      const el = await fixture(html`<wpt-processor></wpt-processor>`);
+      const table = await rowsRendered(el, 2);
+      rowCheckbox(table, 0).click();
+      rowCheckbox(table, 1).click();
+      await waitUntil(() => el.shownErrors.length === 2);
+      assert.isTrue(el.shownErrors[0] === el.testRuns[0]);
+      assert.isTrue(el.shownErrors[1] === el.testRuns[1]);
+      await waitUntil(() => bodyRows(table).every(row => !detailsRow(row).hidden), 'all details should open');
+    });
+
+    test('stops following the window once removed', async() => {
+      const el = await fixture(html`<wpt-processor></wpt-processor>`);
+      await rowsRendered(el, 2);
+      const menu = $(el, '#column-menu');
+      $(el, '#select-columns').click();
+      await waitUntil(() => menu.matches(':popover-open'), 'menu should open');
+      await waitUntil(() => el.shadowRoot.activeElement === menu.querySelector('input'), 'the first checkbox should be focused');
+      const top = menu.style.top;
+      const right = menu.style.right;
+      assert.notEqual(top, '');
+      el.remove();
+      window.dispatchEvent(new Event('resize'));
+      assert.equal(menu.style.top, top);
+      assert.equal(menu.style.right, right);
     });
   });
 });
