@@ -89,7 +89,8 @@ class InteropFeatureChart extends LitElement {
 
   updated(changedProperties) {
     super.updated(changedProperties);
-    if (changedProperties.has('feature') || changedProperties.has('stable')) {
+    if (changedProperties.has('feature') || changedProperties.has('stable')
+        || changedProperties.has('dataManager')) {
       this.updateChart(this.feature, this.stable);
     }
   }

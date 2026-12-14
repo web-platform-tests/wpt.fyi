@@ -112,6 +112,18 @@ suite('<interop-feature-chart>', () => {
       await chartsDrawn(el, 1);
     });
 
+    test('draws once the data manager is set after the feature', async() => {
+      const el = await fixture(html`
+        <interop-feature-chart year="${YEAR}" .stable=${false} feature="summary">
+        </interop-feature-chart>`);
+      await new Promise(resolve => setTimeout(resolve, 50));
+      assert.lengthOf(chartsFor(el), 0);
+
+      el.dataManager = dataManager;
+      await chartsDrawn(el, 1);
+      assert.strictEqual(lastDraw(el).dataTable, await dataManager.getDataTable('summary', false));
+    });
+
     test('redraws when the window is resized', async() => {
       const el = await createChart();
       await chartsDrawn(el, 1);
