@@ -4,89 +4,89 @@
  * found in the LICENSE file.
  */
 
-import '../node_modules/@polymer/polymer/lib/elements/dom-if.js';
-import { html } from '../node_modules/@polymer/polymer/polymer-element.js';
-import { PolymerElement } from '../node_modules/@polymer/polymer/polymer-element.js';
+import { LitElement, css, html, nothing } from 'lit';
+import { live } from 'lit/directives/live.js';
 import './wpt-button.js';
-import '../node_modules/@polymer/paper-menu-button/paper-menu-button.js';
 import './wpt-icon.js';
 import './wpt-icon-button.js';
 import './wpt-toggle-button.js';
 import './wpt-dialog.js';
 
-class GitHubLogin extends PolymerElement {
-  static get template() {
-    return html`
-    <style>
-      .login-button {
-        text-transform: inherit;
-      }
-      .github-icon {
-        width: 24px;
-        height: 24px;
-        vertical-align: middle;
-        margin-right: 8px;
-        margin-left: 8px;
-        fill: white;
-      }
-      .help {
-        vertical-align: baseline;
-      }
-      .logged-in {
-        display: inline-flex;
-        align-items: center;
-      }
-    </style>
-    <template is="dom-if" if="[[!user]]">
-      <template is="dom-if" if="[[showTriage]]">
-        <wpt-icon class="help" icon="icons:help-outline" on-click="openHelpDialog"></wpt-icon>
-      </template>
-      <wpt-button class="login-button" raised on-click="handleLogIn">
-        <img class="github-icon" src="/static/github.svg" alt="">
-          Sign in with GitHub
-      </wpt-button>
-    </template>
-    <template is="dom-if" if="[[user]]">
-      <div class="logged-in">
-        <template is="dom-if" if="[[showTriage]]">
-          <wpt-toggle-button on-click="handleTriageToggle" checked="{{isTriageMode}}" aria-label="Toggle Triage Mode"></wpt-toggle-button>
-          Triage Mode
-        </template>
-        <img class="github-icon" src="/static/github.svg" alt="">
-        [[user]]
-        <wpt-icon-button title="Sign out" icon="exit-to-app" on-click="handleLogOut"></wpt-icon-button>
-      </div>
-    </template>
-    <wpt-dialog id="dialog">
-      <h3>wpt.fyi Login</h3>
-      <div>Logging in to wpt.fyi enables users to have a customized landing page, set default
-      configurations, and triage tests from the wpt.fyi UI </div>
-      <div>To enable the triage UI, toggle Triage Mode after login </div>
-      <div class="buttons">
-        <wpt-button dialog-dismiss>Dismiss</wpt-button>
-      </div>
-    </wpt-dialog>
-`;
-  }
+class GitHubLogin extends LitElement {
+  static styles = css`
+    .login-button {
+      text-transform: inherit;
+    }
+    .github-icon {
+      width: 24px;
+      height: 24px;
+      vertical-align: middle;
+      margin-right: 8px;
+      margin-left: 8px;
+      fill: white;
+    }
+    .help {
+      vertical-align: baseline;
+    }
+    .logged-in {
+      display: inline-flex;
+      align-items: center;
+    }
+  `;
 
   static get is() {
     return 'github-login';
   }
 
-  static get properties() {
-    return {
-      user: {
-        type: String,
-        value: null,
-      },
-      isTriageMode: {
-        type: Boolean,
-      },
-      showTriage: {
-        type: Boolean,
-        computed: 'computeShowTriage(isTriageMode)',
-      }
-    };
+  static properties = {
+    user: { type: String },
+    isTriageMode: { type: Boolean, attribute: 'is-triage-mode' },
+  };
+
+  constructor() {
+    super();
+    this.user = null;
+  }
+
+  get showTriage() {
+    return this.computeShowTriage(this.isTriageMode);
+  }
+
+  render() {
+    return html`
+      ${!this.user ? html`
+        ${this.showTriage ? html`
+          <wpt-icon class="help" icon="icons:help-outline" @click=${this.openHelpDialog}></wpt-icon>
+        ` : nothing}
+        <wpt-button class="login-button" raised @click=${this.handleLogIn}>
+          <img class="github-icon" src="/static/github.svg" alt="">
+            Sign in with GitHub
+        </wpt-button>
+      ` : html`
+        <div class="logged-in">
+          ${this.showTriage ? html`
+            <wpt-toggle-button
+                @click=${this.handleTriageToggle}
+                @checked-changed=${this._onCheckedChanged}
+                .checked=${live(Boolean(this.isTriageMode))}
+                aria-label="Toggle Triage Mode"></wpt-toggle-button>
+            Triage Mode
+          ` : nothing}
+          <img class="github-icon" src="/static/github.svg" alt="">
+          ${this.user}
+          <wpt-icon-button title="Sign out" icon="exit-to-app" @click=${this.handleLogOut}></wpt-icon-button>
+        </div>
+      `}
+      <wpt-dialog id="dialog">
+        <h3>wpt.fyi Login</h3>
+        <div>Logging in to wpt.fyi enables users to have a customized landing page, set default
+        configurations, and triage tests from the wpt.fyi UI </div>
+        <div>To enable the triage UI, toggle Triage Mode after login </div>
+        <div class="buttons">
+          <wpt-button dialog-dismiss>Dismiss</wpt-button>
+        </div>
+      </wpt-dialog>
+    `;
   }
 
   handleLogIn() {
@@ -99,6 +99,10 @@ class GitHubLogin extends PolymerElement {
     const url = new URL('/logout', window.location);
     url.searchParams.set('return', window.location);
     window.location = url;
+  }
+
+  _onCheckedChanged(e) {
+    this.isTriageMode = e.detail.value;
   }
 
   handleTriageToggle() {
@@ -115,7 +119,7 @@ class GitHubLogin extends PolymerElement {
   }
 
   openHelpDialog() {
-    this.$.dialog.open();
+    this.renderRoot.querySelector('#dialog').open();
   }
 
   computeShowTriage(isTriageMode) {
@@ -125,3 +129,5 @@ class GitHubLogin extends PolymerElement {
   }
 }
 window.customElements.define(GitHubLogin.is, GitHubLogin);
+
+export { GitHubLogin };

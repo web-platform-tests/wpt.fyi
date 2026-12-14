@@ -277,5 +277,43 @@ suite('<github-login>', () => {
       assert.deepEqual(listener.firstCall.args[0].detail, {val: false});
       assert.isFalse(el.isTriageMode);
     });
+
+    test('resyncs the triage toggle when a triagemode listener reverts isTriageMode', async() => {
+      const el = await fixture(html`<github-login user="octocat" .isTriageMode=${false}></github-login>`);
+      el.addEventListener('triagemode', () => {
+        el.isTriageMode = false;
+      });
+      triageToggle(el).click();
+      await el.updateComplete;
+      assert.isFalse(el.isTriageMode);
+      assert.isFalse(triageToggle(el).checked);
+    });
+
+    test('reads is-triage-mode from its HTML attribute and exposes showTriage', async() => {
+      const el = await fixture(html`<github-login user="octocat" is-triage-mode></github-login>`);
+      assert.isTrue(el.isTriageMode);
+      assert.isTrue(el.showTriage);
+      assert.isTrue(isShown(triageToggle(el)));
+      assert.isTrue(triageToggle(el).checked);
+
+      const noTriage = await fixture(html`<github-login></github-login>`);
+      assert.isNull(noTriage.user);
+      assert.isUndefined(noTriage.isTriageMode);
+      assert.notOk(noTriage.showTriage);
+    });
+
+    test('shows the GitHub icon and exit-to-app icon when signed in and treats empty user as signed out', async() => {
+      const el = await fixture(html`<github-login user="octocat" .isTriageMode=${true}></github-login>`);
+      const logo = loggedInArea(el).querySelector('img.github-icon');
+      assert.isNotNull(logo);
+      assert.equal(logo.getAttribute('src'), '/static/github.svg');
+      assert.equal(signOutButton(el).getAttribute('icon'), 'exit-to-app');
+
+      el.user = '';
+      await el.updateComplete;
+      await waitUntil(() => isShown(signInButton(el)), 'the sign-in button appears');
+      assert.isTrue(isShown(helpIcon(el)));
+      assert.isFalse(isShown(loggedInArea(el)));
+    });
   });
 });
