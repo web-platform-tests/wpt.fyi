@@ -16,7 +16,7 @@ class ChannelPicker extends PolymerNotify(ProductInfo(LitElement)) {
     },
     channel: {
       type: String,
-      // For two-way bindings in Polymer parents (<wpt-release-regressions>).
+      // Fires channel-changed, which <wpt-release-regressions> listens to.
       notify: true,
     },
     channels: {

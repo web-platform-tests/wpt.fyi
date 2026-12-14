@@ -82,7 +82,7 @@ class BrowserMultiPicker extends PolymerNotify(ProductInfo(LitElement)) {
     },
     selected: {
       type: Array,
-      // For two-way bindings in Polymer parents (<wpt-anomalies>).
+      // Fires selected-changed, which <wpt-anomalies> listens to.
       notify: true,
     },
   };

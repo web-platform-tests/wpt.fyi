@@ -4,8 +4,9 @@
  * found in the LICENSE file.
  */
 
-import '../node_modules/@polymer/polymer/lib/elements/dom-repeat.js';
-import { html, PolymerElement } from '../node_modules/@polymer/polymer/polymer-element.js';
+import { LitElement, css, html, noChange } from 'lit';
+import { guard } from 'lit/directives/guard.js';
+import { live } from 'lit/directives/live.js';
 import './browser-picker.js';
 import './channel-picker.js';
 import './info-banner.js';
@@ -14,18 +15,18 @@ import { AllProducts, DefaultProductSpecs, DefaultBrowserNames, ProductInfo } fr
 import { TestStatuses } from './test-info.js';
 import './wpt-radio-group.js';
 
-class Insights extends ProductInfo(PolymerElement) {
-  static get template() {
-    return html`
-    <style>
-      info-banner {
-        margin: 0;
-      }
-      wpt-anomalies, wpt-flakes {
-        display: block;
-      }
-    </style>
+class Insights extends ProductInfo(LitElement) {
+  static styles = css`
+    info-banner {
+      margin: 0;
+    }
+    wpt-anomalies, wpt-flakes {
+      display: block;
+    }
+  `;
 
+  render() {
+    return html`
     <wpt-anomalies></wpt-anomalies>
     <wpt-flakes></wpt-flakes>
     <wpt-release-regressions></wpt-release-regressions>
@@ -38,7 +39,7 @@ class Insights extends ProductInfo(PolymerElement) {
 }
 window.customElements.define(Insights.is, Insights);
 
-const cardStyle = html`
+const cardStyle = css`
   wpt-card {
     display: block;
     margin-top: 1em;
@@ -49,47 +50,82 @@ const cardStyle = html`
   }
 `;
 
-class Flakes extends ProductInfo(PolymerElement) {
+// Each text with expressions is a single expression, so that it renders as a
+// single text node, as in Polymer, and is laid out the same.
+//
+// The cards' computed properties (browserDisplayName, query, url, ...) are
+// getters, so they follow the properties they depend on right away, as
+// Polymer's computed properties did.
+//
+// The pickers announce their changes with *-changed events after their own
+// (asynchronous) update. Polymer passed the cards' changes down to the pickers
+// right away, so those events always carried the latest value. A Lit card
+// passes its changes down when it renders, so an event that a picker fired
+// before then is stale: the cards ignore it while a newer value of their own
+// waits to be rendered.
+
+class Flakes extends ProductInfo(LitElement) {
   static get is() {
     return 'wpt-flakes';
   }
 
-  static get template() {
+  static styles = cardStyle;
+
+  render() {
     return html`
-    <style>
-      ${cardStyle}
-    </style>
     <wpt-card>
       <div class="card-content">
         <h3>Flakes</h3>
-        <browser-picker browser="{{browser}}" products="[[allProducts]]"></browser-picker>
+        <browser-picker .browser=${this.browser} .products=${this.allProducts}
+                        @browser-changed=${this.browserChanged}></browser-picker>
         <info-banner>
-          <a class="query" href="[[url]]">[[query]]</a>
+          <a class="query" href=${this.url}>${this.query}</a>
         </info-banner>
         <p>
-          Tests that have both passing and non-passing results in the last 10 [[browserDisplayName]] runs
+          ${`Tests that have both passing and non-passing results in the last 10 ${this.browserDisplayName} runs`}
         </p>
       </div>
     </wpt-card>
 `;
   }
 
-  static get properties() {
-    return {
-      browser: String,
-      browserDisplayName: {
-        type: String,
-        computed: 'displayName(browser)',
-      },
-      query: {
-        type: String,
-        computed: 'computeQuery()',
-      },
-      url: {
-        type: URL,
-        computed: 'computeURL(browser, query)',
-      }
-    };
+  static properties = {
+    browser: {
+      type: String,
+    },
+  };
+
+  constructor() {
+    super();
+    // The default of the <browser-picker>, which Polymer's two-way binding
+    // took on.
+    this.browser = DefaultBrowserNames[0];
+  }
+
+  get browserDisplayName() {
+    return this.displayName(this.browser) ?? '';
+  }
+
+  get query() {
+    return this.computeQuery();
+  }
+
+  get url() {
+    return this.computeURL(this.browser, this.query);
+  }
+
+  // The browser last passed down to the picker.
+  #renderedBrowser;
+
+  willUpdate(changed) {
+    super.willUpdate(changed);
+    this.#renderedBrowser = this.browser;
+  }
+
+  browserChanged(e) {
+    if (this.browser === this.#renderedBrowser) {
+      this.browser = e.detail.value;
+    }
   }
 
   computeQuery() {
@@ -111,68 +147,154 @@ class Flakes extends ProductInfo(PolymerElement) {
 }
 window.customElements.define(Flakes.is, Flakes);
 
-class Anomalies extends ProductInfo(PolymerElement) {
+class Anomalies extends ProductInfo(LitElement) {
   static get is() {
     return 'wpt-anomalies';
   }
 
-  static get template() {
+  static styles = cardStyle;
+
+  // The multi-picker gets new products only when the browser changes, since
+  // new products make it select all of them again.
+  render() {
     return html`
-    <style>
-      ${cardStyle}
-    </style>
     <wpt-card>
       <div class="card-content">
         <h3>Anomalies</h3>
         <div>
-          <browser-picker browser="{{browser}}" products="[[allProducts]]"></browser-picker>
+          <browser-picker .browser=${this.browser} .products=${this.allProducts}
+                          @browser-changed=${this.browserChanged}></browser-picker>
           vs
-          <browser-multi-picker products="[[allProductsExcept(browser)]]" selected="{{others}}"></browser-multi-picker>
+          <browser-multi-picker .products=${guard([this.browser], () => this.allProductsExcept(this.browser))}
+                                .selected=${this.#passOthers ? this.others : noChange}
+                                @selected-changed=${this.othersChanged}></browser-multi-picker>
         </div>
-        where [[browserDisplayName]] is the only one
-        <wpt-radio-group selected="{{anomalyType}}">
+        ${`where ${this.browserDisplayName} is the only one `}
+        <wpt-radio-group .selected=${live(this.anomalyType)} @selected-changed=${this.anomalyTypeChanged}>
           <wpt-radio-button name="failing">Failing</wpt-radio-button>
           <wpt-radio-button name="passing">Passing</wpt-radio-button>
         </wpt-radio-group>
         <info-banner>
-          <a class="query" href="[[url]]">[[query]]</a>
+          <a class="query" href=${this.url}>${this.query}</a>
         </info-banner>
         <p>
-          Tests that are failing in [[browserDisplayName]], but passing in the other browsers ([[othersDisplayNames]])
+          ${`Tests that are failing in ${this.browserDisplayName}, but passing in the other browsers (${this.othersDisplayNames})`}
         </p>
       </div>
     </wpt-card>
 `;
   }
 
-  static get properties() {
-    return {
-      browser: String,
-      browserDisplayName: {
-        type: String,
-        computed: 'displayName(browser)',
-      },
-      others: {
-        type: Array,
-        value: DefaultBrowserNames.filter(b => b !== 'chrome'),
-      },
-      othersDisplayNames: {
-        type: String,
-        computed: 'computeOthersDisplayNames(others)',
-      },
-      anomalyType: {
-        type: String,
-        value: 'failing',
-      },
-      query: {
-        type: String,
-        computed: 'computeQuery(anomalyType, browser, others)',
-      },
-      url: {
-        type: URL,
-        computed: 'computeURL(query, browser, others)',
-      }
-    };
+  static properties = {
+    browser: {
+      type: String,
+      noAccessor: true,
+    },
+    others: {
+      type: Array,
+      noAccessor: true,
+    },
+    anomalyType: {
+      type: String,
+      attribute: 'anomaly-type',
+    },
+  };
+
+  #browser;
+  #others;
+  // Whether `others` changed after `browser` did, so that the multi-picker
+  // gets `others` only then. Polymer passed each change down as it was made,
+  // so the last one won: a new browser gives the multi-picker new products,
+  // which it all selects (and `others` follows), and new `others` replace that
+  // selection. Before the first render the browser won, since the multi-picker
+  // got its products after `others`.
+  #othersChangedLast = false;
+  // Whether this render passes `others` down: when it was set since the last
+  // render, after the browser. Like Polymer, this also passes it down when it
+  // was set to something else and back, in case the multi-picker changed its
+  // selection in between.
+  #passOthers = false;
+
+  constructor() {
+    super();
+    this.others = DefaultBrowserNames.filter(b => b !== 'chrome');
+    // The default of the <browser-picker>, which Polymer's two-way binding
+    // took on.
+    this.browser = DefaultBrowserNames[0];
+    this.anomalyType = 'failing';
+  }
+
+  get browser() {
+    return this.#browser;
+  }
+
+  set browser(browser) {
+    const old = this.#browser;
+    if (browser === old) {
+      return;
+    }
+    this.#browser = browser;
+    this.#othersChangedLast = false;
+    this.requestUpdate('browser', old);
+  }
+
+  get others() {
+    return this.#others;
+  }
+
+  set others(others) {
+    const old = this.#others;
+    if (others === old) {
+      return;
+    }
+    this.#others = others;
+    this.#othersChangedLast = this.hasUpdated;
+    this.requestUpdate('others', old);
+  }
+
+  get browserDisplayName() {
+    return this.displayName(this.browser) ?? '';
+  }
+
+  get othersDisplayNames() {
+    return this.computeOthersDisplayNames(this.others);
+  }
+
+  get query() {
+    return this.computeQuery(this.anomalyType, this.browser, this.others);
+  }
+
+  get url() {
+    return this.computeURL(this.query, this.browser, this.others);
+  }
+
+  // The browser and others last passed down to the pickers.
+  #renderedBrowser;
+  #renderedOthers;
+
+  willUpdate(changed) {
+    super.willUpdate(changed);
+    this.#passOthers = this.#othersChangedLast && changed.has('others');
+    this.#renderedBrowser = this.browser;
+    this.#renderedOthers = this.others;
+  }
+
+  browserChanged(e) {
+    if (this.browser === this.#renderedBrowser) {
+      this.browser = e.detail.value;
+    }
+  }
+
+  // A new browser also changes the multi-picker's selection, through its
+  // products.
+  othersChanged(e) {
+    if (this.browser === this.#renderedBrowser && this.others === this.#renderedOthers) {
+      this.others = e.detail.value;
+    }
+  }
+
+  anomalyTypeChanged(e) {
+    this.anomalyType = e.detail.value;
   }
 
   allProductsExcept(browser) {
@@ -209,77 +331,108 @@ class Anomalies extends ProductInfo(PolymerElement) {
 }
 window.customElements.define(Anomalies.is, Anomalies);
 
-class ReleaseRegressions extends ProductInfo(PolymerElement) {
+class ReleaseRegressions extends ProductInfo(LitElement) {
   static get is() {
     return 'wpt-release-regressions';
   }
 
-  static get template() {
+  static styles = [cardStyle, css`
+    .wrapper {
+      display: flex;
+      align-items: center;
+    }
+    display-logo {
+      margin-left: 16px;
+      margin-right: 16px;
+    }
+    display-logo:first-child {
+      margin-left: 32px;
+    }
+  `];
+
+  render() {
     return html`
-    <style>
-      ${cardStyle}
-      .wrapper {
-        display: flex;
-        align-items: center;
-      }
-      display-logo {
-        margin-left: 16px;
-        margin-right: 16px;
-      }
-      display-logo:first-child {
-        margin-left: 32px;
-      }
-    </style>
     <wpt-card>
       <div class="card-content">
         <h3>Release Regressions</h3>
         <div class="wrapper">
-          <browser-picker browser="{{browser}}" products="[[allProducts]]"></browser-picker>
-          <channel-picker browser="[[browser]]" channel="{{channel}}" channels="[&quot;beta&quot;, &quot;experimental&quot;]"></channel-picker>
-          <display-logo product="[[channelBrowser]]"></display-logo>
+          <browser-picker .browser=${this.browser} .products=${this.allProducts}
+                          @browser-changed=${this.browserChanged}></browser-picker>
+          <channel-picker .browser=${this.browser} .channel=${this.channel} channels='["beta", "experimental"]'
+                          @channel-changed=${this.channelChanged}></channel-picker>
+          <display-logo .product=${guard([this.browser, this.channel], () => this.channelBrowser)}></display-logo>
           vs
-          <display-logo product="[[stableBrowser]]"></display-logo>
+          <display-logo .product=${guard([this.browser], () => this.stableBrowser)}></display-logo>
         </div>
         <info-banner>
-          <a class="query" href="[[url]]">[[query]]</a>
+          <a class="query" href=${this.url}>${this.query}</a>
         </info-banner>
         <p>
-          Tests that are passing in the latest stable [[browserDisplayName]] release,
-          but not passing in the latest [[channel]] run.
+          ${`Tests that are passing in the latest stable ${this.browserDisplayName} release,
+          but not passing in the latest ${this.channel ?? ''} run.`}
         </p>
       </div>
     </wpt-card>
 `;
   }
 
-  static get properties() {
-    return {
-      browser: String,
-      browserDisplayName: {
-        type: String,
-        computed: 'displayName(browser)',
-      },
-      channel: {
-        type: String,
-        value: 'beta',
-      },
-      channelBrowser: {
-        type: Object,
-        computed: 'computeBrowser(browser, channel)'
-      },
-      stableBrowser: {
-        type: Object,
-        computed: 'computeBrowser(browser, "stable")'
-      },
-      query: {
-        type: String,
-        computed: 'computeQuery()',
-      },
-      url: {
-        type: URL,
-        computed: 'computeURL(browser, channel, query)',
-      }
-    };
+  static properties = {
+    browser: {
+      type: String,
+    },
+    channel: {
+      type: String,
+    },
+  };
+
+  constructor() {
+    super();
+    // The default of the <browser-picker>, which Polymer's two-way binding
+    // took on.
+    this.browser = DefaultBrowserNames[0];
+    this.channel = 'beta';
+  }
+
+  get browserDisplayName() {
+    return this.displayName(this.browser) ?? '';
+  }
+
+  get channelBrowser() {
+    return this.computeBrowser(this.browser, this.channel);
+  }
+
+  get stableBrowser() {
+    return this.computeBrowser(this.browser, 'stable');
+  }
+
+  get query() {
+    return this.computeQuery();
+  }
+
+  get url() {
+    return this.computeURL(this.browser, this.channel, this.query);
+  }
+
+  // The browser and channel last passed down to the pickers.
+  #renderedBrowser;
+  #renderedChannel;
+
+  willUpdate(changed) {
+    super.willUpdate(changed);
+    this.#renderedBrowser = this.browser;
+    this.#renderedChannel = this.channel;
+  }
+
+  browserChanged(e) {
+    if (this.browser === this.#renderedBrowser) {
+      this.browser = e.detail.value;
+    }
+  }
+
+  channelChanged(e) {
+    if (this.channel === this.#renderedChannel) {
+      this.channel = e.detail.value;
+    }
   }
 
   computeQuery() {
@@ -309,4 +462,3 @@ class ReleaseRegressions extends ProductInfo(PolymerElement) {
 window.customElements.define(ReleaseRegressions.is, ReleaseRegressions);
 
 export { Insights, Anomalies, Flakes, ReleaseRegressions };
-
