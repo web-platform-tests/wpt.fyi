@@ -19,7 +19,6 @@ const compat = new FlatCompat({
 // and native HTML (#2986). Each file leaves this list when it stops importing
 // them. Don't add files to it.
 const polymerFiles = [
-    "components/interop-dashboard.js",
     "components/product-builder.js",
     "components/test-file-results-table.js",
     "components/test-file-results.js",
