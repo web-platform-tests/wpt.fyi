@@ -21,7 +21,6 @@ const compat = new FlatCompat({
 const polymerFiles = [
     "components/interop-dashboard.js",
     "components/product-builder.js",
-    "components/test-file-results-table.js",
     "components/test-file-results.js",
     "components/test-runs-query-builder.js",
     "components/test-runs.js",
