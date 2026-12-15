@@ -4,23 +4,24 @@
  * found in the LICENSE file.
  */
 
-import '../node_modules/@polymer/polymer/lib/elements/dom-if.js';
-import { html, PolymerElement } from '../node_modules/@polymer/polymer/polymer-element.js';
-import { LoadingState } from './loading-state.js';
+import { LitElement, css, html } from 'lit';
+import { live } from 'lit/directives/live.js';
+import { LitLoadingState } from './loading-state.js';
+import { PolymerNotify } from './polymer-notify.js';
 import './test-file-results-table.js';
-import { TestRunsUIQuery } from './test-runs-query.js';
-import { TestRunsQueryLoader } from './test-runs.js';
-import './wpt-colors.js';
+import { LitTestRunsUIQuery } from './test-runs-query.js';
+import { LitTestRunsQueryLoader } from './test-runs.js';
+import { wptColorsStyles } from './wpt-colors.js';
 import './wpt-toggle-button.js';
 import { timeTaken } from './utils.js';
-import { WPTFlags } from './wpt-flags.js';
-import { PathInfo } from './path.js';
+import { LitWPTFlags } from './wpt-flags.js';
+import { LitPathInfo } from './path.js';
 
-class TestFileResults extends WPTFlags(LoadingState(PathInfo(
-  TestRunsQueryLoader(TestRunsUIQuery(PolymerElement))))) {
-  static get template() {
-    return html`
-    <style include="wpt-colors">
+class TestFileResults extends PolymerNotify(LitWPTFlags(LitLoadingState(LitPathInfo(
+  LitTestRunsQueryLoader(LitTestRunsUIQuery(LitElement)))))) {
+  static styles = [
+    wptColorsStyles,
+    css`
       :host {
         display: block;
         font-size: 16px;
@@ -40,22 +41,26 @@ class TestFileResults extends WPTFlags(LoadingState(PathInfo(
         --wpt-toggle-button-checked-button-color: var(--wpt-blue-700);
         --wpt-toggle-button-checked-ink-color: var(--wpt-blue-300);
       }
-    </style>
+    `,
+  ];
 
+  render() {
+    return html`
     <div class="right">
-      <wpt-toggle-button checked="{{isVerbose}}">
+      <wpt-toggle-button .checked=${live(this.isVerbose)} @checked-changed=${this.handleVerboseChanged}>
         Show Details
       </wpt-toggle-button>
     </div>
 
-    <test-file-results-table test-runs="[[testRuns]]"
-                             diff-run="[[diffRun]]"
-                             only-show-differences="{{onlyShowDifferences}}"
-                             path="[[path]]"
-                             rows="[[rows]]"
-                             verbose="[[isVerbose]]"
-                             is-triage-mode="[[isTriageMode]]"
-                             metadata-map="[[metadataMap]]">
+    <test-file-results-table .testRuns=${this.testRuns}
+                             .diffRun=${this.diffRun}
+                             .onlyShowDifferences=${this.onlyShowDifferences}
+                             @only-show-differences-changed=${this.handleOnlyShowDifferencesChanged}
+                             .path=${this.path}
+                             .rows=${this.rows}
+                             .verbose=${this.isVerbose}
+                             .isTriageMode=${this.isTriageMode}
+                             .metadataMap=${this.metadataMap}>
     </test-file-results-table>
 `;
   }
@@ -64,44 +69,107 @@ class TestFileResults extends WPTFlags(LoadingState(PathInfo(
     return 'test-file-results';
   }
 
-  static get properties() {
-    return {
-      diffRun: Object,
-      onlyShowDifferences: {
-        type: Boolean,
-        value: false,
-      },
-      structuredSearch: Object,
-      resultsTable: {
-        type: Array,
-        value: [],
-      },
-      isVerbose: {
-        type: Boolean,
-        value: false,
-      },
-      rows: {
-        type: Array,
-        computed: 'computeRows(resultsTable, onlyShowDifferences)',
-      },
-      subtestRowCount: {
-        type: Number,
-        value: 0,
-        notify: true
-      },
-      isTriageMode: Boolean,
-      metadataMap: Object,
-    };
+  // resultsTable and onlyShowDifferences have their own accessors, which
+  // compute rows (setting subtestRowCount and firing subtestrows) as soon as
+  // they change, as Polymer computed it, from when the element is first
+  // connected. rows is read-only, like Polymer's computed property.
+  // PolymerNotify fires subtest-row-count-changed after each update in which
+  // subtestRowCount changed, for wpt-results' two-way binding to it.
+  static properties = {
+    diffRun: { type: Object, attribute: 'diff-run' },
+    onlyShowDifferences: { type: Boolean, attribute: 'only-show-differences', noAccessor: true },
+    structuredSearch: { type: Object, attribute: 'structured-search' },
+    resultsTable: { type: Array, attribute: 'results-table', noAccessor: true },
+    isVerbose: { type: Boolean, attribute: 'is-verbose' },
+    subtestRowCount: { type: Number, attribute: 'subtest-row-count', notify: true },
+    isTriageMode: { type: Boolean, attribute: 'is-triage-mode' },
+    metadataMap: { type: Object, attribute: 'metadata-map' },
+  };
+
+  #onlyShowDifferences = false;
+  #resultsTable = [];
+  #rows;
+  // Whether rows follows resultsTable and onlyShowDifferences yet.
+  #rowsReady = false;
+  // The onlyShowDifferences value that the last update passed to the table.
+  #renderedOnlyShowDifferences;
+
+  constructor() {
+    super();
+    this.isVerbose = false;
+    this.subtestRowCount = 0;
+  }
+
+  get onlyShowDifferences() {
+    return this.#onlyShowDifferences;
+  }
+
+  set onlyShowDifferences(value) {
+    const old = this.#onlyShowDifferences;
+    if (!changed(value, old)) {
+      return;
+    }
+    this.#onlyShowDifferences = value;
+    this.requestUpdate('onlyShowDifferences', old);
+    this.#updateRows();
+  }
+
+  get resultsTable() {
+    return this.#resultsTable;
+  }
+
+  set resultsTable(value) {
+    const old = this.#resultsTable;
+    if (!changed(value, old)) {
+      return;
+    }
+    this.#resultsTable = value;
+    this.requestUpdate('resultsTable', old);
+    this.#updateRows();
+  }
+
+  get rows() {
+    return this.#rows;
+  }
+
+  #updateRows() {
+    if (this.#rowsReady) {
+      this.#rows = this.computeRows(this.#resultsTable, this.#onlyShowDifferences);
+    }
   }
 
   async connectedCallback() {
-    await super.connectedCallback();
+    super.connectedCallback();
+    if (!this.#rowsReady) {
+      this.#rowsReady = true;
+      this.#updateRows();
+    }
+    // As before, check the path after the current microtasks.
+    await null;
     console.assert(this.path);
     console.assert(this.path[0] === '/');
   }
 
-  static get observers() {
-    return ['loadData(path, testRuns, structuredSearch)'];
+  willUpdate(changedProperties) {
+    super.willUpdate(changedProperties);
+    if (['path', 'testRuns', 'structuredSearch'].some(p => changedProperties.has(p))) {
+      this.loadData(this.path, this.testRuns, this.structuredSearch);
+    }
+    this.#renderedOnlyShowDifferences = this.onlyShowDifferences;
+  }
+
+  handleVerboseChanged(e) {
+    this.isVerbose = e.detail.value;
+  }
+
+  handleOnlyShowDifferencesChanged(e) {
+    // A Lit table fires this after its update, so it can come after a newer
+    // value was set here and before that value reached the table: ignore it
+    // then, so it doesn't undo the newer value.
+    if (this.onlyShowDifferences !== this.#renderedOnlyShowDifferences) {
+      return;
+    }
+    this.onlyShowDifferences = e.detail.value;
   }
 
   async loadData(path, testRuns, structuredSearch) {
@@ -334,6 +402,12 @@ class TestFileResults extends WPTFlags(LoadingState(PathInfo(
     });
     this.dispatchEvent(event);
   }
+}
+
+// Polymer's change check: a property changes unless it's set to the same
+// value (NaN doesn't change to NaN).
+function changed(value, old) {
+  return value !== old && (value === value || old === old);
 }
 
 window.customElements.define(TestFileResults.is, TestFileResults);
