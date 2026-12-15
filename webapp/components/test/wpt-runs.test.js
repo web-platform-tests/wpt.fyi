@@ -308,10 +308,12 @@ suite('<wpt-runs>', () => {
       assert.equal(getComputedStyle(progressBar(el)).display, 'none');
       assert.isFalse(spinner(el).active);
       el.loadingCount = 1;
+      await el.updateComplete;
       assert.equal(getComputedStyle(progressBar(el)).display, 'block');
       assert.equal(progressBar(el).offsetWidth, progressBar(el).parentElement.clientWidth);
       assert.isFalse(spinner(el).active, 'no spinner when there are runs');
       el.loadingCount = 0;
+      await el.updateComplete;
       assert.equal(getComputedStyle(progressBar(el)).display, 'none');
     });
 
@@ -319,8 +321,10 @@ suite('<wpt-runs>', () => {
       const el = await createRuns();
       el.testRuns = [];
       el.loadingCount = 1;
+      await el.updateComplete;
       assert.isTrue(spinner(el).active);
       el.loadingCount = 0;
+      await el.updateComplete;
       assert.isFalse(spinner(el).active);
     });
   });
@@ -355,6 +359,360 @@ suite('<wpt-runs>', () => {
       el.submitQuery();
       await nextFrame();
       assert.lengthOf(apiCalls(), 1);
+    });
+  });
+
+  suite('parity', () => {
+    test('handles a null JSON response from /api/runs as no results', async() => {
+      fetchStub.callsFake(url => {
+        const u = new URL(url, window.location);
+        if (u.pathname === '/api/runs') {
+          return Promise.resolve(jsonResponse(null));
+        }
+        return Promise.resolve(jsonResponse([]));
+      });
+      const el = await createRuns();
+      await waitUntil(() => el.noResults, 'expected no results');
+      await el.updateComplete;
+      assert.isFalse(el.loadingFailed);
+      assert.isTrue(el.noResults);
+      const banners = [...el.shadowRoot.querySelectorAll('info-banner')].map(b => b.textContent.trim());
+      assert.include(banners, 'No results.');
+      assert.isNull(el.shadowRoot.querySelector('table'));
+    });
+
+    test('shows an error banner when loading test runs fails', async() => {
+      sandbox.stub(console, 'error');
+      fetchStub.callsFake(url => {
+        const u = new URL(url, window.location);
+        if (u.pathname === '/api/runs') {
+          return Promise.reject(new Error('network down'));
+        }
+        return Promise.resolve(jsonResponse([]));
+      });
+      const el = await fixture(html`
+        <wpt-runs .productSpecs=${['chrome', 'firefox', 'safari']}></wpt-runs>`);
+      await waitUntil(() => el.loadingFailed, 'expected loadingFailed');
+      await el.updateComplete;
+      assert.isTrue(el.loadingFailed);
+      assert.isFalse(el.noResults);
+      const errBanner = el.shadowRoot.querySelector('info-banner[type="error"]');
+      assert.isNotNull(errBanner);
+      assert.include(errBanner.textContent, 'Failed to load test runs.');
+      assert.isNull(el.shadowRoot.querySelector('table'));
+    });
+
+    test('shows full SHA without an icon when runs have no commit type label', async() => {
+      const noTypeRuns = [
+        run('chrome', SHA_NEW, '2026-03-02T10:00:00Z', ['stable']),
+        run('chrome', SHA_OLD, '2026-03-01T10:00:00Z', ['pr_head']),
+      ];
+      fetchStub.callsFake(url => {
+        const u = new URL(url, window.location);
+        if (u.pathname === '/api/runs') {
+          return Promise.resolve(jsonResponse(noTypeRuns));
+        }
+        return Promise.resolve(jsonResponse([]));
+      });
+      const el = await createRuns();
+      const [first, second] = rows(el);
+      const firstLink = first.querySelector('a.github');
+      assert.isNull(firstLink.querySelector('img'));
+      assert.equal(firstLink.textContent.trim(), SHA_NEW);
+      const secondLink = second.querySelector('a.github');
+      assert.equal(secondLink.querySelector('img').getAttribute('src'), '/static/pr_head.svg');
+      assert.equal(secondLink.textContent.trim(), SHA_OLD.substr(0, 7));
+    });
+
+    test('omits day boundaries for a single revision and marks same-day vs cross-year boundaries', async() => {
+      const single = [run('chrome', SHA_NEW, '2026-03-02T10:00:00Z', ['master'])];
+      fetchStub.callsFake(url => {
+        const u = new URL(url, window.location);
+        if (u.pathname === '/api/runs') {
+          return Promise.resolve(jsonResponse(single));
+        }
+        return Promise.resolve(jsonResponse([]));
+      });
+      const el = await createRuns();
+      assert.isUndefined(el.testRunsBySHA[0].date);
+      assert.isUndefined(el.testRunsBySHA[0].day_boundary);
+      assert.isNull(rows(el)[0].querySelector('td[day-boundary]'));
+      assert.isUndefined(el.computeDateDisplay(el.testRunsBySHA[0]));
+      assert.isUndefined(el.computeTimeDisplay(el.testRunsBySHA[0]));
+      assert.equal(rows(el)[0].querySelector('.time').textContent.trim(), '');
+      assert.notInclude(rows(el)[0].textContent, 'undefined');
+
+      // Now load three revisions: two on the same day in 2026 and one in 2024.
+      el.testRuns = [
+        run('chrome', 'aaaaaaaaaa1111111111', '2026-03-02T12:00:00Z', ['master']),
+        run('chrome', 'bbbbbbbbbb2222222222', '2026-03-02T10:00:00Z', ['master']),
+        run('chrome', 'cccccccccc3333333333', '2024-06-15T09:00:00Z', ['master']),
+      ];
+      await el.updateComplete;
+      await nextFrame();
+      assert.isTrue(el.testRunsBySHA[0].day_boundary);
+      assert.isUndefined(el.testRunsBySHA[1].day_boundary);
+      assert.isTrue(el.testRunsBySHA[2].day_boundary);
+      assert.isTrue(el.testRunsBySHA[2].year_boundary);
+      const rowEls = rows(el);
+      assert.isNotNull(rowEls[0].querySelector('td[day-boundary]'));
+      assert.isNull(rowEls[1].querySelector('td[day-boundary]'));
+      assert.isNotNull(rowEls[2].querySelector('td[day-boundary]'));
+      assert.include(el.computeDateDisplay(el.testRunsBySHA[2]), '2024');
+    });
+
+    test('sets browser column widths and strips from in revisionLink', async() => {
+      const el = await createRuns();
+      const ths = [...el.shadowRoot.querySelectorAll('thead th')];
+      assert.equal(ths[0].getAttribute('width'), '120');
+      // 3 browsers -> 100 / (3 + 2) = 20%
+      assert.deepEqual(ths.slice(1).map(th => th.getAttribute('width')), ['20%', '20%', '20%']);
+
+      el.from = new Date('2026-01-01T00:00:00Z');
+      const revUrl = el.revisionLink({ sha: SHA_NEW });
+      assert.equal(revUrl.pathname, '/results');
+      assert.equal(revUrl.searchParams.get('sha'), SHA_NEW);
+      assert.equal(revUrl.searchParams.get('max-count'), '1');
+      assert.isFalse(revUrl.searchParams.has('from'));
+
+      const runUrl = new URL(el.runLink(run('chrome', SHA_NEW, '2026-03-02T10:00:00Z', ['stable', 'master'])));
+      assert.equal(runUrl.pathname, '/results');
+      assert.equal(runUrl.searchParams.get('sha'), SHA_NEW);
+      assert.deepEqual(runUrl.searchParams.getAll('label'), ['stable']);
+    });
+
+    test('passes query properties to test-runs-query-builder and submits from its button', async() => {
+      const from = new Date('2026-01-15T00:00:00Z');
+      const to = new Date('2026-02-01T00:00:00Z');
+      const el = await fixture(html`
+        <wpt-runs .productSpecs=${['chrome', 'firefox']}
+                  .labels=${['stable']}
+                  .master=${true}
+                  .aligned=${true}
+                  .from=${from}
+                  .to=${to}
+                  .diff=${true}></wpt-runs>`);
+      await waitUntil(() => el.testRunsBySHA && !el.isLoading, 'expected runs to load', { timeout: 5000 });
+      await el.updateComplete;
+      const builder = el.shadowRoot.querySelector('test-runs-query-builder');
+      assert.isTrue(builder.showTimeRange);
+      assert.deepEqual(builder.productSpecs, el.productSpecs);
+      assert.isTrue(builder.master);
+      assert.isTrue(builder.aligned);
+      assert.isTrue(builder.diff);
+      assert.equal(builder.from.toISOString(), from.toISOString());
+      assert.equal(builder.to.toISOString(), to.toISOString());
+
+      // Toggle builder open and closed with Edit button.
+      const editBtn = el.shadowRoot.querySelector('info-banner wpt-button');
+      editBtn.click();
+      await el.updateComplete;
+      assert.isTrue(el.editingQuery);
+      editBtn.click();
+      await el.updateComplete;
+      assert.isFalse(el.editingQuery);
+
+      // Submit via the query builder's own Submit button.
+      editBtn.click();
+      await el.updateComplete;
+      builder.queryParams = { product: ['safari'] };
+      await builder.updateComplete;
+      builder.shadowRoot.querySelector('#submit-button').click();
+      await waitUntil(() => apiCalls().length === 2, 'expected submit button to reload runs');
+      assert.isFalse(el.editingQuery);
+      assert.deepEqual(apiCalls()[1].searchParams.getAll('product'), ['safari']);
+    });
+
+    test('unrelated re-renders do not overwrite in-progress query builder edits', async() => {
+      const from = new Date('2026-01-15T00:00:00Z');
+      const to = new Date('2026-02-01T00:00:00Z');
+      const el = await fixture(html`
+        <wpt-runs .productSpecs=${['chrome', 'firefox']}
+                  .labels=${['stable']}
+                  .shas=${['1111111111']}
+                  .from=${from}
+                  .to=${to}></wpt-runs>`);
+      await waitUntil(() => el.testRunsBySHA && !el.isLoading, 'expected runs to load', { timeout: 5000 });
+      await el.updateComplete;
+      const builder = el.shadowRoot.querySelector('test-runs-query-builder');
+
+      // Simulate user editing the query builder before clicking Submit.
+      const editedFrom = new Date('2026-03-10T00:00:00Z');
+      const editedTo = new Date('2026-04-01T00:00:00Z');
+      builder.productSpecs = ['safari'];
+      builder.labels = ['custom'];
+      builder.shas = ['abcdef1234'];
+      builder.from = editedFrom;
+      builder.to = editedTo;
+
+      // Trigger unrelated <wpt-runs> re-renders: toggling Edit, selecting a run, loading state.
+      el.editingQuery = true;
+      await el.updateComplete;
+      el.shadowRoot.querySelector('test-run').click();
+      await el.updateComplete;
+      el.loadingCount = 1;
+      await el.updateComplete;
+      el.loadingCount = 0;
+      await el.updateComplete;
+
+      assert.deepEqual(builder.productSpecs, ['safari']);
+      assert.deepEqual(builder.labels, ['custom']);
+      assert.deepEqual(builder.shas, ['abcdef1234']);
+      assert.equal(builder.from.toISOString(), editedFrom.toISOString());
+      assert.equal(builder.to.toISOString(), editedTo.toISOString());
+    });
+
+    test('toast View buttons invoke _showRuns with diff=false and diff=true', async() => {
+      const el = await createRuns();
+      const showSpy = sandbox.stub(el, '_showRuns');
+      const runEls = [...el.shadowRoot.querySelectorAll('test-run')];
+      runEls[0].click();
+      await el.updateComplete;
+      const toast = el.shadowRoot.querySelector('#selected-toast');
+      toast.querySelectorAll('wpt-button')[0].click();
+      assert.isTrue(showSpy.calledOnceWith(false));
+
+      runEls[1].click();
+      await el.updateComplete;
+      const buttons = toast.querySelectorAll('wpt-button');
+      assert.equal(buttons.length, 2);
+      buttons[1].click();
+      assert.isTrue(showSpy.calledTwice);
+      assert.isTrue(showSpy.secondCall.calledWith(true));
+    });
+  });
+
+  suite('re-rendering', () => {
+    test('selecting runs, editing and loading do not render the revision rows again', async() => {
+      const el = await createRuns();
+      const methods = ['revisionLink', 'computeDateDisplay', 'computeTimeDisplay', 'runClass', 'runList'];
+      const spies = methods.map(method => sandbox.spy(el, method));
+      const runEl = el.shadowRoot.querySelector('test-run');
+      runEl.click();
+      await el.updateComplete;
+      el.shadowRoot.querySelector('info-banner wpt-button').click();
+      await el.updateComplete;
+      el.loadingCount = 1;
+      await el.updateComplete;
+      el.loadingCount = 0;
+      await el.updateComplete;
+      methods.forEach((method, i) => assert.equal(spies[i].callCount, 0, `${method} calls`));
+      // What those changes show is still shown.
+      assert.isTrue(el.shadowRoot.querySelector('test-run') === runEl);
+      assert.isTrue(runEl.hasAttribute('selected'));
+      const toast = el.shadowRoot.querySelector('#selected-toast');
+      assert.isTrue(toast.opened);
+      assert.match(toast.textContent.replace(/\s+/g, ' '), /1 run selected/);
+      assert.isTrue(el.shadowRoot.querySelector('wpt-collapse').opened);
+    });
+
+    test('renders the revision rows again when the runs, browsers or query change', async() => {
+      const el = await createRuns();
+      const link = () => new URL(rows(el)[0].querySelector('a.github').href);
+      assert.notInclude(link().searchParams.getAll('label'), 'experimental');
+
+      el.browsers = ['chrome', 'firefox'];
+      await el.updateComplete;
+      assert.deepEqual(rows(el).map(row => row.querySelectorAll('td.runs').length), [2, 2]);
+
+      el.query = 'product=chrome&label=experimental';
+      await el.updateComplete;
+      assert.include(link().searchParams.getAll('label'), 'experimental');
+
+      el.testRuns = [...el.testRuns, ...MORE_RUNS];
+      await el.updateComplete;
+      assert.lengthOf(rows(el), 3);
+      assert.deepEqual(rows(el).map(row => row.querySelectorAll('td.runs').length), [3, 3, 3]);
+    });
+
+    test('does not set the links of unchanged rows again when more runs load', async() => {
+      const el = await createRuns();
+      const links = rows(el).map(row => row.querySelector('a.github'));
+      const records = [];
+      const observer = new MutationObserver(r => records.push(...r));
+      observer.observe(el.shadowRoot, { subtree: true, attributes: true, attributeFilter: ['href'] });
+      el.testRuns = [...el.testRuns, ...MORE_RUNS];
+      await el.updateComplete;
+      records.push(...observer.takeRecords());
+      observer.disconnect();
+      assert.lengthOf(rows(el), 3);
+      assert.isTrue(rows(el)[0].querySelector('a.github') === links[0]);
+      assert.equal(records.filter(r => links.includes(r.target)).length, 0);
+      assert.equal(new URL(links[0].href).searchParams.get('sha'), SHA_NEW);
+    });
+  });
+
+  suite('date and time formatting', () => {
+    // Undefined means the browser's own navigator.language.
+    const LANGUAGES = [undefined, 'en-US', 'en-GB', 'de-DE', 'fr-CA', 'ja-JP', 'ar-EG', 'hi-IN'];
+
+    function withLanguage(language, fn) {
+      if (language === undefined) {
+        return fn();
+      }
+      Object.defineProperty(navigator, 'language', { configurable: true, get: () => language });
+      try {
+        assert.equal(navigator.language, language);
+        return fn();
+      } finally {
+        delete navigator.language;
+      }
+    }
+
+    test('formats exactly as toLocaleDateString and toLocaleTimeString do, per language', async() => {
+      const el = await createRuns();
+      const thisYear = new Date().getFullYear();
+      const dates = [
+        new Date(thisYear, 0, 1, 0, 0),
+        new Date(thisYear, 2, 2, 13, 5),
+        new Date(2025, 11, 31, 23, 59),
+        new Date(2024, 5, 15, 9, 0),
+      ];
+      const seen = new Set();
+      for (const language of LANGUAGES) {
+        withLanguage(language, () => {
+          for (const date of dates) {
+            for (const yearBoundary of [false, true]) {
+              const results = { date, day_boundary: true, year_boundary: yearBoundary };
+              const opts = { month: 'short', day: 'numeric' };
+              if (yearBoundary && date.getFullYear() !== thisYear) {
+                opts.year = 'numeric';
+              }
+              const display = el.computeDateDisplay(results);
+              assert.equal(display, date.toLocaleDateString(navigator.language, opts),
+                `${navigator.language} ${date} ${JSON.stringify(opts)}`);
+              seen.add(display);
+            }
+            const time = el.computeTimeDisplay({ date });
+            assert.equal(time, date.toLocaleTimeString(navigator.language, {
+              hour: 'numeric',
+              minute: '2-digit',
+              hour12: false,
+            }), `${navigator.language} ${date}`);
+            seen.add(time);
+          }
+        });
+      }
+      // The languages do change the output.
+      assert.isAbove(seen.size, 2 * dates.length * 3);
+    });
+
+    test('reuses its date and time formats', async() => {
+      const el = await createRuns();
+      const dateSpy = sandbox.spy(Date.prototype, 'toLocaleDateString');
+      const timeSpy = sandbox.spy(Date.prototype, 'toLocaleTimeString');
+      const formatSpy = sandbox.spy(Intl, 'DateTimeFormat');
+      const results = { date: new Date(2024, 5, 15, 9, 0), day_boundary: true, year_boundary: true };
+      withLanguage('sv-SE', () => {
+        for (let i = 0; i < 3; i++) {
+          assert.isString(el.computeDateDisplay(results));
+          assert.isString(el.computeTimeDisplay(results));
+        }
+      });
+      assert.isFalse(dateSpy.called);
+      assert.isFalse(timeSpy.called);
+      // One date format (with the year) and one time format.
+      assert.equal(formatSpy.callCount, 2);
     });
   });
 });

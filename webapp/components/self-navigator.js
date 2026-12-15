@@ -4,31 +4,48 @@
  * found in the LICENSE file.
  */
 
-import '../node_modules/@polymer/polymer/polymer-element.js';
-import { PathInfo } from './path.js';
+import { LitPathInfo } from './path.js';
 import { encodeParams } from './query-state.js';
 
-const $_documentContainer = document.createElement('template');
-$_documentContainer.innerHTML = `<dom-module id="self-navigator">
+const DEFAULT_PATH = '/';
 
-</dom-module>`;
+const SelfNavigation = (superClass) => class SelfNavigation extends LitPathInfo(superClass) {
+  static properties = {
+    path: {
+      type: String,
+      noAccessor: true,
+    },
+    onLocationUpdated: {
+      attribute: false,
+    },
+  };
 
-document.head.appendChild($_documentContainer.content);
-const SelfNavigation = (superClass) => class SelfNavigation extends PathInfo(superClass) {
-  static get properties() {
-    return {
-      path: {
-        type: String,
-        value: '/',
-        observer: 'pathUpdated',
-      },
-      onLocationUpdated: Function,
-    };
+  #path = DEFAULT_PATH;
+  #initialized = false;
+
+  get path() {
+    return this.#path;
   }
 
-  ready() {
-    super.ready();
-    if (this.path === SelfNavigation.properties.path.value) {
+  set path(value) {
+    const old = this.#path;
+    if (value === old) {
+      return;
+    }
+    this.#path = value;
+    this.requestUpdate('path', old);
+    if (this.#initialized) {
+      this.pathUpdated(value);
+    }
+  }
+
+  connectedCallback() {
+    super.connectedCallback();
+    if (this.#initialized) {
+      return;
+    }
+    this.#initialized = true;
+    if (this.path === DEFAULT_PATH) {
       this.path = this.urlToPath(window.location);
     }
     window.onpopstate = () => {
