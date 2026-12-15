@@ -68,6 +68,8 @@ suite('<wpt-results> views', () => {
   // While holdDiff is set, /api/diff responses wait for heldDiffs.
   let holdDiff;
   let heldDiffs;
+  // The statuses to answer the next searches with, if any.
+  let searchStatuses;
 
   setup(() => {
     sandbox = sinon.createSandbox();
@@ -80,12 +82,19 @@ suite('<wpt-results> views', () => {
     heldRuns = [];
     holdDiff = false;
     heldDiffs = [];
+    searchStatuses = [];
     sandbox.stub(window, 'fetch').callsFake((input, options) => {
       const url = new URL(input, window.location);
       requests.push({ url, options });
       const json = body => Promise.resolve(new Response(JSON.stringify(body)));
       if (url.hostname === 'storage.googleapis.com') {
         // A run's results for a single test, for <test-file-results>.
+        if (url.pathname.endsWith('/dom/historical.html')) {
+          return json({ status: 'OK', subtests: [{ name: 'failing', status: 'FAIL', message: null }] });
+        }
+        if (url.pathname.endsWith('/Node-isEqualNode.html')) {
+          return json({ status: 'OK', subtests: ['a', 'b', 'c'].map(name => ({ name, status: 'PASS', message: null })) });
+        }
         return json({ status: 'OK', subtests: [{ name: 'subtest', status: 'PASS', message: null }] });
       }
       switch (url.pathname) {
@@ -103,6 +112,9 @@ suite('<wpt-results> views', () => {
           : TEST_RUNS_DATA);
       }
       case '/api/search': {
+        if (searchStatuses.length) {
+          return Promise.resolve(new Response('', { status: searchStatuses.shift() }));
+        }
         const body = JSON.parse(options.body);
         if (searchEmpty) {
           return json({ ...searchResponse(body.run_ids), results: [] });
@@ -592,6 +604,7 @@ suite('<wpt-results> views', () => {
       const el = await createResults('/dom/nodes', 'label=master');
       const labelMap = { '/dom/nodes/Node-cloneNode.html': 'interop-2024' };
       el.labelMap = labelMap;
+      await el.updateComplete;
       assert.strictEqual(el.shadowRoot.querySelector('wpt-metadata').labelMap, labelMap);
     });
 
@@ -626,6 +639,478 @@ suite('<wpt-results> views', () => {
       el.query = 'label=master&product=firefox';
       await waitUntil(() => requestsTo('/api/search').length === 2, 'expected the results to load again');
       assert.deepEqual(el.productSpecs, ['firefox']);
+    });
+  });
+
+  // How the results page behaved as a Polymer element, kept as a Lit element:
+  // what it gives the elements in it, what its parts keep while they're
+  // hidden, and what changes at once.
+  suite('test file results', () => {
+    function fileResults(el) {
+      return el.shadowRoot.querySelector('test-file-results');
+    }
+
+    function storageRequests() {
+      return requests.filter(r => r.url.hostname === 'storage.googleapis.com');
+    }
+
+    async function createTestFile(path = '/dom/nodes/Node-cloneNode.html') {
+      const el = await createResults('/dom/nodes', 'label=master');
+      el.path = path;
+      await waitUntil(() => isShown(fileResults(el)), 'expected the test file results');
+      return el;
+    }
+
+    test('gives the test file results the runs, query, search and triage state', async() => {
+      const el = await createTestFile();
+      const structuredSearch = { exists: [{ pattern: 'cloneNode' }] };
+      const metadataMap = { '/dom/nodes/Node-cloneNode.htmlchrome': { '/': 'https://bug.example/1' } };
+      el.structuredSearch = structuredSearch;
+      el.isTriageMode = true;
+      el.metadataMap = metadataMap;
+      await el.updateComplete;
+      const results = fileResults(el);
+      assert.isTrue(results.testRuns === el.testRuns, 'the same runs');
+      assert.equal(results.path, '/dom/nodes/Node-cloneNode.html');
+      assert.isTrue(results.structuredSearch === structuredSearch, 'the same structured search');
+      assert.deepEqual(results.products.map(p => p.browser_name), el.products.map(p => p.browser_name));
+      assert.isNull(results.diffRun);
+      assert.isTrue(results.isTriageMode);
+      assert.isTrue(results.metadataMap === metadataMap, 'the same metadata');
+    });
+
+    test('gives the test file results the products of a new query', async() => {
+      const el = await createTestFile();
+      el.query = 'label=experimental&product=chrome&product=firefox';
+      await waitUntil(() => el.testRuns.length === 2, 'expected the new runs');
+      await el.updateComplete;
+      assert.deepEqual(fileResults(el).products.map(p => p.browser_name), ['chrome', 'firefox']);
+    });
+
+    test('gives the test file results the diff run', async() => {
+      const el = await createResults('/dom', 'label=master&product=chrome&product=firefox&diff&filter=ADC');
+      await waitUntil(() => el.diffRun, 'expected the diff run');
+      el.path = '/dom/nodes/Node-cloneNode.html';
+      await waitUntil(() => isShown(fileResults(el)), 'expected the test file results');
+      assert.isTrue(fileResults(el).diffRun === el.diffRun, 'the same diff run');
+    });
+
+    test('gets the subtest row count and the subtest names of each test', async() => {
+      const el = await createTestFile();
+      await waitUntil(() => el.subtestRowCount === 1, 'expected one subtest');
+      el.path = '/dom/nodes/Node-isEqualNode.html';
+      await waitUntil(() => el.subtestRowCount === 3, 'expected three subtests');
+      assert.deepEqual(el.subtestNames, ['', 'a', 'b', 'c']);
+    });
+
+    test('keeps the test file results, and their details toggle, while a folder is shown', async() => {
+      const el = await createTestFile();
+      const results = fileResults(el);
+      results.isVerbose = true;
+      el.path = '/dom/nodes';
+      await waitUntil(() => rows(el).length === 2, 'expected the folder');
+      assert.isFalse(isShown(fileResults(el)));
+      el.path = '/dom/nodes/Node-isEqualNode.html';
+      await waitUntil(() => isShown(fileResults(el)), 'expected the test file results');
+      assert.isTrue(fileResults(el) === results, 'expected the same element');
+      assert.isTrue(fileResults(el).isVerbose);
+      assert.equal(fileResults(el).path, '/dom/nodes/Node-isEqualNode.html');
+      await waitUntil(() => el.subtestRowCount === 3, 'expected the results of the new test');
+    });
+
+    test('doesn\'t load a test file\'s results while a folder is shown', async() => {
+      const el = await createTestFile();
+      await waitUntil(() => el.subtestRowCount === 1, 'expected the results');
+      el.path = '/dom/nodes';
+      await waitUntil(() => rows(el).length === 2, 'expected the folder');
+      const before = storageRequests().length;
+      el.path = '/dom';
+      await waitUntil(() => rows(el).length === 2 && rowPaths(el).includes('/dom/historical.html'), 'expected the folder');
+      await new Promise(resolve => setTimeout(resolve, 50));
+      assert.lengthOf(storageRequests(), before);
+      el.path = '/dom/historical.html';
+      await waitUntil(() => storageRequests().length > before, 'expected the test\'s results to load');
+      assert.isTrue(storageRequests().slice(before).every(r => r.url.pathname.endsWith('/dom/historical.html')));
+    });
+
+    test('keeps the history timeline while a folder is shown', async() => {
+      const el = await createTestFile();
+      el.shadowRoot.querySelector('#show-history').click();
+      await waitUntil(() => isShown(el.shadowRoot.querySelector('test-results-history-timeline')), 'expected the timeline');
+      const timeline = el.shadowRoot.querySelector('test-results-history-timeline');
+      el.path = '/dom/nodes';
+      await waitUntil(() => rows(el).length === 2, 'expected the folder');
+      el.path = '/dom/nodes/Node-isEqualNode.html';
+      await waitUntil(() => isShown(el.shadowRoot.querySelector('#show-history')), 'expected the button');
+      el.shadowRoot.querySelector('#show-history').click();
+      await waitUntil(() => isShown(el.shadowRoot.querySelector('test-results-history-timeline')), 'expected the timeline');
+      assert.isTrue(el.shadowRoot.querySelector('test-results-history-timeline') === timeline, 'expected the same timeline');
+      assert.equal(timeline.path, '/dom/nodes/Node-isEqualNode.html');
+    });
+
+    test('shows the test file\'s triage toast again after a folder', async() => {
+      const el = await createTestFile('/dom/historical.html');
+      el.isTriageMode = true;
+      const table = () => fileResults(el).shadowRoot.querySelector('test-file-results-table');
+      const toast = () => table().shadowRoot.querySelector('#selected-toast');
+      await waitUntil(() => toast() && toast().matches(':popover-open'), 'expected the table\'s triage toast');
+      el.path = '/dom';
+      await waitUntil(() => rows(el).length === 2, 'expected the folder');
+      el.path = '/dom/historical.html';
+      await waitUntil(() => isShown(fileResults(el)), 'expected the test file results');
+      await waitUntil(() => toast().matches(':popover-open'), 'expected the table\'s triage toast again');
+      const failing = () => [...table().shadowRoot.querySelectorAll('tbody tr')]
+        .find(tr => text(tr.querySelector('td')) === 'failing');
+      await waitUntil(() => failing(), 'expected the failing subtest');
+      failing().querySelectorAll('td')[1].click();
+      await waitUntil(() => text(toast().querySelector('span')) === '1 test selected', 'expected the selection');
+      assert.isTrue(toast().matches(':popover-open'));
+    });
+
+    test('keeps its own triage toast, not the test file\'s, after selecting in a folder', async() => {
+      const el = await createTestFile('/dom/historical.html');
+      el.isTriageMode = true;
+      const tableToast = () => fileResults(el).shadowRoot.querySelector('test-file-results-table')
+        .shadowRoot.querySelector('#selected-toast');
+      const toast = el.shadowRoot.querySelector('#selected-toast');
+      await waitUntil(() => tableToast() && tableToast().matches(':popover-open'), 'expected the table\'s triage toast');
+      el.path = '/dom';
+      await waitUntil(() => rows(el).length === 2, 'expected the folder');
+      row(el, '/dom/historical.html').querySelectorAll('td.numbers')[1].click();
+      await waitUntil(() => toast.matches(':popover-open'), 'expected the triage toast');
+      el.path = '/dom/historical.html';
+      await waitUntil(() => isShown(fileResults(el)), 'expected the test file results');
+      await new Promise(resolve => setTimeout(resolve, 100));
+      assert.isTrue(toast.opened);
+      assert.isTrue(toast.matches(':popover-open'));
+      assert.equal(text(toast.querySelector('span')), 'Select some cells to triage');
+      assert.isFalse(tableToast().opened);
+    });
+
+    test('doesn\'t show its triage toast on a test file', async() => {
+      const el = await createTestFile();
+      el.isTriageMode = true;
+      await nextFrame();
+      assert.isFalse(el.shadowRoot.querySelector('#selected-toast').opened);
+    });
+
+    test('shows the history of another test when asked again', async() => {
+      const el = await createTestFile();
+      el.shadowRoot.querySelector('#show-history').click();
+      await waitUntil(() => isShown(el.shadowRoot.querySelector('test-results-history-timeline')), 'expected the timeline');
+      const timeline = el.shadowRoot.querySelector('test-results-history-timeline');
+      await waitUntil(() => requestsTo('/api/history').length, 'expected the history request');
+      el.path = '/dom/nodes/Node-isEqualNode.html';
+      await waitUntil(() => isShown(el.shadowRoot.querySelector('#show-history')), 'expected the button');
+      await new Promise(resolve => setTimeout(resolve, 50));
+      const historyTests = () => requestsTo('/api/history').map(r => JSON.parse(r.options.body).test_name);
+      el.shadowRoot.querySelector('#show-history').click();
+      await waitUntil(() => isShown(el.shadowRoot.querySelector('test-results-history-timeline')), 'expected the timeline');
+      assert.isTrue(el.shadowRoot.querySelector('test-results-history-timeline') === timeline, 'expected the same timeline');
+      assert.equal(timeline.path, '/dom/nodes/Node-isEqualNode.html');
+      assert.isTrue(timeline.showTestHistory);
+      await waitUntil(() => el.subtestNames.length === 4, 'expected the subtest names of the new test');
+      await el.updateComplete;
+      assert.isTrue(timeline.subtestNames === el.subtestNames, 'expected the subtest names');
+      await waitUntil(() => historyTests().includes('/dom/nodes/Node-isEqualNode.html'), 'expected the new test\'s history');
+    });
+  });
+
+  suite('table rows', () => {
+    test('are grey every other row, from the second one', async() => {
+      // The totals row is grey when there is an even number of rows.
+      for (const [path, totalsGrey] of [['/', false], ['/dom', true]]) {
+        const el = await createResults(path, 'label=master');
+        el.style.setProperty('--wpt-grey-200', 'rgb(1, 2, 3)');
+        const background = tr => getComputedStyle(tr).backgroundColor;
+        const grey = 'rgb(1, 2, 3)';
+        const none = 'rgba(0, 0, 0, 0)';
+        assert.deepEqual(rows(el).map(background), rows(el).map((_, i) => i % 2 ? grey : none), path);
+        assert.equal(background(table(el).querySelector('tr.totals-row')), totalsGrey ? grey : none, path);
+        assert.equal(background(table(el).querySelector('tr.sort-col')), none, path);
+        assert.equal(background(table(el).querySelector('thead tr')), none, path);
+      }
+    });
+
+    test('aren\'t made again when cells are selected or while loading', async() => {
+      const el = await createResults('/dom/nodes', 'label=master');
+      el.isTriageMode = true;
+      await nextFrame();
+      const testResultClass = sandbox.spy(el, 'testResultClass');
+      const getNodeResult = sandbox.spy(el, 'getNodeResult');
+      row(el, '/dom/nodes/Node-cloneNode.html').querySelectorAll('td.numbers')[0].click();
+      await nextFrame();
+      assert.equal(text(el.shadowRoot.querySelector('#selected-toast span')), '1 test selected');
+      assert.isTrue(el.shadowRoot.querySelector('#selected-toast wpt-button').raised);
+      await el.load(Promise.resolve());
+      await nextFrame();
+      assert.isFalse(testResultClass.called);
+      assert.isFalse(getNodeResult.called);
+    });
+
+    test('follow the runs', async() => {
+      const el = await createResults('/dom/nodes', 'label=master');
+      el.testRuns = el.testRuns.slice(0, 2);
+      await nextFrame();
+      assert.deepEqual(cells(row(el, '/dom/nodes/Node-cloneNode.html')), ['3 / 4', '4 / 4']);
+      assert.lengthOf(table(el).querySelectorAll('thead test-run'), 2);
+    });
+
+    test('follow the diff run', async() => {
+      const el = await createResults('/dom/nodes', 'label=master');
+      el.diffRun = { revision: 'diff', browser_name: 'diff' };
+      await nextFrame();
+      const tr = row(el, '/dom/nodes/Node-cloneNode.html');
+      // (Polymer hid the cells' text for no diff run, rather than remove it.)
+      assert.deepEqual([...tr.querySelectorAll('td.numbers')].map(td => td.innerText.replace(/\s+/g, ' ').trim()),
+        ['3 / 4', '4 / 4', '2 / 4', '0 / 4', '']);
+      assert.equal(tr.querySelectorAll('td.numbers')[4].className.trim(), 'numbers none');
+      assert.deepEqual([...table(el).querySelectorAll('thead test-run')].map(r => r.testRun.browser_name),
+        ['chrome', 'edge', 'firefox', 'safari', 'diff']);
+      assert.isNull(totals(el));
+    });
+
+    test('link with a query that only has a view', async() => {
+      const el = await createResults('/dom/nodes', 'label=master');
+      el.query = 'view=test';
+      await nextFrame();
+      const link = row(el, '/dom/nodes/Node-cloneNode.html').querySelector('path-part').shadowRoot.querySelector('a');
+      assert.equal(new URL(link.href).search, '?view=test');
+      assert.lengthOf(requestsTo('/api/search'), 1);
+    });
+
+    test('link with a new query that only has the same view', async() => {
+      const el = await createResults('/dom/nodes', 'label=master&view=test');
+      el.query = 'view=test';
+      await nextFrame();
+      const link = row(el, '/dom/nodes/Node-cloneNode.html').querySelector('path-part').shadowRoot.querySelector('a');
+      assert.equal(new URL(link.href).search, '?view=test');
+      assert.lengthOf(requestsTo('/api/search'), 1);
+    });
+
+    test('link folders to their bugs and show their labels, except at the root', async() => {
+      const metadataMap = { '/dom/nodes/*': { '/': 'https://bug.example/nodes' }, '/dom/*': { '/': 'https://bug.example/dom' } };
+      const labelMap = { '/dom/nodes/*': 'interop-2024' };
+      const el = await createResults('/dom', 'label=master');
+      el.metadataMap = metadataMap;
+      el.labelMap = labelMap;
+      await nextFrame();
+      const firstCell = tr => tr.querySelector('td');
+      const links = tr => [...firstCell(tr).querySelectorAll('a')].filter(isShown).map(a => a.getAttribute('href'));
+      assert.deepEqual(links(row(el, '/dom/nodes')), ['https://bug.example/nodes']);
+      assert.deepEqual(links(row(el, '/dom/historical.html')), []);
+      assert.equal(firstCell(row(el, '/dom/nodes')).querySelector('wpt-icon[icon="label"]').title, 'label: interop-2024');
+
+      const root = await createResults('/', 'label=master');
+      root.metadataMap = metadataMap;
+      await nextFrame();
+      assert.deepEqual([...table(root).querySelectorAll('td a')].filter(isShown), []);
+    });
+  });
+
+  suite('triage', () => {
+    function toast(el) {
+      return el.shadowRoot.querySelector('#selected-toast');
+    }
+
+    function hover(td) {
+      td.dispatchEvent(new MouseEvent('mouseover', { bubbles: true }));
+      return td.hasAttribute('triage');
+    }
+
+    test('marks the cells that can be triaged when they\'re hovered', async() => {
+      const el = await createResults('/dom', 'label=master');
+      assert.isFalse(hover(row(el, '/dom/historical.html').querySelectorAll('td.numbers')[2]));
+      el.isTriageMode = true;
+      await nextFrame();
+      const historical = row(el, '/dom/historical.html');
+      assert.isTrue(hover(historical.querySelectorAll('td.numbers')[2]), 'a failing result');
+      assert.isFalse(hover(historical.querySelectorAll('td.numbers')[0]), 'a passing result');
+      assert.isTrue(hover(historical.querySelector('td')), 'a test file');
+      assert.isFalse(hover(row(el, '/dom/nodes').querySelector('td')), 'a folder');
+      // A cell that can't be triaged any more isn't marked.
+      el.isTriageMode = false;
+      await nextFrame();
+      assert.isFalse(hover(historical.querySelectorAll('td.numbers')[2]));
+    });
+
+    test('doesn\'t select a folder from its name', async() => {
+      const el = await createResults('/dom', 'label=master');
+      el.isTriageMode = true;
+      await nextFrame();
+      row(el, '/dom/nodes').querySelector('td').click();
+      assert.deepEqual(el.selectedMetadata, []);
+    });
+
+    test('unselects the cells when the triage dialog is closed', async() => {
+      const el = await createResults('/dom/nodes', 'label=master');
+      el.isTriageMode = true;
+      await nextFrame();
+      const cell = row(el, '/dom/nodes/Node-cloneNode.html').querySelectorAll('td.numbers')[0];
+      cell.click();
+      assert.isTrue(cell.hasAttribute('selected'));
+      el.shadowRoot.querySelector('wpt-amend-metadata').close();
+      assert.deepEqual(el.selectedMetadata, []);
+      await nextFrame();
+      assert.isFalse(cell.hasAttribute('selected'));
+      assert.lengthOf(el.selectedCells, 0);
+    });
+
+    test('unselects the cells for another path', async() => {
+      const el = await createResults('/dom/nodes', 'label=master');
+      el.isTriageMode = true;
+      await nextFrame();
+      const cell = row(el, '/dom/nodes/Node-cloneNode.html').querySelectorAll('td.numbers')[0];
+      cell.click();
+      el.path = '/dom';
+      await nextFrame();
+      assert.deepEqual(el.selectedMetadata, []);
+      assert.isFalse(cell.hasAttribute('selected'));
+      assert.isTrue(toast(el).opened);
+      assert.equal(text(toast(el).querySelector('span')), 'Select some cells to triage');
+    });
+
+    test('can start in triage mode', async() => {
+      window.history.replaceState(null, '', '/results/dom?label=master');
+      const el = document.createElement('wpt-results');
+      el.path = '/dom';
+      el.isTriageMode = true;
+      document.body.appendChild(el);
+      try {
+        await waitUntil(() => toast(el) && toast(el).opened, 'expected the triage toast');
+        assert.equal(text(toast(el).querySelector('span')), 'Select some cells to triage');
+      } finally {
+        el.remove();
+      }
+    });
+
+    test('gives wpt-metadata the products, path and search results', async() => {
+      const el = await createResults('/dom/nodes', 'label=master');
+      const metadata = el.shadowRoot.querySelector('wpt-metadata');
+      assert.isTrue(metadata.products === el.displayedProducts, 'the same products');
+      assert.deepEqual(metadata.products.map(p => p.browser_name), ['chrome', 'edge', 'firefox', 'safari']);
+      assert.equal(metadata.path, '/dom/nodes');
+      assert.isTrue(metadata.searchResults === el.searchResults, 'the same search results');
+      el.path = '/dom';
+      await el.updateComplete;
+      assert.equal(metadata.path, '/dom');
+      assert.equal(el.shadowRoot.querySelector('wpt-amend-metadata').path, '/dom');
+    });
+
+    test('loads the triaged metadata again when told', async() => {
+      const el = await createResults('/dom/nodes', 'label=master');
+      const metadata = el.shadowRoot.querySelector('wpt-metadata');
+      const before = metadata.triageNotifier;
+      el.dispatchEvent(new CustomEvent('triagemetadata'));
+      assert.equal(el.triageNotifier, !before);
+      await el.updateComplete;
+      assert.equal(metadata.triageNotifier, !before);
+      // Removed from the page, it stops listening.
+      el.remove();
+      el.dispatchEvent(new CustomEvent('triagemetadata'));
+      assert.equal(el.triageNotifier, !before);
+    });
+  });
+
+  suite('changes at once', () => {
+    test('resets the sorting and hides the history for another path', async() => {
+      const el = await createResults('/dom', 'label=master');
+      sortButtons(el)[0].click();
+      sortButtons(el)[2].click();
+      el.showHistory = true;
+      el.path = '/dom/nodes';
+      assert.isFalse(el.isPathSorted);
+      assert.deepEqual(el.sortCol, [false, false, false, false]);
+      assert.isFalse(el.showHistory);
+      assert.deepEqual(el.displayedNodes.map(n => n.path),
+        ['/dom/nodes/Node-cloneNode.html', '/dom/nodes/Node-isEqualNode.html']);
+    });
+
+    test('lists the paths of new search results', async() => {
+      const el = await createResults('/dom', 'label=master');
+      el.searchResults = el.searchResults.slice(0, 1);
+      assert.deepEqual([...el.testPaths], ['/dom/historical.html']);
+    });
+
+    test('tells its parent about path changes', async() => {
+      const el = await createResults('/dom', 'label=master');
+      const paths = [];
+      el.addEventListener('path-changed', e => paths.push(e.detail.value));
+      el.path = '/dom/historical.html';
+      el.moveToNext();
+      await waitUntil(() => paths.length, 'expected path-changed');
+      assert.equal(paths[paths.length - 1], '/dom/nodes/Node-cloneNode.html');
+    });
+
+    test('tells its parent about new search results and test paths', async() => {
+      const el = await createResults('/dom', 'label=master');
+      const events = [];
+      el.addEventListener('search-results-changed', e => events.push(['searchResults', e.detail.value]));
+      el.addEventListener('test-paths-changed', e => events.push(['testPaths', e.detail.value]));
+      const searchResults = el.searchResults.slice(0, 1);
+      el.searchResults = searchResults;
+      await waitUntil(() => events.length === 2, 'expected two events');
+      const value = name => events.find(([n]) => n === name)[1];
+      assert.isTrue(value('searchResults') === searchResults, 'the same search results');
+      assert.isTrue(value('testPaths') === el.testPaths, 'the same test paths');
+    });
+
+    function sortButtons(el) {
+      return [...table(el).querySelectorAll('tr.sort-col wpt-icon-button')];
+    }
+  });
+
+  suite('toasts', () => {
+    test('doesn\'t warn about the diff again once the warning was closed', async() => {
+      const el = await createResults('/dom', 'label=master&diff&filter=ADC');
+      await waitUntil(() => el.shadowRoot.querySelector('#diffInvalid'), 'expected the warning');
+      const warning = el.shadowRoot.querySelector('#diffInvalid');
+      warning.querySelector('wpt-button').click();
+      assert.isFalse(warning.opened);
+      el.query = 'label=master&product=chrome&product=firefox&diff&filter=ADC';
+      await waitUntil(() => el.testRuns.length === 2 && !isShown(el.shadowRoot.querySelector('#diffInvalid')),
+        'expected no warning for two runs');
+      el.query = 'label=master&diff&filter=ADC';
+      await waitUntil(() => el.testRuns.length === 4 && el.searchResults.length, 'expected four runs');
+      await nextFrame();
+      assert.isTrue(el.shadowRoot.querySelector('#diffInvalid') === warning, 'expected the same warning');
+      assert.isFalse(warning.opened);
+    });
+
+    test('warns about the diff again for more runs', async() => {
+      const el = await createResults('/dom', 'label=master&diff&filter=ADC');
+      const warning = () => el.shadowRoot.querySelector('#diffInvalid');
+      await waitUntil(() => warning() && warning().matches(':popover-open'), 'expected the warning');
+      el.query = 'label=master&product=chrome&product=firefox&diff&filter=ADC';
+      await waitUntil(() => el.testRuns.length === 2 && !isShown(warning()), 'expected no warning for two runs');
+      el.query = 'label=master&diff&filter=ADC';
+      await waitUntil(() => el.testRuns.length === 4 && el.searchResults.length, 'expected four runs');
+      await waitUntil(() => warning() && warning().matches(':popover-open'), 'expected the warning again');
+    });
+
+    test('warns about a diff of more runs after a diff of two runs', async() => {
+      const el = await createResults('/dom', 'label=master&product=chrome&product=firefox&diff&filter=ADC');
+      const warning = () => el.shadowRoot.querySelector('#diffInvalid');
+      await waitUntil(() => el.diffResults, 'expected the diff');
+      await waitUntil(() => !isShown(warning()), 'expected no warning for two runs');
+      el.query = 'label=master&diff&filter=ADC';
+      await waitUntil(() => el.testRuns.length === 4 && el.searchResults.length, 'expected four runs');
+      await waitUntil(() => warning() && warning().matches(':popover-open'), 'expected the warning');
+    });
+
+    test('says when the runs are being loaded into the cache', async() => {
+      // The first search is answered with 422, and tried again (here without
+      // waiting 5 seconds).
+      const originalSetTimeout = window.setTimeout;
+      sandbox.stub(window, 'setTimeout').callsFake((fn, ms, ...args) => originalSetTimeout(fn, ms === 5000 ? 0 : ms, ...args));
+      searchStatuses = [422];
+      window.history.replaceState(null, '', '/results/dom?label=master');
+      const el = await fixture(html`<wpt-results .path=${'/dom'}></wpt-results>`);
+      const open = sandbox.spy(el.shadowRoot.querySelector('#runsNotInCache'), 'open');
+      el.query = 'label=master';
+      await waitUntil(() => el.searchResults.length && rows(el).length, 'expected the results after trying again');
+      assert.isTrue(open.calledOnce);
+      assert.lengthOf(requestsTo('/api/search'), 2);
     });
   });
 });

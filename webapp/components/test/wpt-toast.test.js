@@ -189,6 +189,86 @@ suite('<wpt-toast>', () => {
     });
   });
 
+  suite('removed and put back', () => {
+    test('opens again, and starts the time again, if it was open', async() => {
+      fakeTimers();
+      const toast = await fixture(html`<wpt-toast duration="1000"></wpt-toast>`);
+      const parent = toast.parentNode;
+      toast.show();
+      await toast.updateComplete;
+      clock.tick(800);
+      toast.remove();
+      assert.isFalse(isOpen(toast));
+      parent.appendChild(toast);
+      await toast.updateComplete;
+      assert.isTrue(toast.opened);
+      assert.isTrue(isOpen(toast));
+      clock.tick(800);
+      await toast.updateComplete;
+      assert.isTrue(isOpen(toast), 'the time started again');
+      clock.tick(200);
+      await toast.updateComplete;
+      assert.isFalse(toast.opened);
+      assert.isFalse(isOpen(toast));
+    });
+
+    test('stays closed if it was closed', async() => {
+      const toast = await fixture(html`<wpt-toast duration="0"></wpt-toast>`);
+      const parent = toast.parentNode;
+      toast.show();
+      await toast.updateComplete;
+      toast.close();
+      await toast.updateComplete;
+      toast.remove();
+      parent.appendChild(toast);
+      await toast.updateComplete;
+      assert.isFalse(toast.opened);
+      assert.isFalse(isOpen(toast));
+    });
+
+    test('stays closed if another toast opened meanwhile', async() => {
+      const el = await fixture(html`
+        <div>
+          <wpt-toast id="first" duration="0"></wpt-toast>
+          <wpt-toast id="second" duration="0"></wpt-toast>
+        </div>`);
+      const [first, second] = el.querySelectorAll('wpt-toast');
+      first.show();
+      await first.updateComplete;
+      first.remove();
+      second.show();
+      await second.updateComplete;
+      await first.updateComplete;
+      assert.isFalse(first.opened);
+      el.appendChild(first);
+      await first.updateComplete;
+      assert.isFalse(first.opened);
+      assert.isFalse(isOpen(first));
+      assert.isTrue(isOpen(second));
+    });
+
+    test('is still the open toast once it\'s put back', async() => {
+      const el = await fixture(html`
+        <div>
+          <wpt-toast id="first" duration="0"></wpt-toast>
+          <wpt-toast id="second" duration="0"></wpt-toast>
+        </div>`);
+      const [first, second] = el.querySelectorAll('wpt-toast');
+      first.show();
+      await first.updateComplete;
+      first.remove();
+      el.appendChild(first);
+      await first.updateComplete;
+      assert.isTrue(isOpen(first));
+      second.show();
+      await second.updateComplete;
+      await first.updateComplete;
+      assert.isFalse(first.opened);
+      assert.isFalse(isOpen(first));
+      assert.isTrue(isOpen(second));
+    });
+  });
+
   suite('with other toasts', () => {
     test('closes the open toast when another opens', async() => {
       const el = await fixture(html`

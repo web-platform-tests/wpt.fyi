@@ -116,14 +116,20 @@ class WptToast extends LitElement {
     super.connectedCallback();
     this.setAttribute('popover', 'manual');
     document.addEventListener('keydown', this._onKeyDown);
+    // Removing an open popover hides it. Like paper-toast, a toast that is
+    // still open when it's put back in the page opens again (and starts the
+    // time to close again).
+    if (this.hasUpdated && this.opened) {
+      this.requestUpdate('opened', false);
+    }
   }
 
   disconnectedCallback() {
     document.removeEventListener('keydown', this._onKeyDown);
     this._cancelAutoClose();
-    if (currentToast === this) {
-      currentToast = null;
-    }
+    // Like paper-toast, an open toast that is removed is still the open one:
+    // another toast that opens closes it, and it stays closed when it's put
+    // back in the page.
     super.disconnectedCallback();
   }
 
