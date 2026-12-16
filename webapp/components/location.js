@@ -65,8 +65,11 @@ function buildUrl({ path, query, hash }) {
   if (hash) {
     url += `#${window.encodeURI(hash)}`;
   }
-  // A full URL, in case the page has a base URL.
-  return new URL(url, window.location.origin).href;
+  // A full URL, in case the page has a base URL. It's built from the origin
+  // as a string, so that a path starting with '//' isn't read as another
+  // host.
+  const absolutePath = url === '' || /^[/?#]/.test(url) ? url : `/${url}`;
+  return new URL(`${window.location.origin}${absolutePath}`).href;
 }
 
 /**
@@ -75,7 +78,8 @@ function buildUrl({ path, query, hash }) {
  * - path (decoded), query (as in the URL, without '?') and hash (decoded)
  *   follow the URL. With the Navigation API, they follow every same-document
  *   URL change (currententrychange), including history.pushState() by other
- *   code; without it, they follow back/forward (popstate);
+ *   code; without it, they follow back/forward and fragment changes
+ *   (popstate and hashchange);
  * - setting them writes the URL with history.pushState(), or replaceState()
  *   within dwellTime ms of the previous write and in the first 200ms after
  *   connecting (for redirects), so that quick successive changes make one
@@ -173,6 +177,7 @@ class LocationController {
       this._navigation.addEventListener('currententrychange', this._sync);
     } else {
       window.addEventListener('popstate', this._sync);
+      window.addEventListener('hashchange', this._sync);
     }
     this._connected = true;
     this._replaceUntil = window.performance.now() + 200;
@@ -185,6 +190,7 @@ class LocationController {
       this._navigation.removeEventListener('currententrychange', this._sync);
     } else {
       window.removeEventListener('popstate', this._sync);
+      window.removeEventListener('hashchange', this._sync);
     }
     this._connected = false;
   }
@@ -241,7 +247,8 @@ class LocationController {
         // Already same-document: fragment changes, history.pushState(), and
         // back/forward between entries of this page.
         || event.destination.sameDocument
-        || event.navigationType === 'reload'
+        // Not reloads, nor traversals to other documents.
+        || (event.navigationType !== 'push' && event.navigationType !== 'replace')
         || event.downloadRequest !== null
         || event.formData) {
       return;

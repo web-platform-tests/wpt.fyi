@@ -355,6 +355,25 @@ suite('LocationController', () => {
       assert.equal(await renders(), 0);
     });
 
+    test('writes paths starting with // on this origin', async() => {
+      await open('/');
+      advance(300);
+      el.location.subroutePath = '/dom/';
+      assert.equal(joinPageRoute('/', '/dom/'), '//dom/');
+      assert.equal(window.location.href, `${window.location.origin}//dom/`);
+      assert.equal(el.location.path, '//dom/');
+      advance(3000);
+      el.location.path = 'results/css/';
+      assert.equal(window.location.href, `${window.location.origin}/results/css/`);
+
+      setUrl(`${window.location.origin}//results/dom/`);
+      advance(3000);
+      el.location.query = 'q=x';
+      assert.equal(window.location.href, `${window.location.origin}//results/dom/?q=x`);
+      assert.deepEqual(stateOf(el.location), { path: '//results/dom/', query: 'q=x', hash: '' });
+      assert.deepEqual(log, [['push', '//dom/'], ['push', '/results/css/'], ['push', '//results/dom/?q=x']]);
+    });
+
     test('writes nothing while disconnected', async() => {
       await open('/results/');
       el.remove();
@@ -554,6 +573,7 @@ suite('LocationController', () => {
         assert.deepEqual(dispatch({}), handled);
         assert.deepEqual(dispatch({ navigationType: 'replace' }), handled);
         assert.deepEqual(dispatch({ navigationType: 'reload' }), []);
+        assert.deepEqual(dispatch({ navigationType: 'traverse' }), [], 'a traversal to another document');
         assert.deepEqual(dispatch({ canIntercept: false }), []);
         assert.deepEqual(dispatch({ destination: { url: `${origin}/results/#x`, sameDocument: true } }), []);
         assert.deepEqual(dispatch({ downloadRequest: '' }), []);
@@ -689,6 +709,15 @@ suite('LocationController', () => {
       assert.equal(el.location.query, 'label=a&view=test');
     });
 
+    test('follows fragment changes', async() => {
+      await open('/results/', FALLBACK);
+      const hashchange = new Promise(resolve => window.addEventListener('hashchange', resolve, { once: true }));
+      window.location.hash = 'y';
+      await hashchange;
+      assert.equal(el.location.hash, 'y');
+      assert.equal(await renders(), 1);
+    });
+
     test('leaves links to the browser', async() => {
       await open('/results/', FALLBACK);
       await click(addLink({ href: '/results/dom/' }));
@@ -705,6 +734,10 @@ suite('LocationController', () => {
       await popstate();
       assert.equal(currentUrl(), '/results/');
       assert.equal(el.location.path, '/results/a/');
+      const hashchange = new Promise(resolve => window.addEventListener('hashchange', resolve, { once: true }));
+      window.location.hash = 'z';
+      await hashchange;
+      assert.equal(el.location.hash, '');
     });
   });
 });
