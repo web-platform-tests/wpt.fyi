@@ -8,8 +8,7 @@ import { assert, fixture, fixtureSync, html, nextFrame, waitUntil } from '@open-
 import sinon from 'sinon';
 // <wpt-404> is only shown inside <wpt-app>, whose module is the page's entry
 // point (templates/index.html). Load it the same way: wpt-app.js imports
-// wpt-404.js. It also loads the iron-icons iconset (through
-// test-runs-query-builder.js), which the test compares the icon with.
+// wpt-404.js.
 import '../../views/wpt-app.js';
 import { TEST_RUNS_DATA } from './util/helpers.js';
 
@@ -45,13 +44,10 @@ suite('<wpt-404>', () => {
       const icon = el.shadowRoot.querySelector('wpt-icon');
       assert.isNotNull(icon);
       assert.equal(icon.getAttribute('icon'), 'error');
-      // The icon is drawn with the same "error" glyph as in the iron-icons
-      // iconset.
+      // The icon is drawn with the Material Design "error" glyph.
       await waitUntil(() => icon.shadowRoot && icon.shadowRoot.querySelector('svg'), 'icon was not drawn');
       const drawn = icon.shadowRoot.querySelector('svg path').getAttribute('d');
-      const glyph = document.querySelector('iron-iconset-svg[name="icons"]')
-        .querySelector('#error path').getAttribute('d');
-      assert.equal(drawn, glyph);
+      assert.equal(drawn, 'M12 2C6.48 2 2 6.48 2 12s4.48 10 10 10 10-4.48 10-10S17.52 2 12 2zm1 15h-2v-2h2v2zm0-4h-2V7h2v6z');
       // The icon is a large 60px square.
       const box = icon.getBoundingClientRect();
       assert.equal(box.width, 60);
