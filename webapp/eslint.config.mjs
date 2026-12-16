@@ -33,7 +33,6 @@ const polymerFiles = [
     "components/test/test-runs-query.test.js",
     "components/test/wpt-amend-metadata.test.js",
     "components/test/wpt-flags.test.js",
-    "components/wpt-insights.js",
 ];
 
 export default [...compat.extends("eslint:recommended"), {

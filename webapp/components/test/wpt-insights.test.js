@@ -4,7 +4,7 @@
  * found in the LICENSE file.
  */
 
-import { assert, fixture, html, waitUntil } from '@open-wc/testing';
+import { assert, fixture, html, nextFrame, waitUntil } from '@open-wc/testing';
 // The /insights page loads only this module (plus the header). It imports
 // everything its cards use: <browser-multi-picker> and <display-logo> come
 // from browser-picker.js.
@@ -122,6 +122,11 @@ suite('wpt-insights.js', () => {
       assert.equal(getComputedStyle(shadow(el).querySelector('wpt-flakes')).display, 'block');
     });
 
+    test('leaves the release regressions card inline', async() => {
+      const el = await fixture(html`<wpt-insights></wpt-insights>`);
+      assert.equal(getComputedStyle(shadow(el).querySelector('wpt-release-regressions')).display, 'inline');
+    });
+
     test('shows each card in a full-width <wpt-card> with a gap above it', async() => {
       const el = await fixture(html`<div style="width: 600px; font-size: 16px"><wpt-insights></wpt-insights></div>`);
       const insights = el.querySelector('wpt-insights');
@@ -223,6 +228,35 @@ suite('wpt-insights.js', () => {
       assert.equal(description(el),
         'Tests that have both passing and non-passing results in the last 10 some_browser runs');
     });
+
+    test('takes the browser from its attribute', async() => {
+      const el = await fixture(html`<wpt-flakes browser="safari"></wpt-flakes>`);
+      await linkParamsAre(el, flakesParams('safari'));
+      assert.equal(el.browser, 'safari');
+      await waitUntil(() => pickerShows(browserPicker(el)) === 'Safari', 'picker shows Safari');
+      assert.equal(description(el),
+        'Tests that have both passing and non-passing results in the last 10 Safari runs');
+    });
+
+    test('updates its computed properties as soon as the browser changes', async() => {
+      const el = await createFlakes();
+      el.browser = 'safari';
+      assert.equal(el.browserDisplayName, 'Safari');
+      assert.equal(el.query, FLAKES_QUERY);
+      assert.deepEqual([...el.url.searchParams], flakesParams('safari'));
+    });
+
+    test('keeps a browser set right after the user picks another', async() => {
+      const el = await createFlakes();
+      choose(browserPicker(el), 'firefox');
+      el.browser = 'safari';
+      await linkParamsAre(el, flakesParams('safari'));
+      await nextFrame();
+      await nextFrame();
+      assert.equal(el.browser, 'safari');
+      assert.equal(browserPicker(el).browser, 'safari');
+      assert.deepEqual(linkTarget(el).params, flakesParams('safari'));
+    });
   });
 
   suite('<wpt-anomalies>', () => {
@@ -258,6 +292,12 @@ suite('wpt-insights.js', () => {
       return `(${browser}:!pass&${browser}:!ok) `
         + others.map(o => `(${o}:pass|${o}:ok)`).join(' ');
     }
+
+    test('starts with Edge, Firefox and Safari as the others, looking for failing tests', () => {
+      const el = document.createElement('wpt-anomalies');
+      assert.deepEqual(el.others, ['edge', 'firefox', 'safari']);
+      assert.equal(el.anomalyType, 'failing');
+    });
 
     test('is titled Anomalies', async() => {
       const el = await createAnomalies();
@@ -359,6 +399,221 @@ suite('wpt-insights.js', () => {
       const otherLabels = ALL_BROWSER_LABELS.filter(b => b !== 'Firefox');
       assert.equal(description(el),
         `Tests that are failing in Firefox, but passing in the other browsers (${otherLabels.join(', ')})`);
+    });
+
+    test('checks every other browser again when the user picks another browser', async() => {
+      const el = await createAnomalies();
+      checkboxes(el).find(c => c.value === 'edge').click();
+      await waitUntil(() => !el.others.includes('edge'), 'edge left out');
+      choose(browserPicker(el), 'firefox');
+      const notFirefox = ALL_BROWSERS.filter(b => b !== 'firefox');
+      await waitUntil(() => JSON.stringify(el.others) === JSON.stringify(notFirefox),
+        'firefox compared with every other browser');
+      assert.deepEqual(checkboxes(el).map(c => [c.value, c.checked]), notFirefox.map(b => [b, true]));
+      assert.equal(linkText(el), failingOnly('firefox', notFirefox));
+    });
+
+    test('keeps unchecked browsers when it renders again for another reason', async() => {
+      const el = await createAnomalies();
+      checkboxes(el).find(c => c.value === 'edge').click();
+      const others = NOT_CHROME.filter(b => b !== 'edge');
+      await waitUntil(() => JSON.stringify(el.others) === JSON.stringify(others), 'edge left out');
+      radio(el, 'passing').click();
+      await waitUntil(() => el.anomalyType === 'passing', 'anomaly type is passing');
+      await nextFrame();
+      await nextFrame();
+      assert.deepEqual(el.others, others);
+      assert.isFalse(checkboxes(el).find(c => c.value === 'edge').checked);
+      assert.notInclude(linkText(el), 'edge');
+    });
+
+    test('keeps the others set right after the browser', async() => {
+      const el = await createAnomalies();
+      el.browser = 'firefox';
+      el.others = ['chrome', 'edge'];
+      const notFirefox = ALL_BROWSERS.filter(b => b !== 'firefox');
+      await waitUntil(() => JSON.stringify(checkboxes(el).map(c => c.value)) === JSON.stringify(notFirefox),
+        'the products other than firefox did not render');
+      await nextFrame();
+      await nextFrame();
+      assert.deepEqual(el.others, ['chrome', 'edge']);
+      assert.deepEqual(checkboxes(el).filter(c => c.checked).map(c => c.value), ['chrome', 'edge']);
+      assert.equal(linkText(el), failingOnly('firefox', ['chrome', 'edge']));
+    });
+
+    test('compares with every other browser when the browser is set right after the others', async() => {
+      const el = await createAnomalies();
+      el.others = ['edge'];
+      el.browser = 'firefox';
+      const notFirefox = ALL_BROWSERS.filter(b => b !== 'firefox');
+      await waitUntil(() => JSON.stringify(el.others) === JSON.stringify(notFirefox),
+        `expected every browser but firefox, got ${JSON.stringify(el.others)}`);
+      await nextFrame();
+      assert.deepEqual(el.others, notFirefox);
+      assert.isTrue(checkboxes(el).every(c => c.checked));
+      assert.equal(linkText(el), failingOnly('firefox', notFirefox));
+    });
+
+    test('compares with every other browser when the same others are set again after the browser', async() => {
+      const el = await createAnomalies();
+      const others = el.others;
+      el.browser = 'firefox';
+      el.others = others;
+      const notFirefox = ALL_BROWSERS.filter(b => b !== 'firefox');
+      await waitUntil(() => JSON.stringify(el.others) === JSON.stringify(notFirefox),
+        `expected every browser but firefox, got ${JSON.stringify(el.others)}`);
+      assert.equal(linkText(el), failingOnly('firefox', notFirefox));
+    });
+
+    test('compares the browser set by the attribute with every other browser', async() => {
+      const el = await fixture(html`<wpt-anomalies browser="firefox"></wpt-anomalies>`);
+      const notFirefox = ALL_BROWSERS.filter(b => b !== 'firefox');
+      await waitUntil(() => JSON.stringify(el.others) === JSON.stringify(notFirefox),
+        `expected every browser but firefox, got ${JSON.stringify(el.others)}`);
+      assert.equal(el.browser, 'firefox');
+      await waitUntil(() => pickerShows(browserPicker(el)) === 'Firefox', 'picker shows Firefox');
+      assert.deepEqual(checkboxes(el).map(c => [c.value, c.checked]), notFirefox.map(b => [b, true]));
+      assert.equal(linkText(el), failingOnly('firefox', notFirefox));
+    });
+
+    test('replaces others given before it first renders with every other browser', async() => {
+      for (const el of [
+        await fixture(html`<wpt-anomalies others='["edge"]'></wpt-anomalies>`),
+        await fixture(html`<wpt-anomalies .others=${['edge']}></wpt-anomalies>`),
+      ]) {
+        await waitUntil(() => JSON.stringify(el.others) === JSON.stringify(NOT_CHROME),
+          `expected every browser but chrome, got ${JSON.stringify(el.others)}`);
+        assert.isTrue(checkboxes(el).every(c => c.checked));
+        assert.equal(linkText(el), failingOnly('chrome', NOT_CHROME));
+      }
+      const el = await fixture(html`<wpt-anomalies others='["edge"]' browser="firefox"></wpt-anomalies>`);
+      const notFirefox = ALL_BROWSERS.filter(b => b !== 'firefox');
+      await waitUntil(() => JSON.stringify(el.others) === JSON.stringify(notFirefox),
+        `expected every browser but firefox, got ${JSON.stringify(el.others)}`);
+    });
+
+    test('takes the anomaly type from its anomaly-type attribute', async() => {
+      const el = await fixture(html`<wpt-anomalies anomaly-type="passing"></wpt-anomalies>`);
+      await waitUntil(() => el.others.length === NOT_CHROME.length, 'others are every other browser');
+      assert.equal(el.anomalyType, 'passing');
+      assert.isTrue(radio(el, 'passing').checked);
+      assert.isFalse(radio(el, 'failing').checked);
+      assert.isTrue(linkText(el).startsWith('(chrome:pass|chrome:ok) '), linkText(el));
+    });
+
+    test('checks the radio button of the anomaly type set by the property', async() => {
+      const el = await createAnomalies();
+      el.anomalyType = 'passing';
+      await waitUntil(() => radio(el, 'passing').checked, 'passing is checked');
+      assert.isFalse(radio(el, 'failing').checked);
+      el.anomalyType = 'failing';
+      await waitUntil(() => radio(el, 'failing').checked, 'failing is checked');
+      assert.isFalse(radio(el, 'passing').checked);
+    });
+
+    test('updates its computed properties as soon as the browser or the others change', async() => {
+      const el = await createAnomalies();
+      el.others = ['edge'];
+      assert.equal(el.othersDisplayNames, 'Edge');
+      assert.equal(el.query, '(chrome:!pass&chrome:!ok) (edge:pass|edge:ok)');
+      assert.deepEqual([...el.url.searchParams],
+        [['labels', 'master'], ['q', el.query], ['products', 'chrome,edge']]);
+      el.browser = 'safari';
+      assert.equal(el.browserDisplayName, 'Safari');
+      assert.equal(el.query, '(safari:!pass&safari:!ok) (edge:pass|edge:ok)');
+      el.anomalyType = 'passing';
+      assert.equal(el.query, '(safari:pass|safari:ok) (edge:!pass&edge:!ok)');
+    });
+
+    test('keeps a browser set right after the user picks another', async() => {
+      const el = await createAnomalies();
+      choose(browserPicker(el), 'firefox');
+      el.browser = 'safari';
+      const notSafari = ALL_BROWSERS.filter(b => b !== 'safari');
+      await waitUntil(() => JSON.stringify(el.others) === JSON.stringify(notSafari),
+        `expected every browser but safari, got ${JSON.stringify(el.others)}`);
+      await nextFrame();
+      await nextFrame();
+      assert.equal(el.browser, 'safari');
+      assert.equal(browserPicker(el).browser, 'safari');
+      assert.deepEqual(el.others, notSafari);
+      assert.equal(linkText(el), failingOnly('safari', notSafari));
+    });
+
+    test('keeps a browser the user unchecks right after another change', async() => {
+      const el = await createAnomalies();
+      el.anomalyType = 'passing';
+      checkboxes(el).find(c => c.value === 'edge').click();
+      const others = NOT_CHROME.filter(b => b !== 'edge');
+      await waitUntil(() => JSON.stringify(el.others) === JSON.stringify(others), 'edge left out');
+      await nextFrame();
+      await nextFrame();
+      assert.deepEqual(el.others, others);
+      assert.isFalse(checkboxes(el).find(c => c.value === 'edge').checked);
+      assert.isTrue(linkText(el).startsWith('(chrome:pass|chrome:ok) '), linkText(el));
+      assert.notInclude(linkText(el), 'edge');
+    });
+
+    test('keeps others set right after the user unchecks a browser', async() => {
+      const el = await createAnomalies();
+      checkboxes(el).find(c => c.value === 'edge').click();
+      el.others = ['chrome_android', 'safari'];
+      await nextFrame();
+      await nextFrame();
+      assert.deepEqual(el.others, ['chrome_android', 'safari']);
+      assert.deepEqual(checkboxes(el).filter(c => c.checked).map(c => c.value), ['chrome_android', 'safari']);
+      assert.equal(linkText(el), failingOnly('chrome', ['chrome_android', 'safari']));
+    });
+
+    test('compares with every other browser when the browser is set right after the user unchecks one', async() => {
+      const el = await createAnomalies();
+      checkboxes(el).find(c => c.value === 'edge').click();
+      el.browser = 'firefox';
+      const notFirefox = ALL_BROWSERS.filter(b => b !== 'firefox');
+      await waitUntil(() => JSON.stringify(el.others) === JSON.stringify(notFirefox),
+        `expected every browser but firefox, got ${JSON.stringify(el.others)}`);
+      await nextFrame();
+      await nextFrame();
+      assert.deepEqual(el.others, notFirefox);
+      assert.isTrue(checkboxes(el).every(c => c.checked));
+    });
+
+    test('passes others down again when set back to the same array before it renders', async() => {
+      const el = await createAnomalies();
+      const others = ['edge', 'safari'];
+      el.others = others;
+      await waitUntil(() => JSON.stringify(checkboxes(el).filter(c => c.checked).map(c => c.value)) === '["edge","safari"]',
+        'only edge and safari checked');
+      // Right after the multi-picker selects every product but firefox, and the
+      // card follows, set others to something else and back.
+      multiPicker(el).addEventListener('selected-changed', () => {
+        el.others = ['safari'];
+        el.others = others;
+      }, { once: true });
+      el.browser = 'firefox';
+      const notFirefox = ALL_BROWSERS.filter(b => b !== 'firefox');
+      await waitUntil(() => JSON.stringify(checkboxes(el).map(c => c.value)) === JSON.stringify(notFirefox),
+        'the products other than firefox did not render');
+      await nextFrame();
+      await nextFrame();
+      assert.isTrue(el.others === others, 'others is the array set last');
+      assert.deepEqual(multiPicker(el).selected, ['edge', 'safari']);
+      assert.deepEqual(checkboxes(el).filter(c => c.checked).map(c => c.value), ['edge', 'safari']);
+      assert.equal(linkText(el), failingOnly('firefox', ['edge', 'safari']));
+    });
+
+    test('keeps the others and browser set in the same tick, right after it renders', async() => {
+      const el = await createAnomalies();
+      el.others = ['edge', 'firefox', 'safari'];
+      await el.updateComplete;
+      el.browser = 'firefox';
+      el.others = ['chrome'];
+      await waitUntil(() => linkText(el) === '(firefox:!pass&firefox:!ok) (chrome:pass|chrome:ok)',
+        `expected firefox compared with chrome, got ${linkText(el)}`);
+      await nextFrame();
+      await nextFrame();
+      assert.deepEqual(el.others, ['chrome']);
+      assert.equal(linkText(el), '(firefox:!pass&firefox:!ok) (chrome:pass|chrome:ok)');
     });
 
     test('follows the browser and others properties', async() => {
@@ -527,6 +782,73 @@ suite('wpt-insights.js', () => {
       assert.equal(pickerShows(channelPicker(el)), 'Experimental');
       assert.equal(description(el),
         'Tests that are passing in the latest stable Safari release, but not passing in the latest experimental run.');
+    });
+
+    test('shows the browser and channel set by the properties on its logos', async() => {
+      const el = await createRegressions();
+      el.channel = 'experimental';
+      await waitUntil(() => logos(el)[0].product.labels[0] === 'experimental', 'experimental logo');
+      assert.deepEqual(logos(el).map(logo => logo.product), [
+        { browser_name: 'chrome', labels: ['experimental'] },
+        { browser_name: 'chrome', labels: ['stable'] },
+      ]);
+      el.browser = 'firefox';
+      await waitUntil(() => logos(el)[1].product.browser_name === 'firefox', 'firefox logos');
+      assert.deepEqual(logos(el).map(logo => logo.product), [
+        { browser_name: 'firefox', labels: ['experimental'] },
+        { browser_name: 'firefox', labels: ['stable'] },
+      ]);
+      assert.equal(channelPicker(el).browser, 'firefox');
+    });
+
+    test('takes the browser and channel from its attributes', async() => {
+      const el = await fixture(html`<wpt-release-regressions browser="firefox" channel="experimental"></wpt-release-regressions>`);
+      await linkParamsAre(el, regressionParams('firefox', 'experimental'));
+      assert.equal(el.browser, 'firefox');
+      assert.equal(el.channel, 'experimental');
+      await waitUntil(() => pickerShows(channelPicker(el)) === 'Experimental', 'channel picker shows Experimental');
+      assert.equal(pickerShows(browserPicker(el)), 'Firefox');
+      assert.equal(description(el),
+        'Tests that are passing in the latest stable Firefox release, but not passing in the latest experimental run.');
+    });
+
+    test('updates its computed properties as soon as the browser or channel change', async() => {
+      const el = await createRegressions();
+      el.channel = 'experimental';
+      assert.deepEqual(el.channelBrowser, { browser_name: 'chrome', labels: ['experimental'] });
+      assert.deepEqual([...el.url.searchParams], regressionParams('chrome', 'experimental'));
+      el.browser = 'safari';
+      assert.equal(el.browserDisplayName, 'Safari');
+      assert.deepEqual(el.channelBrowser, { browser_name: 'safari', labels: ['experimental'] });
+      assert.deepEqual(el.stableBrowser, { browser_name: 'safari', labels: ['stable'] });
+      assert.equal(el.query, REGRESSIONS_QUERY);
+      assert.deepEqual([...el.url.searchParams], regressionParams('safari', 'experimental'));
+    });
+
+    test('keeps a browser and channel set right after the user picks others', async() => {
+      const el = await createRegressions();
+      choose(browserPicker(el), 'firefox');
+      choose(channelPicker(el), 'experimental');
+      el.browser = 'safari';
+      el.channel = 'any';
+      await nextFrame();
+      await nextFrame();
+      await linkParamsAre(el, regressionParams('safari', 'any'));
+      assert.equal(el.browser, 'safari');
+      assert.equal(el.channel, 'any');
+      assert.equal(browserPicker(el).browser, 'safari');
+      assert.equal(channelPicker(el).channel, 'any');
+    });
+
+    test('takes the channel the user picks over the channel it already had', async() => {
+      const el = await createRegressions();
+      choose(channelPicker(el), 'experimental');
+      // Not a change: the card still has the beta channel.
+      el.channel = 'beta';
+      await linkParamsAre(el, regressionParams('chrome', 'experimental'));
+      await nextFrame();
+      assert.equal(el.channel, 'experimental');
+      assert.equal(channelPicker(el).channel, 'experimental');
     });
   });
 });
