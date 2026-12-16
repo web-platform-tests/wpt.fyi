@@ -106,19 +106,28 @@ suite('<interop-dashboard>', () => {
     localStorage.removeItem(MOBILE_FLAG);
   });
 
-  // Creates a dashboard for the year with the given URL query, e.g.
-  // 'stable&feature=interop-2023-grid', and waits until it has rendered.
-  async function createDashboard(year = YEAR, query = '') {
+  // Adds the URL query, e.g. 'stable&feature=interop-2023-grid', to the page's.
+  function addUrlQuery(query) {
     const params = new URLSearchParams(window.location.search);
     for (const [key, value] of new URLSearchParams(query)) {
       params.append(key, value);
     }
     window.history.replaceState(null, '', `${window.location.pathname}?${params}`);
-    const el = await fixture(html`<interop-dashboard year="${year}"></interop-dashboard>`);
-    // The scores are loaded before anything is rendered.
+  }
+
+  // The scores are loaded before anything is rendered.
+  async function waitForScoreTables(el) {
     await waitUntil(
       () => shadow(el) && shadow(el).querySelectorAll('table.score-table tbody tr').length > 0,
       'expected the score tables to render', { timeout: 5000 });
+  }
+
+  // Creates a dashboard for the year with the given URL query, e.g.
+  // 'stable&feature=interop-2023-grid', and waits until it has rendered.
+  async function createDashboard(year = YEAR, query = '') {
+    addUrlQuery(query);
+    const el = await fixture(html`<interop-dashboard year="${year}"></interop-dashboard>`);
+    await waitForScoreTables(el);
     // The sort click handlers are added after the next render.
     await nextFrame();
     await nextFrame();
@@ -728,6 +737,15 @@ suite('<interop-dashboard>', () => {
       const href = interopData['2024'].focus_areas_description;
       assert.isTrue(links.every(link => link.querySelector('a').getAttribute('href') === href));
     });
+
+    test('follows changes to the link', async() => {
+      const el = await createDashboard();
+      el.focusAreasDescriptionLink = 'https://example.com/focus-areas';
+      await el.updateComplete;
+      const links = descriptionLinks(el);
+      assert.deepEqual(links.map(link => link.hidden), [false, true, true, true]);
+      assert.equal(links[0].querySelector('a').getAttribute('href'), 'https://example.com/focus-areas');
+    });
   });
 
   suite('table headers', () => {
@@ -916,6 +934,70 @@ suite('<interop-dashboard>', () => {
   });
 
   suite('URL', () => {
+    // Creates a 2023 dashboard with the URL query, letting setUp() change the
+    // element before it is connected. Returns the element and each
+    // pushState() or replaceState() call made after it was created, with
+    // whether the scores had loaded by then.
+    async function createDashboardSetUpEarly(query, setUp) {
+      addUrlQuery(query);
+      const el = document.createElement('interop-dashboard');
+      const calls = [];
+      for (const method of ['pushState', 'replaceState']) {
+        const original = window.history[method].bind(window.history);
+        sandbox.stub(window.history, method).callsFake((...args) => {
+          calls.push([method, el.scores !== undefined]);
+          return original(...args);
+        });
+      }
+      el.setAttribute('year', YEAR);
+      setUp(el);
+      const container = await fixture(html`<div></div>`);
+      container.append(el);
+      await waitForScoreTables(el);
+      await nextFrame();
+      return { el, calls };
+    }
+
+    test('updates the page\'s history entry once loaded, then adds one for each change', async() => {
+      const { el, calls } = await createDashboardSetUpEarly('feature=interop-2023-grid&foo=bar', () => {});
+      assert.deepEqual(calls, [['replaceState', true]]);
+      assert.equal(urlQuery(), 'feature=interop-2023-grid');
+
+      el.feature = 'interop-2022-subgrid';
+      await nextFrame();
+      el.stable = true;
+      await nextFrame();
+      assert.deepEqual(calls, [['replaceState', true], ['pushState', true], ['pushState', true]]);
+      assert.equal(urlQuery(), 'feature=interop-2022-subgrid&stable');
+    });
+
+    for (const [how, setFeature] of [
+      ['property', el => {
+        el.feature = 'interop-2022-subgrid';
+      }],
+      ['attribute', el => el.setAttribute('feature', 'interop-2022-subgrid')],
+    ]) {
+      test(`leaves the URL alone until loaded when the feature ${how} is set before connecting`, async() => {
+        const { el, calls } = await createDashboardSetUpEarly('feature=interop-2023-grid&stable', setFeature);
+        // load() takes the feature from the URL, and only then is the URL
+        // updated, without adding a history entry.
+        assert.deepEqual(calls, [['replaceState', true]]);
+        assert.equal(el.feature, 'interop-2023-grid');
+        assert.equal(urlQuery(), 'feature=interop-2023-grid&stable');
+      });
+    }
+
+    test('still updates the URL once loaded when the options set before connecting are the URL\'s', async() => {
+      // Loading doesn't change the feature or embedded, but the URL is still
+      // updated to drop the options the dashboard doesn't know.
+      const { calls } = await createDashboardSetUpEarly('feature=interop-2023-grid&embedded&foo=bar', el => {
+        el.feature = 'interop-2023-grid';
+        el.embedded = true;
+      });
+      assert.deepEqual(calls, [['replaceState', true]]);
+      assert.equal(urlQuery(), 'feature=interop-2023-grid&embedded');
+    });
+
     test('adds a history entry when the URL changes, and only then', async() => {
       sandbox.spy(window.history, 'pushState');
       const el = await createDashboard(YEAR, 'embedded');

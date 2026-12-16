@@ -643,6 +643,7 @@ class InteropDashboard extends LitWPTFlags(LitElement) {
     isCurrentYear: { type: Boolean, attribute: 'is-current-year' },
     isMobileScoresView: { type: Boolean, attribute: 'is-mobile-scores-view' },
     isSortedAsc: { type: Boolean, attribute: 'is-sorted-asc' },
+    focusAreasDescriptionLink: { state: true },
   };
 
   #loadStarted = false;
@@ -670,7 +671,14 @@ class InteropDashboard extends LitWPTFlags(LitElement) {
 
   updated(changedProperties) {
     super.updated(changedProperties);
-    if (changedProperties.has('embedded') || changedProperties.has('stable')
+    // Leave the URL alone until load() has read the view from it. The first
+    // update after that always syncs the URL, even if a value set earlier
+    // didn't change while loading.
+    if (!this.#loaded) {
+      return;
+    }
+    if (!this._urlParamsInitialized
+        || changedProperties.has('embedded') || changedProperties.has('stable')
         || changedProperties.has('feature') || changedProperties.has('isMobileScoresView')) {
       this.updateUrlParams(this.embedded, this.stable, this.feature, this.isMobileScoresView);
     }
