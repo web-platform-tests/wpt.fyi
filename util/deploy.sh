@@ -146,4 +146,22 @@ set -e
 
 ${COMMAND} || fatal "Deploy returned non-zero exit code $?"
 
+# Deploying to an existing version doesn't change whether it is serving, so a
+# preview that util/cleanup-versions.sh stopped for being idle would stay
+# stopped (and return 404) after the next push to its branch. Start it again.
+# Releases always deploy to a new version, which starts serving on its own.
+if [[ -z ${RELEASE} ]]
+then
+  SERVICE="$(sed -n 's/^service:[[:space:]]*\([[:alnum:]-]*\).*/\1/p' "${APP_PATH}")"
+  SERVICE="${SERVICE:-default}"
+  SERVING_STATUS="$(gcloud app versions describe --service="${SERVICE}" "${VERSION}" --format='value(servingStatus)')" \
+    || fatal "Could not get the serving status of ${SERVICE} version ${VERSION}"
+  if [[ "${SERVING_STATUS}" == "STOPPED" ]]
+  then
+    info "Starting ${SERVICE} version ${VERSION}, which was stopped..."
+    gcloud app versions start ${QUIET_FLAG} --service="${SERVICE}" "${VERSION}" \
+      || fatal "Could not start ${SERVICE} version ${VERSION}"
+  fi
+fi
+
 exit 0

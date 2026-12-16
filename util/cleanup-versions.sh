@@ -42,8 +42,8 @@ function cleanup() {
 # Previews whose branch still exists keep running, and App Engine bills a
 # running version even when it receives no traffic. Stop (but don't delete)
 # the ones that haven't been deployed for IDLE_CUTOFF. The next push to the
-# branch deploys the preview again, which starts it; to start one without a
-# push, run:
+# branch deploys the preview again, and util/deploy.sh starts it; to start one
+# without a push, run:
 #   gcloud app versions start --project=wptdashboard-staging -s SERVICE VERSION
 IDLE_CUTOFF="-P3D"
 
