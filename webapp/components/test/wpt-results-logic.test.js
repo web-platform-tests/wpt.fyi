@@ -384,6 +384,15 @@ suite('<wpt-results> table logic', () => {
     assert.deepEqual(el.displayedTests, []);
   });
 
+  test('knows whether the path is a folder or a test', () => {
+    el.path = '/';
+    assert.isFalse(el.pathIsASubfolderOrFile);
+    el.path = '/a';
+    assert.isTrue(el.pathIsASubfolderOrFile);
+    el.path = '/a/b.html';
+    assert.isTrue(el.pathIsASubfolderOrFile);
+  });
+
   test('asks for the differences of two runs', () => {
     el.diffFilter = 'AD';
     el.testRuns = Array.from(RUNS);

@@ -670,4 +670,83 @@ suite('<wpt-app> page', () => {
       assert.isFalse(results(el).isTriageMode);
     });
   });
+
+  suite('results', () => {
+    test('gets the search results and the test paths of the results', async() => {
+      const el = await createApp('/results/dom/', HOME);
+      await waitUntil(() => el.searchResults && el.searchResults.length, 'expected search results');
+      assert.isTrue(el.searchResults === results(el).searchResults, 'the same search results');
+      await waitUntil(() => el.testPaths && el.testPaths.size, 'expected test paths');
+      assert.isTrue(el.testPaths === results(el).testPaths, 'the same test paths');
+      assert.deepEqual([...el.testPaths], ['/dom/nodes/Node-cloneNode.html', '/dom/nodes/Node-isEqualNode.html']);
+      assert.isTrue(el.shadowRoot.querySelector('test-search').testPaths === el.testPaths, 'given to the search');
+    });
+
+    test('gets the number of subtests of a test file', async() => {
+      window.fetch.callsFake((input, options) => {
+        const url = new URL(input, window.location);
+        requests.push({ url, options });
+        if (url.hostname === 'storage.googleapis.com') {
+          return json({ status: 'OK', subtests: ['a', 'b', 'c'].map(name => ({ name, status: 'PASS', message: null })) });
+        }
+        switch (url.pathname) {
+        case '/api/runs':
+          return json(TEST_RUNS_DATA);
+        case '/api/search':
+          return json({ runs: TEST_RUNS_DATA, results: SEARCH_RESULTS });
+        default:
+          return Promise.resolve(new Response('', { status: 404 }));
+        }
+      });
+      const el = await createApp('/results/dom/nodes/Node-cloneNode.html?label=master', { labels: ['master'] });
+      await waitUntil(() => el.subtestRowCount === 3, 'expected the number of subtests');
+      assert.equal(results(el).subtestRowCount, 3);
+      await waitUntil(() => el.resultsTotalsRangeMessage.startsWith('Showing 3 subtests from '), 'expected the message');
+    });
+
+    // <wpt-app> binds is-loading="{{resultsLoading}}", but isLoading isn't
+    // notified, so the spinner doesn't follow the results.
+    test('doesn\'t get the loading state of the results', async() => {
+      let answer;
+      window.fetch.callsFake((input, options) => {
+        const url = new URL(input, window.location);
+        requests.push({ url, options });
+        switch (url.pathname) {
+        case '/api/runs':
+          return json(TEST_RUNS_DATA);
+        case '/api/search':
+          return new Promise(resolve => {
+            answer = () => resolve(json({ runs: TEST_RUNS_DATA, results: SEARCH_RESULTS }));
+          });
+        default:
+          return Promise.resolve(new Response('', { status: 404 }));
+        }
+      });
+      const el = await createApp('/results/dom/', HOME);
+      await waitUntil(() => answer, 'expected a search');
+      assert.isTrue(results(el).isLoading);
+      await nextFrame();
+      assert.isUndefined(el.resultsLoading);
+      assert.notOk(el.isLoading);
+      assert.notOk(el.shadowRoot.querySelector('wpt-spinner').active);
+      answer();
+      await waitUntil(() => !results(el).isLoading, 'expected the results to load');
+      await nextFrame();
+      assert.isUndefined(el.resultsLoading);
+    });
+
+    // <wpt-app> gives the results its path one-way, so moving to another test
+    // changes the results, but not the app's path or the URL.
+    test('moves the results to the next test with n', async() => {
+      const el = await createApp('/results/dom/?label=master', { labels: ['master'] });
+      await waitUntil(() => results(el).searchResults.length, 'expected the results');
+      const url = currentUrl();
+      document.body.dispatchEvent(new KeyboardEvent('keydown', { key: 'n', bubbles: true }));
+      assert.equal(results(el).path, '/dom/nodes/Node-cloneNode.html');
+      assert.equal(el.path, '/dom/');
+      await nextFrame();
+      assert.equal(currentUrl(), url);
+      assert.isTrue(isShown(results(el).shadowRoot.querySelector('test-file-results')));
+    });
+  });
 });

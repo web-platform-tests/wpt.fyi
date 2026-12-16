@@ -4,28 +4,27 @@
  * found in the LICENSE file.
  */
 
+import { css, html, nothing } from 'lit';
+import { cache } from 'lit/directives/cache.js';
+import { guard } from 'lit/directives/guard.js';
 import '../components/info-banner.js';
-import { LoadingState } from '../components/loading-state.js';
+import { LitLoadingState } from '../components/loading-state.js';
 import '../components/path.js';
 import '../components/test-file-results.js';
 import '../components/test-results-history-timeline.js';
 import '../components/test-run.js';
-import { TestRunsUIBase } from '../components/test-runs.js';
+import { LitTestRunsUIBase } from '../components/test-runs.js';
 import '../components/test-search.js';
-import { WPTColors } from '../components/wpt-colors.js';
-import { WPTFlags } from '../components/wpt-flags.js';
+import { WPTColors, wptColorsStyles } from '../components/wpt-colors.js';
+import { LitWPTFlags } from '../components/wpt-flags.js';
 import '../components/wpt-permalinks.js';
 import '../components/wpt-metadata.js';
-import { AmendMetadataMixin } from '../components/wpt-amend-metadata.js';
+import { LitAmendMetadataMixin } from '../components/wpt-amend-metadata.js';
 import '../components/wpt-button.js';
-import '../node_modules/@polymer/paper-tabs/paper-tabs.js';
 import '../components/wpt-toast.js';
-import '../node_modules/@polymer/polymer/lib/elements/dom-if.js';
-import '../node_modules/@polymer/polymer/lib/elements/dom-repeat.js';
-import '../node_modules/@polymer/polymer/polymer-element.js';
-import { html } from '../node_modules/@polymer/polymer/polymer-element.js';
-import { PathInfo } from '../components/path.js';
+import { LitPathInfo } from '../components/path.js';
 import { Pluralizer } from '../components/pluralize.js';
+import { PolymerNotify } from '../components/polymer-notify.js';
 import { isViewOnlyQuery } from '../components/query-state.js';
 import {
   PASSING_STATUSES,
@@ -72,10 +71,10 @@ const TEST_TYPES = ['manual', 'reftest', 'testharness', 'visual', 'wdspec', 'tes
 
 export { VIEW_ENUM };
 
-class WPTResults extends AmendMetadataMixin(Pluralizer(WPTColors(WPTFlags(PathInfo(LoadingState(TestRunsUIBase)))))) {
-  static get template() {
-    return html`
-    <style include="wpt-colors">
+class WPTResults extends PolymerNotify(LitAmendMetadataMixin(Pluralizer(WPTColors(LitWPTFlags(LitPathInfo(LitLoadingState(LitTestRunsUIBase))))))) {
+  static styles = [
+    wptColorsStyles,
+    css`
       :host {
         display: block;
         font-size: 15px;
@@ -84,7 +83,11 @@ class WPTResults extends AmendMetadataMixin(Pluralizer(WPTColors(WPTFlags(PathIn
         width: 100%;
         border-collapse: collapse;
       }
-      tr:nth-child(2n), tr.spec {
+      /* Every other row of results is grey, from the second one, as it was
+         when the rows were stamped by Polymer templates (which counted as
+         children of the table body: one between the row of sort buttons and
+         the first row of results, and one before the totals row). */
+      tbody tr:nth-child(2n+1):not(.sort-col):not(.totals-row), tr.totals-row:nth-child(2n), tr.spec {
         background-color: var(--wpt-grey-200);
       }
       tr td {
@@ -186,7 +189,7 @@ class WPTResults extends AmendMetadataMixin(Pluralizer(WPTColors(WPTFlags(PathIn
       .pointer {
         cursor: help;
       }
-      
+
       .channel-area {
         display: flex;
         max-width: fit-content;
@@ -230,283 +233,293 @@ class WPTResults extends AmendMetadataMixin(Pluralizer(WPTColors(WPTFlags(PathIn
         background: var(--wpt-blue-700);
         clip-path: polygon(46% 100%, 0 0, 100% 0);
       }
-    </style>
+    `,
+  ];
 
+  // The parts that were shown by a Polymer dom-if keep their elements (with
+  // their state, e.g. the test file's "Show Details" toggle) while they're
+  // hidden, with cache(), as dom-if did; they get the new values when they're
+  // shown again.
+  render() {
+    return html`
     <wpt-toast id="selected-toast" duration="0">
-      <span>[[triageToastMsg(selectedMetadata.length)]]</span>
-      <wpt-button class="view-triage" on-click="openAmendMetadata" raised="[[hasSelections]]" disabled="[[!hasSelections]]">TRIAGE</wpt-button>
+      <span>${this.triageToastMsg(this.selectedMetadata.length)}</span>
+      <wpt-button class="view-triage" @click=${this.openAmendMetadata} .raised=${this.hasSelections} .disabled=${!this.hasSelections}>TRIAGE</wpt-button>
     </wpt-toast>
 
-    <template is="dom-if" if="[[isInvalidDiffUse(diff, testRuns)]]">
+    ${cache(this.isInvalidDiffUse(this.diff, this.testRuns) ? html`
       <wpt-toast id="diffInvalid" duration="0" text="'diff' was requested, but is only valid when comparing two runs." opened>
-        <wpt-button onclick="[[dismissToast]]" class="yellow-button">Close</wpt-button>
+        <wpt-button @click=${this.dismissToast} class="yellow-button">Close</wpt-button>
       </wpt-toast>
-    </template>
+    ` : nothing)}
 
     <wpt-toast id="runsNotInCache" duration="5000" text="One or more of the runs requested is currently being loaded into the cache. Trying again..."></wpt-toast>
 
-    <template is="dom-if" if="[[resultsLoadFailed]]">
+    ${this.resultsLoadFailed ? html`
       <info-banner type="error">
         Failed to fetch test runs.
       </info-banner>
-    </template>
+    ` : nothing}
 
-    <template is="dom-if" if="[[isInvalidSearch(search, structuredSearch)]]">
+    ${this.isInvalidSearch(this.search, this.structuredSearch) ? html`
       <info-banner type="warning" class="invalid-search">
-        "[[search]]" isn't a valid search query, so it's being matched against
-        test names instead. See the
+        ${`"${this.search}" isn't a valid search query, so it's being matched against
+        test names instead. See the`}
         <a href="https://github.com/web-platform-tests/wpt.fyi/blob/main/api/query/README.md">search documentation</a>
         for the query syntax.
       </info-banner>
-    </template>
+    ` : nothing}
 
-    <template is="dom-if" if="[[testRuns]]">
-      <template is="dom-if" if="{{ pathIsATestFile }}">
-        <test-file-results test-runs="[[testRuns]]"
-                           subtest-row-count={{subtestRowCount}}
-                           path="[[path]]"
-                           structured-search="[[structuredSearch]]"
-                           labels="[[labels]]"
-                           products="[[products]]"
-                           diff-run="[[diffRun]]"
-                           is-triage-mode="[[isTriageMode]]"
-                           metadata-map="[[metadataMap]]">
+    ${cache(this.testRuns ? html`
+      ${cache(this.pathIsATestFile ? html`
+        <test-file-results .testRuns=${this.testRuns}
+                           @subtest-row-count-changed=${this.handleSubtestRowCountChanged}
+                           .path=${this.path}
+                           .structuredSearch=${this.structuredSearch}
+                           .labels=${this.labels}
+                           .products=${this.products}
+                           .diffRun=${this.diffRun}
+                           .isTriageMode=${this.isTriageMode}
+                           .metadataMap=${this.metadataMap}>
         </test-file-results>
-      </template>
-    <template is="dom-if" if="[[shouldDisplayToggle(canViewInteropScores, pathIsATestFile)]]">
+      ` : nothing)}
+    ${this.shouldDisplayToggle(this.canViewInteropScores, this.pathIsATestFile) ? html`
       <div class="channel-area">
-        <wpt-button id="toggleInterop" class\$="[[ interopButtonClass(view) ]]" on-click="clickInterop">Interop View</wpt-button>
-        <wpt-button id="toggleDefault" class\$="[[ defaultButtonClass(view) ]]" on-click="clickDefault">Default View</wpt-button>
+        <wpt-button id="toggleInterop" class=${this.interopButtonClass(this.view)} @click=${this.clickInterop}>Interop View</wpt-button>
+        <wpt-button id="toggleDefault" class=${this.defaultButtonClass(this.view)} @click=${this.clickDefault}>Default View</wpt-button>
       </div>
-    </template>
+    ` : nothing}
 
-      <template is="dom-if" if="{{ !pathIsATestFile }}">
+      ${!this.pathIsATestFile ? html`
         <table>
           <thead>
             <tr>
               <th>Path</th>
-              <template is="dom-repeat" items="[[testRuns]]" as="testRun">
+              ${this.testRuns.map(testRun => html`
                 <!-- Repeats for as many different browser test runs are available -->
-                <th><test-run test-run="[[testRun]]" show-source show-platform></test-run></th>
-              </template>
-              <template is="dom-if" if="[[diffRun]]">
+                <th><test-run .testRun=${testRun} show-source show-platform></test-run></th>
+              `)}
+              ${this.diffRun ? html`
                 <th>
-                  <test-run test-run="[[diffRun]]"></test-run>
-                  <wpt-icon-button icon="filter-list" onclick="[[toggleDiffFilter]]" title="Toggle filtering to only show differences"></wpt-icon-button>
+                  <test-run .testRun=${this.diffRun}></test-run>
+                  <wpt-icon-button icon="filter-list" @click=${this.toggleDiffFilter} title="Toggle filtering to only show differences"></wpt-icon-button>
                 </th>
-              </template>
+              ` : nothing}
             </tr>
           </thead>
 
           <tbody>
-            <template is="dom-if" if="[[displayedNodes]]">
+            ${this.displayedNodes ? html`
               <tr class="sort-col">
                 <td>
-                  <wpt-icon-button class="sort-button" src=[[getSortIcon(isPathSorted)]] onclick="[[sortTestName]]" aria-label="Sort the test name column"></wpt-icon-button>
+                  <wpt-icon-button class="sort-button" .src=${this.getSortIcon(this.isPathSorted)} @click=${this.sortTestName} aria-label="Sort the test name column"></wpt-icon-button>
                 </td>
-                <template is="dom-repeat" items="[[sortCol]]" as="sortItem">
+                ${(this.sortCol || []).map((sortItem, index) => html`
                   <td>
-                    <wpt-icon-button class="sort-button" src=[[getSortIcon(sortItem)]] onclick="[[sortTestResults(index)]]" aria-label="Sort the test result column"></wpt-icon-button>
+                    <wpt-icon-button class="sort-button" .src=${this.getSortIcon(sortItem)} @click=${this.sortTestResults(index)} aria-label="Sort the test result column"></wpt-icon-button>
                   </td>
-                </template>
+                `)}
               </tr>
-            </template>
+            ` : nothing}
 
-            <template is="dom-repeat" items="{{displayedNodes}}" as="node">
-              <tr>
-                <td onclick="[[handleTriageSelect(null, node, testRun)]]" onmouseover="[[handleTriageHover(null, node, testRun)]]">
-                  <path-part
-                      prefix="/results"
-                      path="[[ node.path ]]"
-                      query="{{ query }}"
-                      is-dir="{{ node.isDir }}"
-                      is-triage-mode=[[isTriageMode]]>
-                  </path-part>
-                  <template is="dom-if" if="[[shouldDisplayMetadata(null, node.path, metadataMap)]]">
-                    <a href="[[ getMetadataUrl(null, node.path, metadataMap) ]]" target="_blank"><wpt-icon class="bug" icon="bug-report"></wpt-icon></a>
-                  </template>
-                  <template is="dom-if" if="[[shouldDisplayTestLabel(node.path, labelMap)]]">
-                    <wpt-icon class="bug" icon="label" title="[[getTestLabelTitle(node.path, labelMap)]]"></wpt-icon>
-                  </template>
-                </td>
+            ${guard([this.displayedNodes, this.testRuns, this.diffRun, this.view, this.path, this.query, this.isTriageMode,
+    this.metadataMap, this.labelMap, this.displayedProducts], () => this.renderRows())}
 
-                <template is="dom-repeat" items="[[testRuns]]" as="testRun">
-                  <td class\$="numbers [[ testResultClass(node, index, testRun, 'passes') ]]" onclick="[[handleTriageSelect(index, node, testRun)]]" onmouseover="[[handleTriageHover(index, node, testRun)]]">
-                    <template is="dom-if" if="[[diffRun]]">
-                      <span class\$="passes [[ testResultClass(node, index, testRun, 'passes') ]]">{{ getNodeResultDataByPropertyName(node, index, testRun, 'subtest_passes') }}</span>
-                      /
-                      <span class\$="total [[ testResultClass(node, index, testRun, 'total') ]]">{{ getNodeResultDataByPropertyName(node, index, testRun, 'subtest_total') }}</span>
-                    </template>
-                    <template is="dom-if" if="[[!diffRun]]">
-                      <span class\$="passes [[ testResultClass(node, index, testRun, 'passes') ]]">{{ getNodeResult(node, index) }}</span>
-                      <template is="dom-if" if="[[ shouldDisplayHarnessWarning(node, index) ]]">
-                        <span class="pointer" title\$="Harness [[ getStatusDisplay(node, index) ]]"> ⚠️</span>
-                      </template>
-                    </template>
-                    <template is="dom-if" if="[[shouldDisplayMetadata(index, node.path, metadataMap)]]">
-                      <a href="[[ getMetadataUrl(index, node.path, metadataMap) ]]" target="_blank"><wpt-icon class="bug" icon="bug-report"></wpt-icon></a>
-                    </template>
-                  </td>
-                </template>
-
-                <template is="dom-if" if="[[diffRun]]">
-                  <td class\$="numbers [[ testResultClass(node, index, diffRun, 'passes') ]]">
-                    <template is="dom-if" if="[[node.diff]]">
-                      <span class="delta passes">{{ getNodeResultDataByPropertyName(node, -1, diffRun, 'passes') }}</span>
-                      /
-                      <span class="delta regressions">{{ getNodeResultDataByPropertyName(node, -1, diffRun, 'regressions') }}</span>
-                      /
-                      <span class="delta total">{{ getNodeResultDataByPropertyName(node, -1, diffRun, 'total') }}</span>
-                    </template>
-                  </td>
-                </template>
-              </tr>
-            </template>
-
-            <template is="dom-if" if="[[ shouldDisplayTotals(displayedTotals, diffRun) ]]">
+            ${this.shouldDisplayTotals(this.displayedTotals, this.diffRun) ? html`
               <tr class="totals-row">
                 <td>
-                  <code><strong>[[getTotalText(view, displayedTotals)]]</strong></code>
+                  <code><strong>${this.getTotalText(this.view, this.displayedTotals)}</strong></code>
                 </td>
-                <template is="dom-repeat" items="[[displayedTotals]]" as="columnTotal">
-                  <td class\$="numbers [[ getTotalsClass(columnTotal, view) ]]">
-                    <span class\$="total [[ getTotalsClass(columnTotal, view) ]]">{{ getTotalDisplay(columnTotal, view) }}</span>
+                ${this.displayedTotals.map(columnTotal => html`
+                  <td class="numbers ${this.getTotalsClass(columnTotal, this.view)}">
+                    <span class="total ${this.getTotalsClass(columnTotal, this.view)}">${this.getTotalDisplay(columnTotal, this.view)}</span>
                   </td>
-                </template>
+                `)}
               </tr>
-            </template>
+            ` : nothing}
           </tbody>
         </table>
 
-        <template is="dom-if" if="[[noResults]]">
+        ${this.noResults ? html`
           <info-banner type="info">
             No results.
           </info-banner>
-        </template>
-      </template>
-    </template>
+        ` : nothing}
+      ` : nothing}
+    ` : nothing)}
 
-    <template is="dom-if" if="[[pathIsATestFile]]">
+    ${cache(this.pathIsATestFile ? html`
       <div class="history">
-        <template is="dom-if" if="[[!showHistory]]">
-            <wpt-button id="show-history" onclick="[[showHistoryClicked()]]" raised>
+        ${cache(!this.showHistory ? html`
+            <wpt-button id="show-history" @click=${this.showHistoryClicked()} raised>
               Show history timeline
             </wpt-button>
-        </template>
-        <template is="dom-if" if="[[showHistory]]">
+        ` : html`
         <h3>
           History:
         </h3>
-        <template is="dom-if" if="[[pathIsATestFile]]">
         <test-results-history-timeline
-            path="[[path]]"
-            show-test-history="[[showHistory]]"
-            subtest-names="[[subtestNames]]">
+            .path=${this.path}
+            .showTestHistory=${this.showHistory}
+            .subtestNames=${this.subtestNames}>
           </test-results-history-timeline>
-        </template>
-      </template>
+        `)}
       </div>
-    </template>
+    ` : nothing)}
 
-    <wpt-metadata products="[[displayedProducts]]"
-                  path="[[path]]"
-                  search-results="[[searchResults]]"
-                  metadata-map="[[metadataMap]]"
-                  label-map="[[labelMap]]"
-                  triage-notifier="[[triageNotifier]]"></wpt-metadata>
-    <wpt-amend-metadata id="amend" selected-metadata="[[selectedMetadata]]" path="[[path]]"></wpt-amend-metadata>
+    <wpt-metadata .products=${this.displayedProducts}
+                  .path=${this.path}
+                  .searchResults=${this.searchResults}
+                  .metadataMap=${this.metadataMap}
+                  .labelMap=${this.labelMap}
+                  .triageNotifier=${this.triageNotifier}></wpt-metadata>
+    <wpt-amend-metadata id="amend" .selectedMetadata=${this.selectedMetadata} .path=${this.path}></wpt-amend-metadata>
 `;
+  }
+
+  // The rows of results. Rendered again only when something they show
+  // changes (not, e.g., when cells are selected for triage or while loading),
+  // as there can be many. (colorHomepage, which testResultClass also reads,
+  // is a feature flag, which doesn't change.)
+  renderRows() {
+    // Lookups in a missing or empty map always come out empty, so they (and
+    // the parsing of the row's path that they need) are skipped then.
+    const hasMetadata = !this.pathIsRootDir && this.hasEntries(this.metadataMap);
+    const hasLabels = this.hasEntries(this.labelMap);
+    return (this.displayedNodes || []).map((node, rowIndex) => {
+      // The row's name in the maps, worked out once for all of its cells.
+      const name = hasMetadata || hasLabels ? this.computeMapKeyPath(node.path) : undefined;
+      const metadataUrl = index => hasMetadata ? this.getMetadataUrlForKeyPath(index, name, this.metadataMap) : '';
+      const labels = hasLabels ? this.getTestLabelForKeyPath(name, this.labelMap) : '';
+      return html`
+              <tr>
+                <td @click=${this.handleTriageSelect(undefined, node, undefined)} @mouseover=${this.handleTriageHover(undefined, node, undefined)}>
+                  <path-part
+                      prefix="/results"
+                      .path=${node.path}
+                      .query=${this.query}
+                      .isDir=${node.isDir}
+                      .isTriageMode=${this.isTriageMode}>
+                  </path-part>
+                  ${this.renderMetadataLink(metadataUrl(undefined))}
+                  ${labels !== '' ? html`
+                    <wpt-icon class="bug" icon="label" title=${this.formatTestLabelTitle(labels)}></wpt-icon>
+                  ` : nothing}
+                </td>
+
+                ${this.testRuns.map((testRun, index) => html`
+                  <td class="numbers ${this.testResultClass(node, index, testRun, 'passes')}" @click=${this.handleTriageSelect(index, node, testRun)} @mouseover=${this.handleTriageHover(index, node, testRun)}>
+                    ${this.diffRun ? html`
+                      <span class="passes ${this.testResultClass(node, index, testRun, 'passes')}">${this.getNodeResultDataByPropertyName(node, index, testRun, 'subtest_passes')}</span>
+                      /
+                      <span class="total ${this.testResultClass(node, index, testRun, 'total')}">${this.getNodeResultDataByPropertyName(node, index, testRun, 'subtest_total')}</span>
+                    ` : html`
+                      <span class="passes ${this.testResultClass(node, index, testRun, 'passes')}">${this.getNodeResult(node, index)}</span>
+                      ${this.shouldDisplayHarnessWarning(node, index) ? html`
+                        <span class="pointer" title=${`Harness ${this.getStatusDisplay(node, index)}`}> ⚠️</span>
+                      ` : nothing}
+                    `}
+                    ${this.renderMetadataLink(metadataUrl(index))}
+                  </td>
+                `)}
+
+                ${this.diffRun ? html`
+                  <td class="numbers ${this.testResultClass(node, rowIndex, this.diffRun, 'passes')}">
+                    ${node.diff ? html`
+                      <span class="delta passes">${this.getNodeResultDataByPropertyName(node, -1, this.diffRun, 'passes')}</span>
+                      /
+                      <span class="delta regressions">${this.getNodeResultDataByPropertyName(node, -1, this.diffRun, 'regressions')}</span>
+                      /
+                      <span class="delta total">${this.getNodeResultDataByPropertyName(node, -1, this.diffRun, 'total')}</span>
+                    ` : nothing}
+                  </td>
+                ` : nothing}
+              </tr>
+            `;
+    });
+  }
+
+  // The link to a cell's bug, from getMetadataUrl(), if there is one.
+  renderMetadataLink(url) {
+    return url !== '' ? html`
+      <a href=${url} target="_blank"><wpt-icon class="bug" icon="bug-report"></wpt-icon></a>
+    ` : nothing;
   }
 
   static get is() {
     return 'wpt-results';
   }
 
-  static get properties() {
-    return {
-      path: {
-        type: String,
-        observer: 'pathUpdated',
-        notify: true,
-      },
-      pathIsASubfolderOrFile: {
-        type: Boolean,
-        computed: 'computePathIsASubfolderOrFile(pathIsASubfolder, pathIsATestFile)'
-      },
-      structuredSearch: Object,
-      searchResults: {
-        type: Array,
-        value: [],
-        notify: true,
-      },
-      subtestRowCount: {
-        type: Number,
-        notify: true
-      },
-      testPaths: {
-        type: Set,
-        computed: 'computeTestPaths(searchResults)',
-        notify: true,
-      },
-      displayedNodes: {
-        type: Array,
-        value: [],
-      },
-      displayedTests: {
-        type: Array,
-        computed: 'computeDisplayedTests(path, searchResults)',
-      },
-      displayedTotals: {
-        type: Array,
-        value: [],
-      },
-      metadataMap: Object,
-      labelMap: Object,
-      // Users request to show a diff column.
-      diff: Boolean,
-      diffRun: {
-        type: Object,
-        value: null,
-      },
-      diffURL: {
-        type: String,
-        computed: 'computeDiffURL(testRuns)',
-      },
-      showHistory: {
-        type: Boolean,
-        value: false,
-      },
-      subtestNames: {
-        type: Array,
-        value:[]
-      },
-      resultsLoadFailed: Boolean,
-      noResults: Boolean,
-      sortCol: {
-        type: Array,
-        value: [],
-      },
-      isPathSorted: {
-        type: Boolean,
-        value: false,
-      },
-      canViewInteropScores: {
-        type: Boolean,
-        value: false
-      },
-      onlyShowDifferences: Boolean,
-      // path => {type, file[, refPath]} simplification.
-      screenshots: Array,
-      triageNotifier: Boolean,
-    };
+  // The properties that Polymer elements bind to two-way (path, searchResults,
+  // subtestRowCount and testPaths, in <wpt-app>) are notified with
+  // PolymerNotify. path, searchResults, view and isTriageMode are observed as
+  // soon as they change, as Polymer observed them (see LitQueryBuilder).
+  // testPaths is computed from searchResults then; displayedTests, diffURL
+  // and pathIsASubfolderOrFile are computed when they're read.
+  static properties = {
+    path: {
+      type: String,
+      notify: true,
+      sync: { observer: 'pathUpdated' },
+    },
+    structuredSearch: { type: Object, attribute: 'structured-search' },
+    searchResults: {
+      type: Array,
+      attribute: 'search-results',
+      notify: true,
+      sync: { observer: '_searchResultsChanged' },
+    },
+    subtestRowCount: {
+      type: Number,
+      attribute: 'subtest-row-count',
+      notify: true,
+    },
+    testPaths: {
+      attribute: 'test-paths',
+      notify: true,
+    },
+    displayedNodes: { type: Array, attribute: 'displayed-nodes' },
+    displayedTotals: { type: Array, attribute: 'displayed-totals' },
+    metadataMap: { type: Object, attribute: 'metadata-map' },
+    labelMap: { type: Object, attribute: 'label-map' },
+    // Users request to show a diff column with diff (see LitTestRunsUIQuery).
+    diffRun: { type: Object, attribute: 'diff-run' },
+    showHistory: { type: Boolean, attribute: 'show-history' },
+    subtestNames: { type: Array, attribute: 'subtest-names' },
+    resultsLoadFailed: { type: Boolean, attribute: 'results-load-failed' },
+    noResults: { type: Boolean, attribute: 'no-results' },
+    sortCol: { type: Array, attribute: 'sort-col' },
+    isPathSorted: { type: Boolean, attribute: 'is-path-sorted' },
+    onlyShowDifferences: { type: Boolean, attribute: 'only-show-differences' },
+    // path => {type, file[, refPath]} simplification.
+    screenshots: { type: Array },
+    triageNotifier: { type: Boolean, attribute: 'triage-notifier' },
+    view: {
+      type: String,
+      sync: { notify: true, observer: 'changeView' },
+    },
+    isTriageMode: {
+      type: Boolean,
+      attribute: 'is-triage-mode',
+      sync: { observer: '_isTriageModeChanged' },
+    },
+  };
+
+  get pathIsASubfolderOrFile() {
+    return this.path === undefined
+      ? undefined : this.computePathIsASubfolderOrFile(this.pathIsASubfolder, this.pathIsATestFile);
   }
 
-  static get observers() {
-    return [
-      'clearSelectedCells(selectedMetadata)',
-      'handleTriageMode(isTriageMode)',
-      'changeView(view)'
-    ];
+  get displayedTests() {
+    return this.computeDisplayedTests(this.path, this.searchResults);
+  }
+
+  get diffURL() {
+    return this.testRuns === undefined ? undefined : this.computeDiffURL(this.testRuns);
+  }
+
+  _searchResultsChanged(searchResults) {
+    this.testPaths = this.computeTestPaths(searchResults);
   }
 
   isInvalidDiffUse(diff, testRuns) {
@@ -537,6 +550,15 @@ class WPTResults extends AmendMetadataMixin(Pluralizer(WPTColors(WPTFlags(PathIn
 
   constructor() {
     super();
+    this.searchResults = [];
+    this.displayedNodes = [];
+    this.displayedTotals = [];
+    this.diffRun = null;
+    this.showHistory = false;
+    this.subtestNames = [];
+    this.sortCol = [];
+    this.isPathSorted = false;
+    this.canViewInteropScores = false;
     this.onLoadingComplete = () => {
       this.noResults = !this.resultsLoadFailed
         && !(this.searchResults && this.searchResults.length);
@@ -562,6 +584,21 @@ class WPTResults extends AmendMetadataMixin(Pluralizer(WPTColors(WPTFlags(PathIn
   disconnectedCallback() {
     this.removeEventListener('triagemetadata', this.reloadPendingMetadata);
     super.disconnectedCallback();
+  }
+
+  willUpdate(changedProperties) {
+    super.willUpdate(changedProperties);
+    if (changedProperties.has('selectedMetadata')) {
+      this.clearSelectedCells();
+    }
+  }
+
+  firstUpdated(changedProperties) {
+    super.firstUpdated(changedProperties);
+    // Now that the toast is rendered.
+    if (this.isTriageMode !== undefined) {
+      this.handleTriageMode(this.isTriageMode);
+    }
   }
 
   loadData() {
@@ -614,6 +651,11 @@ class WPTResults extends AmendMetadataMixin(Pluralizer(WPTColors(WPTFlags(PathIn
 
   handleGetSubtestRows(event) {
     this.subtestNames = subtestNamesFromRows(event.detail.rows);
+  }
+
+  // <test-file-results> notifies its subtest row count (for <wpt-app>).
+  handleSubtestRowCountChanged(event) {
+    this.subtestRowCount = event.detail.value;
   }
 
   fetchResults(q) {
@@ -708,7 +750,7 @@ class WPTResults extends AmendMetadataMixin(Pluralizer(WPTColors(WPTFlags(PathIn
       this.sortCol = new Array(this.testRuns.length).fill(false);
       this.isPathSorted = false;
     }
-    this.showHistory = false
+    this.showHistory = false;
   }
 
   aggregateTestTotals(nodes, row, rs, diffRun) {
@@ -1051,11 +1093,19 @@ class WPTResults extends AmendMetadataMixin(Pluralizer(WPTColors(WPTFlags(PathIn
     return getSortIcon(isSorted);
   }
 
+  // Polymer called handleTriageMode as soon as isTriageMode changed, from
+  // when the element was first rendered.
+  _isTriageModeChanged(isTriageMode) {
+    if (this.hasUpdated) {
+      this.handleTriageMode(isTriageMode);
+    }
+  }
+
   handleTriageMode(isTriageMode) {
     if (isTriageMode && this.pathIsATestFile) {
       return;
     }
-    this.handleTriageModeChange(isTriageMode, this.$['selected-toast']);
+    this.handleTriageModeChange(isTriageMode, this.renderRoot.querySelector('#selected-toast'));
   }
 
   clearSelectedCells() {
@@ -1091,7 +1141,7 @@ class WPTResults extends AmendMetadataMixin(Pluralizer(WPTColors(WPTFlags(PathIn
       }
 
       const product = index === undefined ? '' : this.displayedProducts[index].browser_name;
-      this.handleSelect(e.target.closest('td'), product, node.path, this.$['selected-toast']);
+      this.handleSelect(e.target.closest('td'), product, node.path, this.renderRoot.querySelector('#selected-toast'));
     };
   }
 
@@ -1100,7 +1150,7 @@ class WPTResults extends AmendMetadataMixin(Pluralizer(WPTColors(WPTFlags(PathIn
   }
 
   openAmendMetadata() {
-    this.$.amend.open();
+    this.renderRoot.querySelector('#amend').open();
   }
 
   shouldDisplayTestLabel(testname, labelMap) {
@@ -1112,7 +1162,10 @@ class WPTResults extends AmendMetadataMixin(Pluralizer(WPTColors(WPTFlags(PathIn
   }
 
   getTestLabelTitle(testname, labelMap) {
-    const labels = this.getTestLabel(testname, labelMap);
+    return this.formatTestLabelTitle(this.getTestLabel(testname, labelMap));
+  }
+
+  formatTestLabelTitle(labels) {
     if (labels.includes(',')) {
       return 'labels: ' + labels;
     }
@@ -1123,16 +1176,27 @@ class WPTResults extends AmendMetadataMixin(Pluralizer(WPTColors(WPTFlags(PathIn
     if (!labelMap) {
       return '';
     }
+    return this.getTestLabelForKeyPath(this.computeMapKeyPath(testname), labelMap);
+  }
 
-    if (this.computePathIsASubfolder(testname)) {
-      testname = testname + '/*';
-    }
-
-    if (testname in labelMap) {
-      return labelMap[testname];
+  // Like getTestLabel(), for a name from computeMapKeyPath().
+  getTestLabelForKeyPath(name, labelMap) {
+    if (name in labelMap) {
+      return labelMap[name];
     }
 
     return '';
+  }
+
+  // The name that the test or folder at the path has in metadataMap and
+  // labelMap: folders are listed as "<path>/*".
+  computeMapKeyPath(path) {
+    return this.computePathIsASubfolder(path) ? path + '/*' : path;
+  }
+
+  // Whether the map (metadataMap or labelMap) is set and not empty.
+  hasEntries(map) {
+    return !!map && Object.keys(map).length > 0;
   }
 
   shouldDisplayMetadata(index, testname, metadataMap) {
@@ -1143,13 +1207,13 @@ class WPTResults extends AmendMetadataMixin(Pluralizer(WPTColors(WPTFlags(PathIn
     if (!metadataMap) {
       return '';
     }
+    return this.getMetadataUrlForKeyPath(index, this.computeMapKeyPath(testname), metadataMap);
+  }
 
-    if (this.computePathIsASubfolder(testname)) {
-      testname = testname + '/*';
-    }
-
+  // Like getMetadataUrl(), for a name from computeMapKeyPath().
+  getMetadataUrlForKeyPath(index, name, metadataMap) {
     const browserName = index === undefined ? '' : this.displayedProducts[index].browser_name;
-    const key = testname + browserName;
+    const key = name + browserName;
     if (key in metadataMap) {
       if ('/' in metadataMap[key]) {
         return metadataMap[key]['/'];
