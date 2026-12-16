@@ -731,6 +731,10 @@ __Parameters__
 
 __`experimental`__ : A boolean to return interop data for experimental or stable runs. Defaults to false.
 
+__`scope`__ : Optional two-track series selector (`interop-track` for annual overlapping Baseline + Interop cohorts, or `all-features` for all mapped `WEB_FEATURES`). When omitted, returns the default exclusions trendline and per-feature breakdown.
+
+__`metric`__ : Optional metric for `scope=all-features`: `pass` (default) or `bsf` (feature-normalized browser-specific failures).
+
 __JSON Response__
 
 The response has seven top-level fields:

@@ -110,3 +110,52 @@ func TestExtractFeatureInteropData_NoBreakdown(t *testing.T) {
 	assert.Nil(t, result.FeatureFields)
 	assert.Nil(t, result.Features)
 }
+
+func TestFeatureInteropTrackURL_Valid(t *testing.T) {
+	base := "https://raw.githubusercontent.com/web-platform-tests/results-analysis/gh-pages/data/"
+	for _, tc := range []struct {
+		experimental bool
+		scope        string
+		metric       string
+		want         string
+	}{
+		{false, "interop-track", "", base + "stable-interop-track.csv"},
+		{true, "interop-track", "pass", base + "experimental-interop-track.csv"},
+		{false, "all-features", "", base + "stable-all-features-pass.csv"},
+		{true, "all-features", "pass", base + "experimental-all-features-pass.csv"},
+		{false, "all-features", "bsf", base + "stable-all-features-bsf.csv"},
+		{true, "all-features", "bsf", base + "experimental-all-features-bsf.csv"},
+	} {
+		got, err := FeatureInteropTrackURL(tc.experimental, tc.scope, tc.metric)
+		require.NoError(t, err)
+		assert.Equal(t, tc.want, got)
+	}
+}
+
+func TestFeatureInteropTrackURL_Invalid(t *testing.T) {
+	for _, tc := range []struct {
+		scope  string
+		metric string
+	}{
+		{"", ""},
+		{"unknown", ""},
+		{"interop-track", "bsf"},
+		{"all-features", "unknown"},
+	} {
+		_, err := FeatureInteropTrackURL(true, tc.scope, tc.metric)
+		assert.ErrorIs(t, err, ErrInvalidFeatureInteropParams)
+	}
+}
+
+func TestFeatureInteropTrackURL_EnvOverride(t *testing.T) {
+	t.Setenv("RESULTS_ANALYSIS_DATA_URL", "http://127.0.0.1:8089/data/")
+	got, err := FeatureInteropTrackURL(true, "interop-track", "")
+	require.NoError(t, err)
+	assert.Equal(t, "http://127.0.0.1:8089/data/experimental-interop-track.csv", got)
+
+	// Non-http(s) schemes are ignored and fall back to the default GitHub URL.
+	t.Setenv("RESULTS_ANALYSIS_DATA_URL", "file:///etc/passwd")
+	got, err = FeatureInteropTrackURL(false, "all-features", "bsf")
+	require.NoError(t, err)
+	assert.Equal(t, defaultResultsAnalysisDataURL+"/stable-all-features-bsf.csv", got)
+}

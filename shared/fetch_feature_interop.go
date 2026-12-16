@@ -12,9 +12,15 @@ import (
 	"errors"
 	"fmt"
 	"net/http"
+	"net/url"
+	"os"
+	"strings"
 )
 
 const (
+	// defaultResultsAnalysisDataURL is the default GitHub raw base URL for CSVs
+	// published to web-platform-tests/results-analysis' gh-pages branch.
+	defaultResultsAnalysisDataURL = "https://raw.githubusercontent.com/web-platform-tests/results-analysis/gh-pages/data"
 	// featureInteropTrendlineURLFormat is the GitHub URL for fetching the interop
 	// score of every date scored, taking the channel name. One row per date. The
 	// file name is CSV_NAME in results-analysis' feature-level-interop.js, which
@@ -34,6 +40,10 @@ var errNoDateColumn = errors.New("no date column in feature interop trendline")
 // errNoScoredDates occurs when the trendline holds its fields but no rows, so
 // there is no newest date to fetch a breakdown for.
 var errNoScoredDates = errors.New("no dates scored in feature interop trendline")
+
+// ErrInvalidFeatureInteropParams occurs when scope or metric query parameters
+// do not identify a published feature interop CSV.
+var ErrInvalidFeatureInteropParams = errors.New("invalid feature interop scope or metric")
 
 // FeatureInteropData stores the interop score of every date scored, plus the
 // per-web-feature breakdown of the newest of them.
@@ -117,9 +127,55 @@ func ExtractFeatureInteropData(trendline [][]string, breakdown [][]string) Featu
 	return response
 }
 
-// FetchFeatureInterop encapsulates the Fetch(ctx, isExperimental) method for testing.
+// resultsAnalysisDataURL returns the base URL for published results-analysis
+// CSVs, honoring RESULTS_ANALYSIS_DATA_URL when set to an http(s) URL for
+// local development or staging previews.
+func resultsAnalysisDataURL() string {
+	if raw := strings.TrimRight(os.Getenv("RESULTS_ANALYSIS_DATA_URL"), "/"); raw != "" {
+		if parsed, err := url.Parse(raw); err == nil &&
+			(parsed.Scheme == "http" || parsed.Scheme == "https") && parsed.Host != "" {
+			return raw
+		}
+	}
+
+	return defaultResultsAnalysisDataURL
+}
+
+// FeatureInteropTrackURL resolves the results-analysis gh-pages CSV URL for a
+// two-track scope ("interop-track" or "all-features") and optional metric
+// ("pass" or "bsf").
+func FeatureInteropTrackURL(isExperimental bool, scope, metric string) (string, error) {
+	channel := "stable"
+	if isExperimental {
+		channel = "experimental"
+	}
+
+	base := resultsAnalysisDataURL()
+	switch scope {
+	case "interop-track":
+		if metric != "" && metric != "pass" {
+			return "", ErrInvalidFeatureInteropParams
+		}
+
+		return fmt.Sprintf("%s/%s-interop-track.csv", base, channel), nil
+	case "all-features":
+		switch metric {
+		case "", "pass":
+			return fmt.Sprintf("%s/%s-all-features-pass.csv", base, channel), nil
+		case "bsf":
+			return fmt.Sprintf("%s/%s-all-features-bsf.csv", base, channel), nil
+		default:
+			return "", ErrInvalidFeatureInteropParams
+		}
+	default:
+		return "", ErrInvalidFeatureInteropParams
+	}
+}
+
+// FetchFeatureInterop encapsulates fetching published feature interop CSVs for testing.
 type FetchFeatureInterop interface {
 	Fetch(ctx context.Context, isExperimental bool) (trendline [][]string, breakdown [][]string, err error)
+	FetchTrack(ctx context.Context, isExperimental bool, scope, metric string) ([][]string, error)
 }
 
 type fetchFeatureInterop struct{}
@@ -154,6 +210,17 @@ func (f fetchFeatureInterop) Fetch(ctx context.Context, isExperimental bool) ([]
 	}
 
 	return trendline, breakdown, nil
+}
+
+// FetchTrack fetches one of the Two-Track Feature Interop CSVs published on
+// results-analysis' gh-pages branch.
+func (f fetchFeatureInterop) FetchTrack(ctx context.Context, isExperimental bool, scope, metric string) ([][]string, error) {
+	url, err := FeatureInteropTrackURL(isExperimental, scope, metric)
+	if err != nil {
+		return nil, err
+	}
+
+	return fetchCSV(ctx, url)
 }
 
 // fetchCSV reads the CSV published at `url` into a table with its fields at the
