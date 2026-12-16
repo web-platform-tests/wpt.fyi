@@ -1,2 +1,8 @@
 User-agent: *
 Disallow: /api/
+
+# ShapBot (Parallel Web Systems) fetched each of the site's JavaScript modules
+# about 10 times an hour, accounting for most of the site's traffic.
+User-agent: ShapBot
+Crawl-delay: 10
+Disallow: /api/
