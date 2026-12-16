@@ -674,4 +674,69 @@ suite('TestRunsQueryBuilder', () => {
       assert.equal(nativeInput(field).value, 'baz');
     });
   });
+
+  suite('initial labels', () => {
+    // Checks that the builder shows and asks for the labels foo and bar.
+    async function assertFooBar(builder) {
+      await builder.updateComplete;
+      await aTimeout(10);
+      assert.deepEqual(builder.labels, ['foo', 'bar']);
+      assert.equal(builder.labelsString, 'foo, bar');
+      assert.deepEqual(new URLSearchParams(builder.query).getAll('label'), ['foo', 'bar']);
+      const field = builder.shadowRoot.querySelector('[label="Labels"]');
+      await field.updateComplete;
+      assert.equal(nativeInput(field).value, 'foo, bar');
+    }
+
+    // Connects a builder that was set up before it was connected.
+    function connect(builder) {
+      fixtureSync(html`<div></div>`).appendChild(builder);
+      return builder;
+    }
+
+    test('the labels-string attribute', async() => {
+      await assertFooBar(fixtureSync(html`<test-runs-query-builder labels-string="foo, bar"></test-runs-query-builder>`));
+    });
+
+    test('labelsString set before connecting', async() => {
+      const builder = document.createElement('test-runs-query-builder');
+      builder.labelsString = 'foo, bar';
+      await assertFooBar(connect(builder));
+    });
+
+    test('labelsString bound in a template', async() => {
+      await assertFooBar(fixtureSync(html`<test-runs-query-builder .labelsString=${'foo, bar'}></test-runs-query-builder>`));
+    });
+
+    test('labels set before connecting', async() => {
+      const builder = document.createElement('test-runs-query-builder');
+      builder.labels = ['foo', 'bar'];
+      await assertFooBar(connect(builder));
+    });
+
+    test('labels bound in a template', async() => {
+      await assertFooBar(fixtureSync(html`<test-runs-query-builder .labels=${['foo', 'bar']}></test-runs-query-builder>`));
+    });
+
+    test('labels set before connecting win over labelsString', async() => {
+      const builder = document.createElement('test-runs-query-builder');
+      builder.labels = ['foo', 'bar'];
+      builder.labelsString = 'baz';
+      await assertFooBar(connect(builder));
+    });
+
+    test('queryParams with labels set before connecting', async() => {
+      const builder = document.createElement('test-runs-query-builder');
+      builder.queryParams = { label: ['foo', 'bar'] };
+      await assertFooBar(connect(builder));
+    });
+
+    test('queryParams with labels set after connecting', async() => {
+      const builder = fixtureSync(html`<test-runs-query-builder></test-runs-query-builder>`);
+      await builder.updateComplete;
+      await aTimeout(10);
+      builder.queryParams = { label: ['foo', 'bar'] };
+      await assertFooBar(builder);
+    });
+  });
 });

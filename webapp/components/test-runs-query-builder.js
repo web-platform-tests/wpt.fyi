@@ -107,6 +107,10 @@ class TestRunsQueryBuilder extends LitWPTFlags(LitTestRunsUIQuery(LitElement)) {
     },
   };
 
+  // Whether the effects of the properties set before the element was first
+  // connected have run.
+  #queryStateReady = false;
+
   constructor() {
     super();
     this.debug = false;
@@ -128,6 +132,7 @@ class TestRunsQueryBuilder extends LitWPTFlags(LitTestRunsUIQuery(LitElement)) {
   }
 
   _queryStateReady() {
+    this.#queryStateReady = true;
     super._queryStateReady();
     if (this.from) {
       this.fromISO = this.from.toISOString().substring(0, 10);
@@ -236,6 +241,12 @@ class TestRunsQueryBuilder extends LitWPTFlags(LitTestRunsUIQuery(LitElement)) {
   }
 
   labelsUpdated(labels) {
+    // While the properties set before the element was connected have their
+    // first effects, the default empty labels don't clear a labelsString set
+    // then (e.g. from the labels-string attribute).
+    if (!this.#queryStateReady && !(labels && labels.length) && this.labelsString) {
+      return;
+    }
     let joined = labels && labels.length && labels.join(', ')
       || null;
     if (joined !== this.labelsString) {
