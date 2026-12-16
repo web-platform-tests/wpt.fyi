@@ -615,6 +615,97 @@ suite('<wpt-results> views', () => {
       const icon = row(el, '/dom/nodes/Node-cloneNode.html').querySelector('wpt-icon[icon="label"]');
       assert.isTrue(!!icon.shadowRoot.querySelector('svg'), 'the icon is drawn');
     });
+
+    // The bug links in each cell of the row, as [cell index, href].
+    function bugLinks(tr) {
+      return [...tr.querySelectorAll('td a')].filter(isShown)
+        .map(a => [a.closest('td').cellIndex, a.getAttribute('href')]);
+    }
+
+    function labelTitles(tr) {
+      return [...tr.querySelectorAll('wpt-icon[icon="label"]')].filter(isShown).map(icon => icon.title);
+    }
+
+    test('finds the bugs and labels of folders, tests, browsers and subtests', async() => {
+      const el = await createResults('/dom', 'label=master');
+      el.metadataMap = {
+        '/dom/nodes/*': { '/': 'https://bug.example/nodes' },
+        '/dom/nodes/*firefox': { '/': 'https://bug.example/nodes-firefox' },
+        // Folders are only found as "<path>/*".
+        '/dom/nodes': { '/': 'https://bug.example/wrong' },
+        '/dom/nodesedge': { '/': 'https://bug.example/wrong' },
+        '/dom/historical.html': { '/': 'https://bug.example/historical' },
+        // Only subtests have bugs: the first one is linked.
+        '/dom/historical.htmlchrome': { 'a': 'https://bug.example/a', 'b': 'https://bug.example/b' },
+        // The test's own bug comes before its subtests'.
+        '/dom/historical.htmlsafari': { 'a': 'https://bug.example/a', '/': 'https://bug.example/safari' },
+        // Tests aren't found as "<path>/*".
+        '/dom/historical.html/*': { '/': 'https://bug.example/wrong' },
+        '/dom/historical.html/*edge': { '/': 'https://bug.example/wrong' },
+      };
+      el.labelMap = {
+        '/dom/nodes/*': 'interop-2024,interop-2025',
+        '/dom/nodes': 'wrong',
+        '/dom/historical.html': 'interop-2024',
+        '/dom/historical.html/*': 'wrong',
+      };
+      await nextFrame();
+      assert.deepEqual(bugLinks(row(el, '/dom/nodes')),
+        [[0, 'https://bug.example/nodes'], [3, 'https://bug.example/nodes-firefox']]);
+      assert.deepEqual(bugLinks(row(el, '/dom/historical.html')), [
+        [0, 'https://bug.example/historical'],
+        [1, 'https://bug.example/a'],
+        [4, 'https://bug.example/safari'],
+      ]);
+      assert.deepEqual(labelTitles(row(el, '/dom/nodes')), ['labels: interop-2024,interop-2025']);
+      assert.deepEqual(labelTitles(row(el, '/dom/historical.html')), ['label: interop-2024']);
+    });
+
+    test('shows no bugs or labels for empty or missing maps', async() => {
+      const el = await createResults('/dom/nodes', 'label=master');
+      const path = '/dom/nodes/Node-cloneNode.html';
+      el.metadataMap = { [path]: { '/': 'https://bug.example/1' }, [`${path}chrome`]: { 'a': 'https://bug.example/2' } };
+      el.labelMap = { [path]: 'interop-2024' };
+      await nextFrame();
+      assert.deepEqual(bugLinks(row(el, path)), [[0, 'https://bug.example/1'], [1, 'https://bug.example/2']]);
+      assert.deepEqual(labelTitles(row(el, path)), ['label: interop-2024']);
+      for (const map of [{}, undefined, null]) {
+        el.metadataMap = map;
+        el.labelMap = map;
+        await nextFrame();
+        for (const tr of rows(el)) {
+          assert.deepEqual(bugLinks(tr), [], String(map));
+          assert.deepEqual(labelTitles(tr), [], String(map));
+        }
+      }
+    });
+
+    test('shows labels but no bugs at the root', async() => {
+      const el = await createResults('/', 'label=master');
+      el.metadataMap = { '/dom/*': { '/': 'https://bug.example/dom' }, '/dom/*chrome': { '/': 'https://bug.example/chrome' } };
+      el.labelMap = { '/dom/*': 'interop-2024' };
+      await nextFrame();
+      assert.deepEqual(bugLinks(row(el, '/dom')), []);
+      assert.deepEqual(labelTitles(row(el, '/dom')), ['label: interop-2024']);
+    });
+
+    test('parses each row\'s path at most once', async() => {
+      const el = await createResults('/dom/nodes', 'label=master');
+      const path = '/dom/nodes/Node-cloneNode.html';
+      el.metadataMap = { [path]: { '/': 'https://bug.example/1' }, [`${path}chrome`]: { '/': 'https://bug.example/2' } };
+      el.labelMap = { [path]: 'interop-2024' };
+      await nextFrame();
+      const computePathIsASubfolder = sandbox.spy(el, 'computePathIsASubfolder');
+      el.renderRows();
+      assert.deepEqual(computePathIsASubfolder.args.map(args => args[0]), el.displayedNodes.map(node => node.path));
+
+      // Nor at all when there is nothing to look up.
+      el.metadataMap = {};
+      el.labelMap = {};
+      computePathIsASubfolder.resetHistory();
+      el.renderRows();
+      assert.equal(computePathIsASubfolder.callCount, 0);
+    });
   });
 
   suite('requests', () => {

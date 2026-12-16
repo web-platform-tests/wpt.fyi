@@ -382,7 +382,16 @@ class WPTResults extends PolymerNotify(LitAmendMetadataMixin(Pluralizer(WPTColor
   // as there can be many. (colorHomepage, which testResultClass also reads,
   // is a feature flag, which doesn't change.)
   renderRows() {
-    return (this.displayedNodes || []).map((node, rowIndex) => html`
+    // Lookups in a missing or empty map always come out empty, so they (and
+    // the parsing of the row's path that they need) are skipped then.
+    const hasMetadata = !this.pathIsRootDir && this.hasEntries(this.metadataMap);
+    const hasLabels = this.hasEntries(this.labelMap);
+    return (this.displayedNodes || []).map((node, rowIndex) => {
+      // The row's name in the maps, worked out once for all of its cells.
+      const name = hasMetadata || hasLabels ? this.computeMapKeyPath(node.path) : undefined;
+      const metadataUrl = index => hasMetadata ? this.getMetadataUrlForKeyPath(index, name, this.metadataMap) : '';
+      const labels = hasLabels ? this.getTestLabelForKeyPath(name, this.labelMap) : '';
+      return html`
               <tr>
                 <td @click=${this.handleTriageSelect(undefined, node, undefined)} @mouseover=${this.handleTriageHover(undefined, node, undefined)}>
                   <path-part
@@ -392,11 +401,9 @@ class WPTResults extends PolymerNotify(LitAmendMetadataMixin(Pluralizer(WPTColor
                       .isDir=${node.isDir}
                       .isTriageMode=${this.isTriageMode}>
                   </path-part>
-                  ${this.shouldDisplayMetadata(undefined, node.path, this.metadataMap) ? html`
-                    <a href=${this.getMetadataUrl(undefined, node.path, this.metadataMap)} target="_blank"><wpt-icon class="bug" icon="bug-report"></wpt-icon></a>
-                  ` : nothing}
-                  ${this.shouldDisplayTestLabel(node.path, this.labelMap) ? html`
-                    <wpt-icon class="bug" icon="label" title=${this.getTestLabelTitle(node.path, this.labelMap)}></wpt-icon>
+                  ${this.renderMetadataLink(metadataUrl(undefined))}
+                  ${labels !== '' ? html`
+                    <wpt-icon class="bug" icon="label" title=${this.formatTestLabelTitle(labels)}></wpt-icon>
                   ` : nothing}
                 </td>
 
@@ -412,9 +419,7 @@ class WPTResults extends PolymerNotify(LitAmendMetadataMixin(Pluralizer(WPTColor
                         <span class="pointer" title=${`Harness ${this.getStatusDisplay(node, index)}`}> ⚠️</span>
                       ` : nothing}
                     `}
-                    ${this.shouldDisplayMetadata(index, node.path, this.metadataMap) ? html`
-                      <a href=${this.getMetadataUrl(index, node.path, this.metadataMap)} target="_blank"><wpt-icon class="bug" icon="bug-report"></wpt-icon></a>
-                    ` : nothing}
+                    ${this.renderMetadataLink(metadataUrl(index))}
                   </td>
                 `)}
 
@@ -430,7 +435,15 @@ class WPTResults extends PolymerNotify(LitAmendMetadataMixin(Pluralizer(WPTColor
                   </td>
                 ` : nothing}
               </tr>
-            `);
+            `;
+    });
+  }
+
+  // The link to a cell's bug, from getMetadataUrl(), if there is one.
+  renderMetadataLink(url) {
+    return url !== '' ? html`
+      <a href=${url} target="_blank"><wpt-icon class="bug" icon="bug-report"></wpt-icon></a>
+    ` : nothing;
   }
 
   static get is() {
@@ -737,7 +750,7 @@ class WPTResults extends PolymerNotify(LitAmendMetadataMixin(Pluralizer(WPTColor
       this.sortCol = new Array(this.testRuns.length).fill(false);
       this.isPathSorted = false;
     }
-    this.showHistory = false
+    this.showHistory = false;
   }
 
   aggregateTestTotals(nodes, row, rs, diffRun) {
@@ -1149,7 +1162,10 @@ class WPTResults extends PolymerNotify(LitAmendMetadataMixin(Pluralizer(WPTColor
   }
 
   getTestLabelTitle(testname, labelMap) {
-    const labels = this.getTestLabel(testname, labelMap);
+    return this.formatTestLabelTitle(this.getTestLabel(testname, labelMap));
+  }
+
+  formatTestLabelTitle(labels) {
     if (labels.includes(',')) {
       return 'labels: ' + labels;
     }
@@ -1160,16 +1176,27 @@ class WPTResults extends PolymerNotify(LitAmendMetadataMixin(Pluralizer(WPTColor
     if (!labelMap) {
       return '';
     }
+    return this.getTestLabelForKeyPath(this.computeMapKeyPath(testname), labelMap);
+  }
 
-    if (this.computePathIsASubfolder(testname)) {
-      testname = testname + '/*';
-    }
-
-    if (testname in labelMap) {
-      return labelMap[testname];
+  // Like getTestLabel(), for a name from computeMapKeyPath().
+  getTestLabelForKeyPath(name, labelMap) {
+    if (name in labelMap) {
+      return labelMap[name];
     }
 
     return '';
+  }
+
+  // The name that the test or folder at the path has in metadataMap and
+  // labelMap: folders are listed as "<path>/*".
+  computeMapKeyPath(path) {
+    return this.computePathIsASubfolder(path) ? path + '/*' : path;
+  }
+
+  // Whether the map (metadataMap or labelMap) is set and not empty.
+  hasEntries(map) {
+    return !!map && Object.keys(map).length > 0;
   }
 
   shouldDisplayMetadata(index, testname, metadataMap) {
@@ -1180,13 +1207,13 @@ class WPTResults extends PolymerNotify(LitAmendMetadataMixin(Pluralizer(WPTColor
     if (!metadataMap) {
       return '';
     }
+    return this.getMetadataUrlForKeyPath(index, this.computeMapKeyPath(testname), metadataMap);
+  }
 
-    if (this.computePathIsASubfolder(testname)) {
-      testname = testname + '/*';
-    }
-
+  // Like getMetadataUrl(), for a name from computeMapKeyPath().
+  getMetadataUrlForKeyPath(index, name, metadataMap) {
     const browserName = index === undefined ? '' : this.displayedProducts[index].browser_name;
-    const key = testname + browserName;
+    const key = name + browserName;
     if (key in metadataMap) {
       if ('/' in metadataMap[key]) {
         return metadataMap[key]['/'];
