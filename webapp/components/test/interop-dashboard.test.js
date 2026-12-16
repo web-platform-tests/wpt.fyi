@@ -106,19 +106,28 @@ suite('<interop-dashboard>', () => {
     localStorage.removeItem(MOBILE_FLAG);
   });
 
-  // Creates a dashboard for the year with the given URL query, e.g.
-  // 'stable&feature=interop-2023-grid', and waits until it has rendered.
-  async function createDashboard(year = YEAR, query = '') {
+  // Adds the URL query, e.g. 'stable&feature=interop-2023-grid', to the page's.
+  function addUrlQuery(query) {
     const params = new URLSearchParams(window.location.search);
     for (const [key, value] of new URLSearchParams(query)) {
       params.append(key, value);
     }
     window.history.replaceState(null, '', `${window.location.pathname}?${params}`);
-    const el = await fixture(html`<interop-dashboard year="${year}"></interop-dashboard>`);
-    // ready() loads the scores before rendering anything.
+  }
+
+  // The scores are loaded before anything is rendered.
+  async function waitForScoreTables(el) {
     await waitUntil(
       () => shadow(el) && shadow(el).querySelectorAll('table.score-table tbody tr').length > 0,
       'expected the score tables to render', { timeout: 5000 });
+  }
+
+  // Creates a dashboard for the year with the given URL query, e.g.
+  // 'stable&feature=interop-2023-grid', and waits until it has rendered.
+  async function createDashboard(year = YEAR, query = '') {
+    addUrlQuery(query);
+    const el = await fixture(html`<interop-dashboard year="${year}"></interop-dashboard>`);
+    await waitForScoreTables(el);
     // The sort click handlers are added after the next render.
     await nextFrame();
     await nextFrame();
@@ -137,6 +146,13 @@ suite('<interop-dashboard>', () => {
       const el = await fixture(html`<interop-dashboard year="${CURRENT_YEAR}"></interop-dashboard>`);
       await waitUntil(() => el.textContent.includes('could not be loaded'), 'expected the message', { timeout: 5000 });
       assert.equal(el.textContent, 'The Interop scores could not be loaded. Please try reloading the page.');
+      // The message is shown as text in the page, in the page's font.
+      assert.isAbove(el.getBoundingClientRect().width, 0);
+      const style = getComputedStyle(el);
+      const parentStyle = getComputedStyle(el.parentNode);
+      assert.equal(style.display, 'inline');
+      assert.equal(style.fontFamily, parentStyle.fontFamily);
+      assert.equal(style.lineHeight, parentStyle.lineHeight);
       assert.isTrue(consoleError.calledOnce);
       await nextFrame();
       assert.deepEqual(rejections, []);
@@ -371,6 +387,7 @@ suite('<interop-dashboard>', () => {
       const el = await createDashboard();
       await summaryScoresShown(el, ['95', '99', '98', '97']);
       shadow(el).querySelector('#toggleStable').click();
+      await el.updateComplete;
       assert.isTrue(summary(el).stable);
       await summaryScoresShown(el, ['83', '97', '86', '95']);
     });
@@ -518,6 +535,7 @@ suite('<interop-dashboard>', () => {
       assert.strictEqual(drawsForChart()[beforeCount - 1].draws.at(-1).dataTable, expTable);
 
       shadow(el).querySelector('#toggleStable').click();
+      await el.updateComplete;
       assert.isTrue(chartEl.stable);
       await waitUntil(() => drawsForChart().length > beforeCount, 'expected stable redraw');
       const stableTable = await el.dataManager.getDataTable('summary', true);
@@ -554,7 +572,7 @@ suite('<interop-dashboard>', () => {
 
   suite('layout', () => {
     // The stylesheet switches to a single column on narrow screens, so these
-    // tests check the styles that ready() sets on the elements.
+    // tests check the styles that the dashboard sets on the elements.
     test('keeps the stylesheet\'s layout and the extra description from 2023', async() => {
       const el = await createDashboard();
       assert.equal(shadow(el).querySelector('.grid-container').style.display, '');
@@ -585,6 +603,7 @@ suite('<interop-dashboard>', () => {
       const el = await createDashboard('2024');
       assert.isFalse(mobileButton(el).hidden);
       assert.isTrue(mobileButton(el).classList.contains('unselected'));
+      assert.isTrue(shadow(el).querySelector('#mobileWarning').hidden);
     });
 
     test('has no Mobile button for years without mobile scores', async() => {
@@ -643,6 +662,415 @@ suite('<interop-dashboard>', () => {
       shadow(el).querySelector('#toggleExperimental').click();
       const calls = InteropDashboard.prototype.toggleMobileView.getCalls().map(call => call.args);
       assert.deepEqual(calls, [[false, true], [false, false]]);
+    });
+  });
+
+  suite('properties', () => {
+    test('sets the title and the current Interop year', async() => {
+      const el = await createDashboard();
+      assert.equal(el.dashboardTitle, 'Interop 2023 Dashboard');
+      assert.strictEqual(el.currentInteropYear, CURRENT_YEAR);
+      assert.isFalse(el.isCurrentYear);
+      assert.isFalse(el.embedded);
+    });
+
+    test('lists the year\'s focus areas as features', async() => {
+      const el = await createDashboard();
+      const focusAreas = interopData[YEAR].focus_areas;
+      const ids = Object.keys(focusAreas);
+      assert.deepEqual(el.features.map(f => f.id), ids);
+      assert.deepEqual(el.features[0], Object.assign({ id: ids[0] }, focusAreas[ids[0]]));
+    });
+
+    test('totals the summary scores of the first three browsers for the channel shown', async() => {
+      const el = await createDashboard();
+      assert.deepEqual([el.totalChromium, el.totalFirefox, el.totalSafari], ['99.0%', '98.1%', '97.5%']);
+      shadow(el).querySelector('#toggleStable').click();
+      await nextFrame();
+      assert.deepEqual([el.totalChromium, el.totalFirefox, el.totalSafari], ['97.3%', '86.4%', '95.9%']);
+    });
+
+    test('totals are 0% before the scores have loaded', () => {
+      const el = new InteropDashboard();
+      assert.deepEqual([el.totalChromium, el.totalFirefox, el.totalSafari], ['0%', '0%', '0%']);
+      assert.strictEqual(el.sortColumn, 0);
+      assert.isTrue(el.isSortedAsc);
+      assert.isTrue(el.isCurrentYear);
+      assert.isFalse(el.isMobileScoresView);
+    });
+
+    test('links to the year\'s issue tracker', async() => {
+      const el = await createDashboard();
+      const link = [...shadow(el).querySelectorAll('a')].find(a => a.textContent.trim() === 'file an issue');
+      assert.equal(link.getAttribute('href'), interopData[YEAR].issue_url);
+    });
+
+    test('loads once, even when it is connected again', async() => {
+      const el = await createDashboard();
+      const dataManager = el.dataManager;
+      const parent = el.parentNode;
+      el.remove();
+      parent.append(el);
+      await nextFrame();
+      assert.strictEqual(el.dataManager, dataManager);
+      assert.lengthOf(scoreTables(el), 4);
+    });
+  });
+
+  suite('focus area descriptions link', () => {
+    function descriptionLinks(el) {
+      return [...shadow(el).querySelectorAll('.focus-area-description-link')];
+    }
+
+    test('is hidden for a year without one', async() => {
+      const el = await createDashboard();
+      const links = descriptionLinks(el);
+      assert.lengthOf(links, 4);
+      assert.isTrue(links.every(link => link.hidden));
+      assert.isFalse(links[0].querySelector('a').hasAttribute('href'));
+    });
+
+    test('is shown under the first table only', async() => {
+      const el = await createDashboard('2024');
+      const links = descriptionLinks(el);
+      assert.deepEqual(links.map(link => link.hidden), [false, true, true]);
+      const href = interopData['2024'].focus_areas_description;
+      assert.isTrue(links.every(link => link.querySelector('a').getAttribute('href') === href));
+    });
+
+    test('follows changes to the link', async() => {
+      const el = await createDashboard();
+      el.focusAreasDescriptionLink = 'https://example.com/focus-areas';
+      await el.updateComplete;
+      const links = descriptionLinks(el);
+      assert.deepEqual(links.map(link => link.hidden), [false, true, true, true]);
+      assert.equal(links[0].querySelector('a').getAttribute('href'), 'https://example.com/focus-areas');
+    });
+  });
+
+  suite('table headers', () => {
+    function headerCells(table) {
+      return [...table.querySelectorAll('thead th')];
+    }
+
+    // The browser icons that are shown (not hidden by <dom-if>).
+    function browserIcons(table) {
+      return [...table.querySelectorAll('thead .browser-icons img')]
+        .filter(img => img.getClientRects().length > 0)
+        .map(img => [img.getAttribute('src').replace('/static/', ''), img.getAttribute('alt'), img.getAttribute('title')]);
+    }
+
+    const EXPERIMENTAL_2023 = [
+      ['chrome-dev_64x64.png', 'Chrome Dev', 'Chrome Dev'],
+      ['edge-dev_64x64.png', 'Edge Dev', 'Edge Dev'],
+      ['firefox-nightly_64x64.png', 'Firefox Nightly', 'Firefox Nightly'],
+      ['safari-preview_64x64.png', 'Safari Technology Preview', 'Safari Technology Preview'],
+    ];
+    const STABLE_2023 = [
+      ['chrome_64x64.png', 'Chrome', 'Chrome'],
+      ['edge_64x64.png', 'Edge', 'Edge'],
+      ['firefox_64x64.png', 'Firefox', 'Firefox'],
+      ['safari_64x64.png', 'Safari', 'Safari'],
+    ];
+
+    test('only the first table\'s headers sort', async() => {
+      const el = await createDashboard();
+      const tables = scoreTables(el);
+      assert.deepEqual(headerCells(tables[0]).map(th => th.dataset.label),
+        ['Active Focus Areas', 'Chrome/Edge', 'Firefox', 'Safari', 'Interop']);
+      assert.isTrue(headerCells(tables[0]).every(th => th.classList.contains('sortable-header')));
+      const previous = headerCells(tables[2]);
+      assert.deepEqual(previous.map(th => th.textContent.trim()), ['Previous Focus Areas', '', '', '', 'INTEROP']);
+      assert.isFalse(previous.some(th => th.classList.contains('sortable-header') || th.hasAttribute('data-label')));
+    });
+
+    test('shows "Group Progress" for the investigations', async() => {
+      const el = await createDashboard();
+      for (const table of [scoreTables(el)[1], scoreTables(el)[3]]) {
+        const cells = headerCells(table);
+        assert.lengthOf(cells, 2);
+        assert.equal(cells[1].textContent.trim(), 'Group Progress');
+        assert.equal(cells[1].getAttribute('colspan'), '4');
+      }
+    });
+
+    test('shows the experimental or stable browsers\' icons', async() => {
+      const el = await createDashboard();
+      const tables = scoreTables(el);
+      assert.deepEqual(browserIcons(tables[0]), EXPERIMENTAL_2023);
+      assert.deepEqual(browserIcons(tables[2]), EXPERIMENTAL_2023);
+      shadow(el).querySelector('#toggleStable').click();
+      await nextFrame();
+      assert.deepEqual(browserIcons(tables[0]), STABLE_2023);
+      assert.deepEqual(browserIcons(tables[2]), STABLE_2023);
+      shadow(el).querySelector('#toggleExperimental').click();
+      await nextFrame();
+      assert.deepEqual(browserIcons(tables[0]), EXPERIMENTAL_2023);
+      assert.deepEqual(browserIcons(tables[2]), EXPERIMENTAL_2023);
+    });
+
+    test('shows each browser\'s own icon when Chrome and Edge are separate', async() => {
+      const el = await createDashboard('2024', 'stable');
+      const tables = scoreTables(el);
+      const stable = [
+        ['chrome_64x64.png', 'Chrome', 'Chrome'],
+        ['edge_64x64.png', 'Edge', 'Edge'],
+        ['firefox_64x64.png', 'Firefox', 'Firefox'],
+        ['safari_64x64.png', 'Safari', 'Safari'],
+      ];
+      assert.deepEqual(headerCells(tables[0]).map(th => th.dataset.label),
+        ['Active Focus Areas', 'Chrome', 'Edge', 'Firefox', 'Safari', 'Interop']);
+      assert.deepEqual(browserIcons(tables[0]), stable);
+      assert.deepEqual(browserIcons(tables[2]), stable);
+      shadow(el).querySelector('#toggleExperimental').click();
+      await nextFrame();
+      const experimental = [
+        ['chrome-canary_64x64.png', 'Chrome Canary', 'Chrome Canary'],
+        ['edge-dev_64x64.png', 'Edge Dev', 'Edge Dev'],
+        ['firefox-nightly_64x64.png', 'Firefox Nightly', 'Firefox Nightly'],
+        ['safari-preview_64x64.png', 'Safari Technology Preview', 'Safari Technology Preview'],
+      ];
+      assert.deepEqual(browserIcons(tables[0]), experimental);
+      assert.deepEqual(browserIcons(tables[2]), experimental);
+      assert.deepEqual(bodyRows(tables[0])[0].length, 6);
+      assert.deepEqual(totalRow(tables[0]).length, 6);
+    });
+  });
+
+  suite('mobile sorting', () => {
+    test('sorts the mobile view by each column except Safari iOS', async() => {
+      const el = await createDashboard('2024', 'mobile-view');
+      const headers = sortableHeaders(el);
+      assert.deepEqual(headers.map(h => h.dataset.label),
+        ['Active Focus Areas', 'Chrome', 'Firefox', 'Safari iOS', 'Interop']);
+      const names = () => bodyRows(scoreTables(el)[0]).map(row => row[0]);
+      const column = i => bodyRows(scoreTables(el)[0]).map(row => parseFloat(row[i]));
+
+      // Safari iOS has no scores, so the rows are in the data's order.
+      headers[3].click();
+      await nextFrame();
+      const dataOrder = interopData['2024'].mobile_table_sections[0].rows
+        .map(id => interopData['2024'].focus_areas[id].description);
+      assert.deepEqual(names(), dataOrder);
+      assert.deepEqual(sortIcons(el), [
+        'expand_inactive.svg', 'expand_inactive.svg', 'expand_inactive.svg',
+        'expand_more.svg', 'expand_inactive.svg']);
+
+      headers[4].click();
+      await nextFrame();
+      assert.deepEqual(column(4), [...column(4)].sort((a, b) => b - a));
+      assert.equal(sortIcons(el)[4], 'expand_more.svg');
+
+      headers[2].click();
+      await nextFrame();
+      headers[2].click();
+      await nextFrame();
+      assert.deepEqual(column(2), [...column(2)].sort((a, b) => a - b));
+      assert.equal(sortIcons(el)[2], 'expand_less.svg');
+      assert.isTrue(bodyRows(scoreTables(el)[0]).every(row => row[3] === '--%'));
+      assert.equal(totalRow(scoreTables(el)[0])[3], '--%');
+    });
+  });
+
+  suite('feature select', () => {
+    function featureSelect(el) {
+      return shadow(el).querySelector('#featureSelect');
+    }
+
+    function chartFeature(el) {
+      return shadow(el).querySelector('interop-feature-chart').feature;
+    }
+
+    function shownReferences(el) {
+      return [...shadow(el).querySelectorAll('#featureReferenceList a, #featureReferenceList span')]
+        .filter(isDisplayed)
+        .map(link => [link.localName, link.textContent.trim(), link.getAttribute('href')]);
+    }
+
+    test('shows the summary for a feature it doesn\'t know', async() => {
+      const el = await createDashboard(YEAR, 'feature=no-such-feature');
+      assert.equal(featureSelect(el).value, 'summary');
+      assert.equal(el.feature, 'no-such-feature');
+      assert.equal(chartFeature(el), 'no-such-feature');
+      assert.equal(urlQuery(), 'feature=no-such-feature');
+      assert.deepEqual(shownReferences(el), [['span', 'Spec', null], ['span', 'MDN', null], ['span', 'Tests', null]]);
+    });
+
+    test('setting the feature charts it but leaves the select as it was', async() => {
+      const el = await createDashboard();
+      el.feature = 'interop-2023-grid';
+      await nextFrame();
+      assert.equal(chartFeature(el), 'interop-2023-grid');
+      assert.equal(urlQuery(), 'feature=interop-2023-grid');
+      assert.equal(featureSelect(el).value, 'summary');
+      assert.equal(shownReferences(el)[0][0], 'a');
+    });
+
+    test('choosing the summary again takes the feature out of the URL', async() => {
+      sandbox.spy(window.history, 'pushState');
+      const el = await createDashboard();
+      const select = featureSelect(el);
+      select.value = 'interop-2023-grid';
+      select.dispatchEvent(new Event('change'));
+      await nextFrame();
+      assert.equal(urlQuery(), 'feature=interop-2023-grid');
+      select.value = 'summary';
+      select.dispatchEvent(new Event('change'));
+      await nextFrame();
+      assert.equal(el.feature, 'summary');
+      assert.equal(chartFeature(el), 'summary');
+      assert.equal(urlQuery(), '');
+      assert.equal(window.history.pushState.callCount, 2);
+      assert.deepEqual(shownReferences(el), [['span', 'Spec', null], ['span', 'MDN', null], ['span', 'Tests', null]]);
+    });
+
+    test('selects the feature from the URL in the list', async() => {
+      const el = await createDashboard(YEAR, 'feature=interop-2021-aspect-ratio');
+      const select = featureSelect(el);
+      assert.equal(select.value, 'interop-2021-aspect-ratio');
+      assert.equal(select.selectedOptions[0].parentNode.label, 'Previous Focus Areas');
+      assert.lengthOf([...select.options].filter(option => option.selected), 1);
+    });
+  });
+
+  suite('URL', () => {
+    // Creates a 2023 dashboard with the URL query, letting setUp() change the
+    // element before it is connected. Returns the element and each
+    // pushState() or replaceState() call made after it was created, with
+    // whether the scores had loaded by then.
+    async function createDashboardSetUpEarly(query, setUp) {
+      addUrlQuery(query);
+      const el = document.createElement('interop-dashboard');
+      const calls = [];
+      for (const method of ['pushState', 'replaceState']) {
+        const original = window.history[method].bind(window.history);
+        sandbox.stub(window.history, method).callsFake((...args) => {
+          calls.push([method, el.scores !== undefined]);
+          return original(...args);
+        });
+      }
+      el.setAttribute('year', YEAR);
+      setUp(el);
+      const container = await fixture(html`<div></div>`);
+      container.append(el);
+      await waitForScoreTables(el);
+      await nextFrame();
+      return { el, calls };
+    }
+
+    test('updates the page\'s history entry once loaded, then adds one for each change', async() => {
+      const { el, calls } = await createDashboardSetUpEarly('feature=interop-2023-grid&foo=bar', () => {});
+      assert.deepEqual(calls, [['replaceState', true]]);
+      assert.equal(urlQuery(), 'feature=interop-2023-grid');
+
+      el.feature = 'interop-2022-subgrid';
+      await nextFrame();
+      el.stable = true;
+      await nextFrame();
+      assert.deepEqual(calls, [['replaceState', true], ['pushState', true], ['pushState', true]]);
+      assert.equal(urlQuery(), 'feature=interop-2022-subgrid&stable');
+    });
+
+    for (const [how, setFeature] of [
+      ['property', el => {
+        el.feature = 'interop-2022-subgrid';
+      }],
+      ['attribute', el => el.setAttribute('feature', 'interop-2022-subgrid')],
+    ]) {
+      test(`leaves the URL alone until loaded when the feature ${how} is set before connecting`, async() => {
+        const { el, calls } = await createDashboardSetUpEarly('feature=interop-2023-grid&stable', setFeature);
+        // load() takes the feature from the URL, and only then is the URL
+        // updated, without adding a history entry.
+        assert.deepEqual(calls, [['replaceState', true]]);
+        assert.equal(el.feature, 'interop-2023-grid');
+        assert.equal(urlQuery(), 'feature=interop-2023-grid&stable');
+      });
+    }
+
+    test('still updates the URL once loaded when the options set before connecting are the URL\'s', async() => {
+      // Loading doesn't change the feature or embedded, but the URL is still
+      // updated to drop the options the dashboard doesn't know.
+      const { calls } = await createDashboardSetUpEarly('feature=interop-2023-grid&embedded&foo=bar', el => {
+        el.feature = 'interop-2023-grid';
+        el.embedded = true;
+      });
+      assert.deepEqual(calls, [['replaceState', true]]);
+      assert.equal(urlQuery(), 'feature=interop-2023-grid&embedded');
+    });
+
+    test('adds a history entry when the URL changes, and only then', async() => {
+      sandbox.spy(window.history, 'pushState');
+      const el = await createDashboard(YEAR, 'embedded');
+      assert.equal(urlQuery(), 'embedded');
+      assert.equal(window.history.pushState.callCount, 0);
+
+      el.stable = true;
+      await nextFrame();
+      assert.equal(urlQuery(), 'stable&embedded');
+      assert.equal(window.history.pushState.callCount, 1);
+
+      el.embedded = false;
+      await nextFrame();
+      assert.equal(urlQuery(), 'stable');
+      assert.equal(window.history.pushState.callCount, 2);
+
+      // An empty feature is the summary, so the URL stays the same.
+      el.feature = '';
+      await nextFrame();
+      assert.equal(urlQuery(), 'stable');
+      assert.equal(window.history.pushState.callCount, 2);
+
+      el.isMobileScoresView = true;
+      await nextFrame();
+      assert.equal(urlQuery(), 'stable&mobile-view');
+      assert.equal(window.history.pushState.callCount, 3);
+    });
+
+    test('clicking the channel already shown changes nothing', async() => {
+      sandbox.spy(window.history, 'pushState');
+      const el = await createDashboard();
+      shadow(el).querySelector('#toggleExperimental').click();
+      await nextFrame();
+      assert.isFalse(el.stable);
+      shadow(el).querySelector('#toggleStable').click();
+      await nextFrame();
+      shadow(el).querySelector('#toggleStable').click();
+      await nextFrame();
+      assert.isTrue(el.stable);
+      assert.equal(window.history.pushState.callCount, 1);
+      assert.isTrue(InteropDashboard.prototype.toggleMobileView.notCalled);
+    });
+
+    test('keeps only the options it knows on load, without adding a history entry', async() => {
+      sandbox.spy(window.history, 'pushState');
+      await createDashboard(YEAR, 'feature=summary&foo=bar&stable');
+      assert.equal(urlQuery(), 'stable');
+      assert.equal(window.history.pushState.callCount, 0);
+    });
+
+    test('setting the channel updates the buttons and the URL', async() => {
+      const el = await createDashboard();
+      el.stable = true;
+      await nextFrame();
+      const [stable, experimental] = ['toggleStable', 'toggleExperimental'].map(id => shadow(el).querySelector(`#${id}`));
+      assert.isTrue(stable.classList.contains('selected'));
+      assert.isTrue(experimental.classList.contains('unselected'));
+      assert.equal(urlQuery(), 'stable');
+      assert.isTrue(shadow(el).querySelector('interop-summary').stable);
+      assert.isTrue(shadow(el).querySelector('interop-feature-chart').stable);
+    });
+  });
+
+  suite('2021', () => {
+    test('uses a narrow single column, and has no investigations', async() => {
+      const el = await createDashboard('2021');
+      assert.equal(shadow(el).querySelector('.grid-container').style.display, 'block');
+      assert.equal(shadow(el).querySelector('.extra-description').style.display, 'none');
+      assert.lengthOf(scoreTables(el), 1);
+      const link = [...shadow(el).querySelectorAll('a')].find(a => a.textContent.trim() === 'file an issue');
+      // Interop 2021 has no issue URL. The link's href property is set to
+      // undefined, which the browser turns into the text 'undefined'.
+      assert.equal(link.getAttribute('href'), 'undefined');
     });
   });
 });

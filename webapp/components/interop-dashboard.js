@@ -7,21 +7,18 @@
 import { browserIcon, browserIconName, isChromeEdgeCombo } from './interop-browser-info.js';
 import { interopData } from './interop-data.js';
 import { InteropDataManager } from './interop-data-manager.js';
-import { WPTFlags } from './wpt-flags.js';
+import { LitWPTFlags } from './wpt-flags.js';
 import { calculateColor } from './utils.js';
 import './wpt-button.js';
-import '../node_modules/@polymer/polymer/lib/elements/dom-if.js';
-import '../node_modules/@polymer/polymer/lib/elements/dom-repeat.js';
-import { html, PolymerElement } from '../node_modules/@polymer/polymer/polymer-element.js';
-import { afterNextRender } from '../node_modules/@polymer/polymer/lib/utils/render-status.js';
+import { LitElement, css, html, nothing } from 'lit';
+import { guard } from 'lit/directives/guard.js';
+import { ifDefined } from 'lit/directives/if-defined.js';
 
 // InteropDashboard is a custom element that holds the overall interop dashboard.
 // The dashboard breaks down into top-level summary scores, a small description,
 // graphs per feature, and a table of currently tracked tests.
-class InteropDashboard extends WPTFlags(PolymerElement) {
-  static get template() {
-    return html`
-      <style>
+class InteropDashboard extends LitWPTFlags(LitElement) {
+  static styles = css`
         :host {
           display: block;
           max-width: 1400px;
@@ -343,37 +340,58 @@ class InteropDashboard extends WPTFlags(PolymerElement) {
             background: hsl(0 0% 0% / 5%);
           }
         }
-      </style>
-      <div class="previous-year-banner" hidden$=[[isCurrentYear]]>
+
+        /* The message shown when the scores fail to load is the element's
+           text (in its light DOM), and looks as it did before the dashboard
+           rendered anything. */
+        :host([load-failed]) {
+          display: inline;
+          font-family: inherit;
+          line-height: inherit;
+        }
+  `;
+
+  render() {
+    if (this.#loadFailed) {
+      return html`<slot></slot>`;
+    }
+    // Nothing is rendered until the scores have loaded.
+    if (!this.#loaded) {
+      return nothing;
+    }
+    const browserInfoList = this.getYearProp('browserInfo');
+    const numBrowsers = this.getYearProp('numBrowsers');
+    return html`
+      <div class="previous-year-banner" ?hidden=${this.isCurrentYear}>
         <p>
           You are viewing Interop data from a previous year.
-          <a href="/interop-[[currentInteropYear]]">View the current Interop Dashboard</a>.
+          <a href="/interop-${this.currentInteropYear}">View the current Interop Dashboard</a>.
         </p>
       </div>
       <div class="grid-container">
         <div class="grid-item grid-item-header">
-          <h1>[[dashboardTitle]]</h1>
+          <h1>${this.dashboardTitle}</h1>
           <div class="channel-area">
-            <wpt-button id="toggleStable" class$="[[stableButtonClass(stable, isMobileScoresView)]]" on-click="clickStable">Stable</wpt-button>
-            <wpt-button id="toggleExperimental" class$="[[experimentalButtonClass(stable, isMobileScoresView)]]" on-click="clickExperimental">Experimental</wpt-button>
-            <wpt-button id="toggleMobile" class$="[[mobileButtonClass(isMobileScoresView)]]" on-click="clickMobile" hidden$="[[!shouldShowMobileScoresView()]]">Mobile</wpt-button>
+            <wpt-button id="toggleStable" class=${this.stableButtonClass(this.stable, this.isMobileScoresView)} @click=${this.clickStable}>Stable</wpt-button>
+            <wpt-button id="toggleExperimental" class=${this.experimentalButtonClass(this.stable, this.isMobileScoresView)} @click=${this.clickExperimental}>Experimental</wpt-button>
+            <wpt-button id="toggleMobile" class=${this.mobileButtonClass(this.isMobileScoresView)} @click=${this.clickMobile} ?hidden=${!this.shouldShowMobileScoresView()}>Mobile</wpt-button>
           </div>
-          <div class="text-center" id="mobileWarning" hidden$="[[!isMobileScoresView]]">
+          <div class="text-center" id="mobileWarning" ?hidden=${!this.isMobileScoresView}>
             <p><i>Mobile browser results and how they are obtained are a work in progress. Scores may not reflect the real level of support for a given feature.</i></p>
           </div>
         </div>
         <div class="grid-item grid-item-summary">
           <interop-summary
-            year="[[year]]"
-            data-manager="[[dataManager]]"
-            scores="[[scores]]"
-            stable="[[stable]]"
-            is-mobile-scores-view="[[isMobileScoresView]]">
+            .year=${this.year}
+            .dataManager=${this.dataManager}
+            .scores=${this.scores}
+            .stable=${this.stable}
+            .isMobileScoresView=${this.isMobileScoresView}>
           </interop-summary>
         </div>
         <div class="grid-item grid-item-description">
-          <p>Interop [[year]] is a cross-browser effort to improve the interoperability of the web —
-          to reach a state where each technology works exactly the same in every browser.</p>
+          <p>${`Interop ${this.year} is a cross-browser effort to improve the interoperability of the web —
+          to reach a state where each technology works exactly the same in every browser.`}</p>
         </div>
         <div class="grid-item-bottom-desc">
           <div class="extra-description">
@@ -397,7 +415,7 @@ class InteropDashboard extends WPTFlags(PolymerElement) {
           to contribute improvements to
           <a href="https://github.com/web-platform-tests/wpt" target="_blank">WPT</a>
           and then
-          <a href="[[getYearProp('issueURL')]]" target="_blank">file an issue</a>
+          <a .href=${this.getYearProp('issueURL')} target="_blank">file an issue</a>
           to request updating the set of tests used for scoring. You're also
           welcome to
           <a href="https://matrix.to/#/#interop20xx:matrix.org?web-instance%5Belement.io%5D=app.element.io" target="_blank">join
@@ -405,119 +423,115 @@ class InteropDashboard extends WPTFlags(PolymerElement) {
         </div>
         <div class="grid-item grid-item-scores">
           <div class="table-card">
-            <template is="dom-repeat" items="{{getYearProp('tableSections')}}" as="section">
+            ${this.getYearProp('tableSections').map((section, index) => html`
               <table class="score-table">
                 <thead>
                   <!-- First score table header with sort functionality -->
-                  <template is="dom-if" if="[[isFirstTable(itemsIndex)]]">
+                  ${this.isFirstTable(index) ? html`
                     <tr class="section-header">
-                      <th class="sortable-header" data-label$="[[section.name]]">
-                        {{section.name}}
-                        <img class="sort-icon-focus-areas" src="[[getFocusAreaSortIcon(sortColumn, isSortedAsc)]]" />
+                      <th class="sortable-header" data-label=${section.name} @click=${() => this.handleSortClick(0)}>
+                        ${section.name}
+                        <img class="sort-icon-focus-areas" src=${this.getFocusAreaSortIcon(this.sortColumn, this.isSortedAsc)} />
                       </th>
-                      <template is="dom-repeat" items="{{getYearProp('browserInfo')}}" as="browserInfo">
-                        <template is="dom-if" if="{{isChromeEdgeCombo(browserInfo)}}">
-                          <th class="sortable-header" data-label="Chrome/Edge">
-                              <template is="dom-if" if="[[stable]]">
+                      ${browserInfoList.map((browserInfo, browserIndex) => html`
+                        ${this.isChromeEdgeCombo(browserInfo) ? html`
+                          <th class="sortable-header" data-label="Chrome/Edge" @click=${() => this.handleSortClick(browserIndex + 1)}>
+                              ${this.stable ? html`
                                 <div class="browser-icons">
                                   <img src="/static/chrome_64x64.png" width="32" alt="Chrome" title="Chrome" />
                                   <img src="/static/edge_64x64.png" width="32" alt="Edge" title="Edge" />
                                 </div>
-                              </template>
-                              <template is="dom-if" if="[[!stable]]">
+                              ` : html`
                                 <div class="browser-icons">
                                   <img src="/static/chrome-dev_64x64.png" width="32" alt="Chrome Dev" title="Chrome Dev" />
                                   <img src="/static/edge-dev_64x64.png" width="32" alt="Edge Dev" title="Edge Dev" />
                                 </div>
-                              </template>
-                            <img class="sort-icon" src="[[getSortIcon(itemsIndex, sortColumn, isSortedAsc)]]" />
+                              `}
+                            <img class="sort-icon" src=${this.getSortIcon(browserIndex, this.sortColumn, this.isSortedAsc)} />
                           </th>
-                        </template>
-                        <template is="dom-if" if="{{!isChromeEdgeCombo(browserInfo)}}">
-                          <th class="sortable-header" data-label$="[[browserInfo.tableName]]">
+                        ` : html`
+                          <th class="sortable-header" data-label=${browserInfo.tableName} @click=${() => this.handleSortClick(browserIndex + 1)}>
                             <div class="browser-icons single-browser-icon">
-                              <img src="[[getBrowserIcon(browserInfo, stable)]]" width="32" alt="[[getBrowserIconName(browserInfo, stable)]]" title="[[getBrowserIconName(browserInfo, stable)]]" />
+                              <img src=${this.getBrowserIcon(browserInfo, this.stable)} width="32" alt=${this.getBrowserIconName(browserInfo, this.stable)} title=${this.getBrowserIconName(browserInfo, this.stable)} />
                             </div>
-                            <img class="sort-icon" src="[[getSortIcon(itemsIndex, sortColumn, isSortedAsc)]]" />
+                            <img class="sort-icon" src=${this.getSortIcon(browserIndex, this.sortColumn, this.isSortedAsc)} />
                           </th>
-                        </template>
-                      </template>
-                      <template is="dom-if" if="{{isMobileScoresView}}">
-                        <th class="sortable-header" data-label="Safari iOS">
+                        `}
+                      `)}
+                      ${this.isMobileScoresView ? html`
+                        <th class="sortable-header" data-label="Safari iOS" @click=${() => this.handleSortClick(numBrowsers + 1)}>
                           <div class="browser-icons single-browser-icon">
                             <img src="/static/wktr_64x64.png" width="32" alt="Safari iOS" title="Safari iOS" />
                           </div>
-                          <img class="sort-icon" src="[[getSortIcon(2, sortColumn, isSortedAsc)]]" />
+                          <img class="sort-icon" src=${this.getSortIcon(2, this.sortColumn, this.isSortedAsc)} />
                         </th>
-                      </template>
-                      <th class="sortable-header" data-label="Interop">
+                      ` : nothing}
+                      <th class="sortable-header" data-label="Interop" @click=${() => this.handleSortClick(numBrowsers + (this.isMobileScoresView ? 2 : 1))}>
                         <div class="interop-header">INTEROP</div>
-                        <img class="sort-icon" src="[[getInteropSortIcon(sortColumn, isSortedAsc)]]" />
+                        <img class="sort-icon" src=${this.getInteropSortIcon(this.sortColumn, this.isSortedAsc)} />
                       </th>
                     </tr>
-                  </template>
+                  ` : nothing}
 
                   <!-- All other score table headers after the first -->
-                  <template is="dom-if" if="[[!isFirstTable(itemsIndex)]]">
+                  ${!this.isFirstTable(index) ? html`
                     <tr class="section-header">
-                      <th>{{section.name}}</th>
-                      <template is="dom-if" if="[[section.score_as_group]]">
+                      <th>${section.name}</th>
+                      ${section.score_as_group ? html`
                         <th colspan=4>Group Progress</th>
-                      </template>
-                      <template is="dom-if" if="[[showBrowserIcons(itemsIndex, section.score_as_group)]]">
-                        <template is="dom-repeat" items="{{getYearProp('browserInfo')}}" as="browserInfo">
+                      ` : nothing}
+                      ${this.showBrowserIcons(index, section.score_as_group) ? html`
+                        ${browserInfoList.map(browserInfo => html`
                           <th>
-                            <template is="dom-if" if="{{isChromeEdgeCombo(browserInfo)}}">
-                              <template is="dom-if" if="[[stable]]">
+                            ${this.isChromeEdgeCombo(browserInfo) ? html`
+                              ${this.stable ? html`
                                 <div class="browser-icons">
                                   <img src="/static/chrome_64x64.png" width="32" alt="Chrome" title="Chrome" />
                                   <img src="/static/edge_64x64.png" width="32" alt="Edge" title="Edge" />
                                 </div>
-                              </template>
-                              <template is="dom-if" if="[[!stable]]">
+                              ` : html`
                                 <div class="browser-icons">
                                   <img src="/static/chrome-dev_64x64.png" width="32" alt="Chrome Dev" title="Chrome Dev" />
                                   <img src="/static/edge-dev_64x64.png" width="32" alt="Edge Dev" title="Edge Dev" />
                                 </div>
-                              </template>
-                            </template>
-                            <template is="dom-if" if="{{!isChromeEdgeCombo(browserInfo)}}">
+                              `}
+                            ` : html`
                               <div class="browser-icons single-browser-icon">
-                                <img src="[[getBrowserIcon(browserInfo, stable)]]" width="32" alt="[[getBrowserIconName(browserInfo, stable)]]" title="[[getBrowserIconName(browserInfo, stable)]]" />
+                                <img src=${this.getBrowserIcon(browserInfo, this.stable)} width="32" alt=${this.getBrowserIconName(browserInfo, this.stable)} title=${this.getBrowserIconName(browserInfo, this.stable)} />
                               </div>
-                            </template>
+                            `}
                           </th>
-                        </template>
+                        `)}
                         <th><div class="interop-header">INTEROP</div></th>
-                      </template>
-                      <template is="dom-if" if="[[showNoOtherColumns(section.score_as_group, itemsIndex)]]">
+                      ` : nothing}
+                      ${this.showNoOtherColumns(section.score_as_group, index) ? html`
                         <th></th>
                         <th></th>
                         <th></th>
                         <th></th>
-                      </template>
+                      ` : nothing}
                     </tr>
-                  </template>
+                  ` : nothing}
 
                 </thead>
-                <template is="dom-if" if="[[!section.score_as_group]]">
+                ${!section.score_as_group ? html`
                   <tbody>
-                    <template is="dom-repeat" items="{{sortRows(section.rows, index, sortColumn, isSortedAsc, stable)}}" as="rowName">
-                      <tr data-feature$="[[rowName]]">
+                    ${this.sortRows(section.rows, index, this.sortColumn, this.isSortedAsc, this.stable).map(rowName => html`
+                      <tr data-feature=${rowName}>
                         <td>
                           <div class="card-header-mobile">
-                            <a href$="[[getTestsURL(rowName, stable)]]">[[getRowInfo(rowName, 'description')]]</a>
+                            <a href=${this.getTestsURL(rowName, this.stable)}>${this.getRowInfo(rowName, 'description')}</a>
                           </div>
                         </td>
-                        <template is="dom-repeat" items="{{getYearProp('browserInfo')}}" as="browserInfo">
-                          <td data-label$="[[browserInfo.tableName]]">[[getBrowserScoreForFeature(itemsIndex, rowName, stable)]]</td>
-                        </template>
-                        <template is="dom-if" if="[[isMobileScoresView]]">
+                        ${browserInfoList.map((browserInfo, browserIndex) => html`
+                          <td data-label=${browserInfo.tableName}>${this.getBrowserScoreForFeature(browserIndex, rowName, this.stable)}</td>
+                        `)}
+                        ${this.isMobileScoresView ? html`
                           <td data-label="Safari iOS">--%</td>
-                        </template>
-                        <td data-label="Interop">[[getInteropScoreForFeature(rowName, stable)]]</td>
+                        ` : nothing}
+                        <td data-label="Interop">${this.getInteropScoreForFeature(rowName, this.stable)}</td>
                       </tr>
-                    </template>
+                    `)}
                   </tbody>
                   <tfoot>
                     <tr class="subtotal-row">
@@ -526,73 +540,72 @@ class InteropDashboard extends WPTFlags(PolymerElement) {
                             <strong>TOTAL</strong>
                           </div>
                         </td>
-                      <template is="dom-repeat" items="{{getYearProp('browserInfo')}}" as="browserInfo">
-                        <td data-label$="[[browserInfo.tableName]]">[[getSubtotalScore(itemsIndex, section, stable)]]</td>
-                      </template>
-                      <template is="dom-if" if="[[isMobileScoresView]]">
+                      ${browserInfoList.map((browserInfo, browserIndex) => html`
+                        <td data-label=${browserInfo.tableName}>${this.getSubtotalScore(browserIndex, section, this.stable)}</td>
+                      `)}
+                      ${this.isMobileScoresView ? html`
                         <td data-label="Safari iOS">--%</td>
-                      </template>
-                      <td data-label="Interop">[[getInteropSubtotalScore(section, stable)]]</td>
+                      ` : nothing}
+                      <td data-label="Interop">${this.getInteropSubtotalScore(section, this.stable)}</td>
                     </tr>
                   </tfoot>
-                </template>
-                <template is="dom-if" if="[[section.score_as_group]]">
+                ` : nothing}
+                ${section.score_as_group ? html`
                   <tbody>
-                    <template is="dom-repeat" items="{{section.rows}}" as="rowName">
+                    ${section.rows.map(rowName => html`
                       <tr>
                         <td colspan="4">
-                          <a href$="[[getInvestigationUrl(rowName, section.previous_investigation)]]">[[rowName]]</a>
+                          <a href=${this.getInvestigationUrl(rowName, section.previous_investigation)}>${rowName}</a>
                         </td>
-                        <td data-label="Progress">[[getInvestigationScore(rowName, section.previous_investigation)]]</td>
+                        <td data-label="Progress">${this.getInvestigationScore(rowName, section.previous_investigation)}</td>
                       </tr>
-                    </template>
+                    `)}
                   </tbody>
                   <tfoot>
                     <tr class="subtotal-row">
                       <td colspan="4" class="card-header-mobile"><strong>TOTAL</strong></td>
-                      <td data-label="Total Progress">[[getInvestigationScoreSubtotal(section.previous_investigation)]]</td>
+                      <td data-label="Total Progress">${this.getInvestigationScoreSubtotal(section.previous_investigation)}</td>
                     </tr>
                   </tfoot>
-                </template>
+                ` : nothing}
               </table>
-              <div class="focus-area-description-link" hidden$=[[!shouldShowFocusAreasDescriptionLink(itemsIndex)]]>
-                <a target="_blank" href$="[[focusAreasDescriptionLink]]">Descriptions of all focus areas</a>
+              <div class="focus-area-description-link" ?hidden=${!this.shouldShowFocusAreasDescriptionLink(index)}>
+                <a target="_blank" href=${ifDefined(this.focusAreasDescriptionLink)}>Descriptions of all focus areas</a>
               </div>
-            </template>
+            `)}
           </div>
         </div>
         <div class="grid-item grid-item-graph">
           <section class="focus-area-section">
             <div class="focus-area">
-              <select id="featureSelect">
-                <option value="summary">{{getSummaryOptionText()}}</option>
-                <template is="dom-repeat" items="{{getYearProp('tableSections')}}" as="section" filter="{{filterGroupSections()}}">
-                  <optgroup label="[[section.name]]">
-                    <template is="dom-repeat" items={{section.rows}} as="focusArea">
-                      <option value$="[[focusArea]]" selected="[[isSelected(focusArea)]]">
-                        [[getRowInfo(focusArea, 'description')]]
+              <select id="featureSelect" @change=${this.onFeatureSelectChange}>
+                <option value="summary">${this.getSummaryOptionText()}</option>
+                ${this.getYearProp('tableSections').filter(this.filterGroupSections()).map(section => html`
+                  <optgroup label=${section.name}>
+                    ${section.rows.map(focusArea => html`
+                      <option value=${focusArea} .selected=${guard([focusArea], () => this.isSelected(focusArea))}>
+                        ${this.getRowInfo(focusArea, 'description')}
                       </option>
-                    </template>
+                    `)}
                   </optgroup>
-                </template>
+                `)}
               </select>
             </div>
 
             <div id="featureReferenceList">
-              <template is="dom-repeat" items="[[featureLinks(feature, stable)]]">
-                <template is="dom-if" if="[[item.href]]">
-                  <a href$="[[item.href]]">[[item.text]]</a>
-                </template>
-                <template is="dom-if" if="[[!item.href]]">
-                  <span>[[item.text]]</span>
-                </template>
-              </template>
+              ${this.featureLinks(this.feature, this.stable).map(item => html`
+                ${item.href ? html`
+                  <a href=${item.href}>${item.text}</a>
+                ` : html`
+                  <span>${item.text}</span>
+                `}
+              `)}
             </div>
 
-            <interop-feature-chart year="[[year]]"
-                                   data-manager="[[dataManager]]"
-                                   stable="[[stable]]"
-                                   feature="{{feature}}">
+            <interop-feature-chart .year=${this.year}
+                                   .dataManager=${this.dataManager}
+                                   .stable=${this.stable}
+                                   .feature=${this.feature}>
             </interop-feature-chart>
           </section>
         </div>
@@ -602,72 +615,76 @@ class InteropDashboard extends WPTFlags(PolymerElement) {
           <div class="interop-year-text">
             <p>View by year: </p>
           </div>
-          <template is="dom-repeat" items={{getAllYears()}} as="interopYear">
+          ${this.getAllYears().map(interopYear => html`
             <div class="interop-year-text">
-              <a href="interop-[[interopYear]]">[[interopYear]]</a>
+              <a href="interop-${interopYear}">${interopYear}</a>
             </div>
-          </template>
+          `)}
         </div>
       </footer>
     `;
   }
+
   static get is() {
     return 'interop-dashboard';
   }
 
-  static get properties() {
-    return {
-      year: String,
-      embedded: Boolean,
-      stable: Boolean,
-      feature: String,
-      features: {
-        type: Array,
-        notify: true
-      },
-      dataManager: Object,
-      scores: Object,
-      sortColumn: {
-        type: Number,
-        value: 0
-      },
-      dashboardTitle: String,
-      currentInteropYear: Number,
-      isCurrentYear: {
-        type: Boolean,
-        value: true,
-      },
-      isMobileScoresView: {
-        type: Boolean,
-        value: false,
-      },
-      isSortedAsc: {
-        type: Boolean,
-        value: true
-      },
-      totalChromium: {
-        type: String,
-        value: '0%'
-      },
-      totalFirefox: {
-        type: String,
-        value: '0%'
-      },
-      totalSafari: {
-        type: String,
-        value: '0%'
-      },
-    };
+  static properties = {
+    year: { type: String },
+    embedded: { type: Boolean },
+    stable: { type: Boolean },
+    feature: { type: String },
+    features: { type: Array },
+    dataManager: { type: Object, attribute: 'data-manager' },
+    scores: { type: Object },
+    sortColumn: { type: Number, attribute: 'sort-column' },
+    dashboardTitle: { type: String, attribute: 'dashboard-title' },
+    currentInteropYear: { type: Number, attribute: 'current-interop-year' },
+    isCurrentYear: { type: Boolean, attribute: 'is-current-year' },
+    isMobileScoresView: { type: Boolean, attribute: 'is-mobile-scores-view' },
+    isSortedAsc: { type: Boolean, attribute: 'is-sorted-asc' },
+    focusAreasDescriptionLink: { state: true },
+  };
+
+  #loadStarted = false;
+  // Whether the scores have loaded, so that the dashboard can be rendered.
+  #loaded = false;
+  #loadFailed = false;
+
+  constructor() {
+    super();
+    this.sortColumn = 0;
+    this.isCurrentYear = true;
+    this.isMobileScoresView = false;
+    this.isSortedAsc = true;
   }
 
-  static get observers() {
-    return [
-      'updateUrlParams(embedded, stable, feature, isMobileScoresView)',
-      'updateTotals(features, stable)'
-    ];
+  connectedCallback() {
+    super.connectedCallback();
+    // Load the dashboard the first time it's connected, as Polymer's ready()
+    // did.
+    if (!this.#loadStarted) {
+      this.#loadStarted = true;
+      this.load();
+    }
   }
 
-  async ready() {
+  updated(changedProperties) {
+    super.updated(changedProperties);
+    // Leave the URL alone until load() has read the view from it. The first
+    // update after that always syncs the URL, even if a value set earlier
+    // didn't change while loading.
+    if (!this.#loaded) {
+      return;
+    }
+    if (!this._urlParamsInitialized
+        || changedProperties.has('embedded') || changedProperties.has('stable')
+        || changedProperties.has('feature') || changedProperties.has('isMobileScoresView')) {
+      this.updateUrlParams(this.embedded, this.stable, this.feature, this.isMobileScoresView);
+    }
+  }
+
+  async load() {
     const params = (new URL(document.location)).searchParams;
 
     this.stable = params.get('stable') !== null;
@@ -682,9 +699,6 @@ class InteropDashboard extends WPTFlags(PolymerElement) {
       this.dashboardTitle = `Interop ${this.year} Dashboard`;
     }
 
-    // Build the scores first and assign them once, rather than filling in an
-    // assigned object, so that the change is seen without relying on this
-    // running before super.ready().
     let experimental, stable;
     try {
       experimental = await this.dataManager.getMostRecentScores(false);
@@ -695,6 +709,9 @@ class InteropDashboard extends WPTFlags(PolymerElement) {
       // eslint-disable-next-line no-console
       console.error('Failed to load the Interop scores:', error);
       this.textContent = 'The Interop scores could not be loaded. Please try reloading the page.';
+      this.#loadFailed = true;
+      this.setAttribute('load-failed', '');
+      this.requestUpdate();
       return;
     }
     this.scores = { experimental, stable };
@@ -710,32 +727,32 @@ class InteropDashboard extends WPTFlags(PolymerElement) {
     this.isCurrentYear = this.year === this.currentInteropYear;
     this.focusAreasDescriptionLink = this.dataManager.getYearProp('focusAreasDescriptionLink');
 
-    super.ready();
-
     this.embedded = params.get('embedded') !== null;
     // The default view of the page is the summary scores graph for
     // experimental releases of browsers.
     this.feature = params.get('feature') || this.getYearProp('summaryFeatureName');
 
-    this.$.featureSelect.value = this.feature;
-    this.$.featureSelect.addEventListener('change', () => {
-      this.feature = this.$.featureSelect.value;
-    });
+    this.#loaded = true;
+    this.requestUpdate();
+    await this.updateComplete;
 
-    this.$.toggleStable.setAttribute('aria-pressed', this.stable);
-    this.$.toggleExperimental.setAttribute('aria-pressed', !this.stable);
+    this.renderRoot.querySelector('#toggleStable').setAttribute('aria-pressed', this.stable);
+    this.renderRoot.querySelector('#toggleExperimental').setAttribute('aria-pressed', !this.stable);
     // Keep the block-level design for interop 2021-2022
     if (this.year === '2021' || this.year === '2022' || this.isMobileScoresView) {
-      const gridContainerDiv = this.shadowRoot.querySelector('.grid-container');
+      const gridContainerDiv = this.renderRoot.querySelector('.grid-container');
       gridContainerDiv.style.display = 'block';
       gridContainerDiv.style.maxWidth = '700px';
       gridContainerDiv.style.margin = 'auto';
       // Dashboards after 2022 also display a special description,
       // which is not displayed in previous years.
-      const extraDescriptionDiv = this.shadowRoot.querySelector('.extra-description');
+      const extraDescriptionDiv = this.renderRoot.querySelector('.extra-description');
       extraDescriptionDiv.style.display = 'none';
     }
-    afterNextRender(this, this.addSortEvents);
+  }
+
+  onFeatureSelectChange(e) {
+    this.feature = e.target.value;
   }
 
   getSubtotalScoreStyle(section, isStable) {
@@ -750,12 +767,6 @@ class InteropDashboard extends WPTFlags(PolymerElement) {
     const score = this.getNumericalBrowserScoreByFeature(interopIndex, feature, isStable);
     const colors = calculateColor(score);
     return `color: color-mix(in lch, ${colors[0]} 70%, black); background-color: ${colors[1]}`;
-  }
-
-  // Add the on-click handlers for sorting by a specific table header.
-  addSortEvents() {
-    const sortableHeaders = this.shadowRoot.querySelectorAll('.sortable-header');
-    sortableHeaders.forEach((header, i) => header.addEventListener('click', () => this.handleSortClick(i)));
   }
 
   isSelected(feature) {
@@ -928,15 +939,25 @@ class InteropDashboard extends WPTFlags(PolymerElement) {
     return this.dataManager.getYearProp(prop);
   }
 
-  updateTotals(features) {
-    if (!features) {
-      return;
-    }
+  // The summary scores of the first three browsers, once the features are set.
+  get totalChromium() {
+    return this.getTotal(0);
+  }
 
+  get totalFirefox() {
+    return this.getTotal(1);
+  }
+
+  get totalSafari() {
+    return this.getTotal(2);
+  }
+
+  getTotal(browserIndex) {
+    if (!this.features) {
+      return '0%';
+    }
     const summaryFeatureName = this.getYearProp('summaryFeatureName');
-    this.totalChromium = this.getBrowserScoreForFeature(0, summaryFeatureName, this.stable);
-    this.totalFirefox = this.getBrowserScoreForFeature(1, summaryFeatureName, this.stable);
-    this.totalSafari = this.getBrowserScoreForFeature(2, summaryFeatureName, this.stable);
+    return this.getBrowserScoreForFeature(browserIndex, summaryFeatureName, this.stable);
   }
 
   updateUrlParams(embedded, isStable, feature, isMobileScoresView) {
@@ -994,8 +1015,8 @@ class InteropDashboard extends WPTFlags(PolymerElement) {
     } else {
       this.stable = false;
       this.isMobileScoresView = false;
-      this.$.toggleStable.setAttribute('aria-pressed', false);
-      this.$.toggleExperimental.setAttribute('aria-pressed', true);
+      this.renderRoot.querySelector('#toggleStable').setAttribute('aria-pressed', false);
+      this.renderRoot.querySelector('#toggleExperimental').setAttribute('aria-pressed', true);
     }
   }
 
@@ -1008,8 +1029,8 @@ class InteropDashboard extends WPTFlags(PolymerElement) {
     } else {
       this.stable = true;
       this.isMobileScoresView = false;
-      this.$.toggleStable.setAttribute('aria-pressed', true);
-      this.$.toggleExperimental.setAttribute('aria-pressed', false);
+      this.renderRoot.querySelector('#toggleStable').setAttribute('aria-pressed', true);
+      this.renderRoot.querySelector('#toggleExperimental').setAttribute('aria-pressed', false);
     }
   }
 
