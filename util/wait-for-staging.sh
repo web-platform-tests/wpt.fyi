@@ -67,7 +67,9 @@ function check_round() {
   check_page "/results/?label=master" "wpt-app" &&
     check_page "/runs" "wpt-runs" &&
     check_module "/node_modules/lit/index.js" &&
-    check_module "/node_modules/@polymer/polymer/polymer-element.js"
+    check_module "/node_modules/@polymer/polymer/polymer-element.js" &&
+    check_module "/robots.txt" &&
+    check_module "/favicon.ico"
 }
 
 info "Waiting for ${BASE_URL} to pass every check for ${WAIT_STABLE}s in a row (timeout ${WAIT_TIMEOUT}s)..."
