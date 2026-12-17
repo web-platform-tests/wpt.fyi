@@ -67,8 +67,6 @@ import {
 import '../components/wpt-icon.js';
 import '../components/wpt-icon-button.js';
 
-const TEST_TYPES = ['manual', 'reftest', 'testharness', 'visual', 'wdspec', 'test262'];
-
 export { VIEW_ENUM };
 
 class WPTResults extends PolymerNotify(LitAmendMetadataMixin(Pluralizer(WPTColors(LitWPTFlags(LitPathInfo(LitLoadingState(LitTestRunsUIBase))))))) {
@@ -744,7 +742,7 @@ class WPTResults extends PolymerNotify(LitAmendMetadataMixin(Pluralizer(WPTColor
     );
   }
 
-  pathUpdated(path) {
+  pathUpdated() {
     this.refreshDisplayedNodes();
     if (this.testRuns) {
       this.sortCol = new Array(this.testRuns.length).fill(false);
@@ -824,7 +822,7 @@ class WPTResults extends PolymerNotify(LitAmendMetadataMixin(Pluralizer(WPTColor
       // Change prop by view.
       let prefix = '';
       if (this.isDefaultView()) {
-        prefix = 'subtest_'
+        prefix = 'subtest_';
       } else if (this.isTestView()) {
         prefix = 'test_view_';
       }
