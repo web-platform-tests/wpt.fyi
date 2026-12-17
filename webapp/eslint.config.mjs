@@ -20,7 +20,6 @@ const compat = new FlatCompat({
 // them. Don't add files to it.
 const polymerFiles = [
     "components/product-builder.js",
-    "components/test-file-results-table.js",
     "components/test-file-results.js",
     "components/test-runs.js",
     "components/test/loading-state.test.js",
