@@ -739,4 +739,85 @@ suite('TestRunsQueryBuilder', () => {
       await assertFooBar(builder);
     });
   });
+
+  suite('product cards', () => {
+    const cards = () => [...queryBuilder.shadowRoot.querySelectorAll('product-builder')];
+
+    setup(async() => {
+      queryBuilder.productSpecs = ['firefox-120[experimental]', 'safari[beta,foo]'];
+      await aTimeout(0);
+    });
+
+    test('show the products', async() => {
+      assert.deepEqual(cards().map(c => c.spec), ['firefox-120[experimental]', 'safari[beta,foo]']);
+      assert.deepEqual(cards().map(c => [c.browserName, c.browserVersion, c.labels, c._channel]), [
+        ['firefox', '120', ['experimental'], 'experimental'],
+        ['safari', '', ['beta', 'foo'], 'beta'],
+      ]);
+      assert.deepEqual(queryBuilder.productSpecs, ['firefox-120[experimental]', 'safari[beta,foo]']);
+      assert.deepEqual(queryBuilder.products.map(p => [p.browser_name, p.browser_version, p.labels]), [
+        ['firefox', '120', ['experimental']],
+        ['safari', undefined, ['beta', 'foo']],
+      ]);
+      for (const card of cards()) {
+        assert.equal(getComputedStyle(card).display, 'inline-block');
+        assert.equal(getComputedStyle(card).maxWidth, '180px');
+      }
+    });
+
+    test('deleting the first card shows the next product in it, and leaves the products and query of that product', async() => {
+      const [first] = cards();
+      await first.updateComplete;
+      first.shadowRoot.querySelector('wpt-icon-button').click();
+      // The query's round trip puts the shared label last.
+      assert.deepEqual(queryBuilder.productSpecs, ['safari[foo,beta]']);
+      await aTimeout(0);
+      assert.equal(cards().length, 1);
+      assert.isTrue(cards()[0] === first);
+      assert.deepEqual([first.browserName, first.browserVersion, first.labels, first._channel],
+        ['safari', '', ['foo', 'beta'], 'beta']);
+      assert.equal(first.spec, 'safari[foo,beta]');
+      assert.deepEqual(queryBuilder.productSpecs, ['safari[foo,beta]']);
+      assert.deepEqual(queryBuilder.products.map(p => [p.browser_name, p.browser_version, p.labels]),
+        [['safari', undefined, ['foo', 'beta']]]);
+      const query = new URLSearchParams(queryBuilder.query);
+      assert.deepEqual(query.getAll('product'), ['safari[foo]']);
+      assert.deepEqual(query.getAll('label'), ['beta']);
+    });
+
+    test('changing the channel of a card updates the products and the query', () => {
+      cards()[1]._channel = 'stable';
+      assert.deepEqual(queryBuilder.products[1].labels, ['foo', 'stable']);
+      assert.deepEqual(queryBuilder.productSpecs, ['firefox-120[experimental]', 'safari[foo,stable]']);
+      cards()[0]._channel = 'any';
+      assert.deepEqual(queryBuilder.productSpecs, ['firefox-120', 'safari[foo,stable]']);
+    });
+
+    test('typing a version in a card updates the query', async() => {
+      const card = cards()[0];
+      await card.updateComplete;
+      const field = card.shadowRoot.querySelector('wpt-input');
+      const input = field ? field.shadowRoot.querySelector('input') : card.shadowRoot.querySelector('input[list]');
+      assert.equal(input.value, '120');
+      input.value = '121';
+      input.dispatchEvent(new Event('input', { bubbles: true, composed: true }));
+      assert.deepEqual(queryBuilder.productSpecs, ['firefox-121[experimental]', 'safari[beta,foo]']);
+      assert.include(new URLSearchParams(queryBuilder.query).getAll('product'), 'firefox-121[experimental]');
+    });
+
+    test('submitting moves a channel label into every card before calling onSubmit', () => {
+      let specs, products, labels;
+      queryBuilder.onSubmit = () => {
+        specs = queryBuilder.productSpecs;
+        products = queryBuilder.queryParams.product;
+        labels = queryBuilder.labels;
+      };
+      queryBuilder.labels = ['stable', 'foo'];
+      queryBuilder.submit();
+      assert.deepEqual(specs, ['firefox-120[stable]', 'safari[foo,stable]']);
+      // The query lists the label that every product shares once, in label.
+      assert.deepEqual(products, ['firefox-120', 'safari[foo]']);
+      assert.deepEqual(labels, ['foo']);
+    });
+  });
 });
