@@ -6,7 +6,7 @@
 
 import { assert, fixture, html } from '@open-wc/testing';
 import { LitElement } from 'lit';
-import { wptColorsStyles } from '../wpt-colors.js';
+import { WPTColors, wptColorsStyles } from '../wpt-colors.js';
 
 const PASS_RATE_CLASSES = [
   ['passes-none', '--wpt-red-300'],
@@ -34,22 +34,6 @@ class LitColorsHost extends LitElement {
 }
 window.customElements.define('lit-wpt-colors-host', LitColorsHost);
 
-// What `<style include="wpt-colors">` gives a Polymer element: the
-// dom-module's styles copied into its shadow root.
-class DomModuleColorsHost extends HTMLElement {
-  connectedCallback() {
-    const style = document.querySelector('dom-module#wpt-colors')
-      .querySelector('template').content.querySelector('style');
-    this.attachShadow({mode: 'open'}).append(style.cloneNode(true));
-    for (const [name] of PASS_RATE_CLASSES) {
-      const div = document.createElement('div');
-      div.className = name;
-      this.shadowRoot.append(div);
-    }
-  }
-}
-window.customElements.define('dom-module-wpt-colors-host', DomModuleColorsHost);
-
 function backgrounds(el) {
   return PASS_RATE_CLASSES.map(([name]) =>
     getComputedStyle(el.shadowRoot.querySelector(`.${name}`)).backgroundColor);
@@ -63,10 +47,14 @@ suite('wpt-colors.js', () => {
     assert.deepEqual(backgrounds(el), PASS_RATE_CLASSES.map((_, i) => `rgb(${i + 1}, 0, 0)`));
   });
 
-  test('the wpt-colors dom-module has the same styles', async() => {
-    const wrapper = await fixture(html`<div style=${TOKENS}><dom-module-wpt-colors-host></dom-module-wpt-colors-host></div>`);
-    const el = wrapper.querySelector('dom-module-wpt-colors-host');
-    assert.deepEqual(backgrounds(el), PASS_RATE_CLASSES.map((_, i) => `rgb(${i + 1}, 0, 0)`));
-    assert.equal(el.shadowRoot.querySelector('style').textContent, wptColorsStyles.cssText);
+  test('WPTColors gives the pass-rate class and color of a pass rate', () => {
+    const colors = new (WPTColors(class {}))();
+    assert.deepEqual(
+      [[0, 0], [0, 4], [1, 100], [1, 4], [2, 4], [3, 4], [99, 100], [4, 4], [5, 4]]
+        .map(([passes, total]) => colors.passRateClass(passes, total)),
+      ['passes-none', 'passes-none', 'passes-hardly', 'passes-a-few', 'passes-half',
+        'passes-lots', 'passes-most', 'passes-all', 'passes-all']);
+    assert.equal(colors.passRateColorRGBA(4, 4, 0.5), 'rgba(129, 199, 132, 0.5)');
+    assert.equal(colors.passRateColorRGBA(0, 4, 1), 'rgba(229, 115, 115, 1)');
   });
 });

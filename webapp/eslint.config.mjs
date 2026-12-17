@@ -20,14 +20,12 @@ const compat = new FlatCompat({
 // them. Don't add files to it.
 const polymerFiles = [
     "components/test-runs.js",
-    "components/test/loading-state.test.js",
     "components/test/path.test.js",
     // Tests binding Polymer parents to Lit children; goes with polymer-notify.js.
     "components/test/polymer-notify.test.js",
     "components/test/product-info.test.js",
     "components/test/results-navigation.test.js",
     "components/test/test-runs-query.test.js",
-    "components/test/wpt-amend-metadata.test.js",
     "components/test/wpt-flags.test.js",
     "views/wpt-app.js",
 ];

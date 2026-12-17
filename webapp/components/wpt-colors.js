@@ -7,7 +7,6 @@
 import { css } from 'lit';
 
 // The pass-rate background classes, for Lit elements' `static styles`.
-// Polymer elements get the same styles with `<style include="wpt-colors">`.
 const wptColorsStyles = css`
   .passes-none { background-color: var(--wpt-red-300); }
   .passes-hardly { background-color: var(--wpt-orange-300); }
@@ -18,17 +17,6 @@ const wptColorsStyles = css`
   .passes-all { background-color: var(--wpt-green-300); }
 `;
 
-const $_documentContainer = document.createElement('template');
-
-$_documentContainer.innerHTML = `<dom-module id="wpt-colors">
-  <template>
-    <style>${wptColorsStyles.cssText}</style>
-  </template>
-
-
-</dom-module>`;
-
-document.head.appendChild($_documentContainer.content);
 const wpt = window.wpt || {};
 // RGB values from https://material.io/design/color/
 wpt.colors = [

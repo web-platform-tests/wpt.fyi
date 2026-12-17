@@ -2,20 +2,9 @@ import { assert, expect, fixture, fixtureSync, html, waitUntil } from '@open-wc/
 import { LitElement } from 'lit';
 import sinon from 'sinon';
 import { deepActiveElement, dialogBox, isDialogShown } from './util/dialogs.js';
-import { html as polymerHtml, PolymerElement } from '../../node_modules/@polymer/polymer/polymer-element.js';
-import { LitPathInfo, PathInfo } from '../path.js';
+import { LitPathInfo } from '../path.js';
 import { Pluralizer } from '../pluralize.js';
-import { AmendMetadataMixin, LitAmendMetadataMixin } from '../wpt-amend-metadata.js';
-
-class ConcreteType extends AmendMetadataMixin(PolymerElement) {}
-window.customElements.define('amend-metadata-util-concrete', ConcreteType);
-
-class PolymerAmendHost extends AmendMetadataMixin(Pluralizer(PathInfo(PolymerElement))) {
-  static get template() {
-    return polymerHtml`<span id="out">[[selectedMetadata.length]] [[hasSelections]]</span>`;
-  }
-}
-window.customElements.define('polymer-amend-metadata-host', PolymerAmendHost);
+import { LitAmendMetadataMixin } from '../wpt-amend-metadata.js';
 
 class LitAmendHost extends LitAmendMetadataMixin(Pluralizer(LitPathInfo(LitElement))) {
   render() {
@@ -24,198 +13,155 @@ class LitAmendHost extends LitAmendMetadataMixin(Pluralizer(LitPathInfo(LitEleme
 }
 window.customElements.define('lit-amend-metadata-host', LitAmendHost);
 
-const amendHosts = [
-  {
-    name: 'AmendMetadataMixin (Polymer host)',
-    create: () => fixture(html`<polymer-amend-metadata-host></polymer-amend-metadata-host>`),
-    createWithPath: () => fixture(html`<polymer-amend-metadata-host path="/initial"></polymer-amend-metadata-host>`),
-    rendered: async() => {},
-  },
-  {
-    name: 'LitAmendMetadataMixin (Lit host)',
-    create: () => fixture(html`<lit-amend-metadata-host></lit-amend-metadata-host>`),
-    createWithPath: () => fixture(html`<lit-amend-metadata-host path="/initial"></lit-amend-metadata-host>`),
-    rendered: el => el.updateComplete,
-  },
-];
-
 suite('wpt-amend-metadata', () => {
-  suite('AmendMetadataMixin', () => {
-    let appFixture = null;
-    let td = null;
-    let toast = null;
+  suite('LitAmendMetadataMixin', () => {
+    let el;
+    let toast;
 
-    setup(() => {
-      appFixture = fixtureSync(html`<amend-metadata-util-concrete></amend-metadata-util-concrete>`);
-      td = document.createElement('td');
-      toast = document.createElement('wpt-toast');
+    function out() {
+      return el.shadowRoot.querySelector('#out').textContent;
+    }
+
+    setup(async() => {
+      el = await fixture(html`<lit-amend-metadata-host></lit-amend-metadata-host>`);
+      toast = { show: sinon.spy(), hide: sinon.spy() };
     });
 
-    test('handleSelect', () => {
-      appFixture.handleSelect(td, 'chrome', 'testA', toast);
+    teardown(() => {
+      sinon.restore();
+    });
 
-      assert.deepEqual(appFixture.selectedMetadata, [{ test: 'testA', product: 'chrome' }]);
-      expect(td.hasAttribute('selected')).to.be.true;
-      expect(appFixture.selectedCells[0]).to.equal(td);
+    test('starts with empty selections and hasSelections false', () => {
+      assert.deepEqual(el.selectedMetadata, []);
+      assert.deepEqual(el.selectedCells, []);
+      assert.strictEqual(el.hasSelections, false);
+      assert.equal(out(), '0 false');
+    });
 
-      appFixture.handleSelect(td, 'chrome', 'testA', toast);
+    test('handleSelect toggles selections, updates hasSelections, and shows toast', async() => {
+      const td1 = document.createElement('td');
+      const td2 = document.createElement('td');
 
-      assert.deepEqual(appFixture.selectedMetadata, []);
-      expect(td.hasAttribute('selected')).to.be.false;
-      assert.deepEqual(appFixture.selectedMetadata, []);
+      el.handleSelect(td1, 'chrome', 'testA', toast);
+      assert.deepEqual(el.selectedMetadata, [{ test: 'testA', product: 'chrome' }]);
+      assert.strictEqual(el.hasSelections, true);
+      assert.isTrue(td1.getAttribute('selected') === 'selected');
+      assert.strictEqual(el.selectedCells.length, 1);
+      assert.isTrue(el.selectedCells[0] === td1);
+      assert.strictEqual(toast.show.callCount, 1);
+      await el.updateComplete;
+      assert.equal(out(), '1 true');
+
+      el.handleSelect(td2, 'firefox', 'testB', toast);
+      assert.deepEqual(el.selectedMetadata, [
+        { test: 'testA', product: 'chrome' },
+        { test: 'testB', product: 'firefox' },
+      ]);
+      assert.strictEqual(el.selectedCells.length, 2);
+      assert.isTrue(el.selectedCells[1] === td2);
+      assert.strictEqual(toast.show.callCount, 2);
+      await el.updateComplete;
+      assert.equal(out(), '2 true');
+
+      // Deselect first cell: one remains, toast still shown.
+      el.handleSelect(td1, 'chrome', 'testA', toast);
+      assert.deepEqual(el.selectedMetadata, [{ test: 'testB', product: 'firefox' }]);
+      assert.isFalse(td1.hasAttribute('selected'));
+      assert.strictEqual(el.selectedCells.length, 1);
+      assert.isTrue(el.selectedCells[0] === td2);
+      assert.strictEqual(el.hasSelections, true);
+      assert.strictEqual(toast.show.callCount, 3);
+
+      // Deselect last cell: empty, toast not called again.
+      el.handleSelect(td2, 'firefox', 'testB', toast);
+      assert.deepEqual(el.selectedMetadata, []);
+      assert.isFalse(td2.hasAttribute('selected'));
+      assert.deepEqual(el.selectedCells, []);
+      assert.strictEqual(el.hasSelections, false);
+      assert.strictEqual(toast.show.callCount, 3);
+      await el.updateComplete;
+      assert.equal(out(), '0 false');
+    });
+
+    test('clears selectedMetadata when path changes', async() => {
+      el = await fixture(html`<lit-amend-metadata-host path="/initial"></lit-amend-metadata-host>`);
+      const td = document.createElement('td');
+      el.handleSelect(td, 'chrome', 'testA', toast);
+      assert.strictEqual(el.hasSelections, true);
+
+      // Setting the same path does not clear selections.
+      el.path = '/initial';
+      await el.updateComplete;
+      assert.deepEqual(el.selectedMetadata, [{ test: 'testA', product: 'chrome' }]);
+      assert.strictEqual(el.hasSelections, true);
+
+      // Changing path clears selections.
+      el.path = '/other';
+      await el.updateComplete;
+      assert.deepEqual(el.selectedMetadata, []);
+      assert.strictEqual(el.hasSelections, false);
+      assert.equal(out(), '0 false');
+    });
+
+    test('handleClear removes selected attributes only when selectedMetadata is empty', () => {
+      const td1 = document.createElement('td');
+      const td2 = document.createElement('td');
+      el.handleSelect(td1, 'chrome', 'testA', toast);
+      el.handleSelect(td2, 'firefox', 'testB', toast);
+
+      // Does nothing when passed non-empty metadata.
+      el.handleClear(el.selectedMetadata);
+      assert.isTrue(td1.hasAttribute('selected'));
+      assert.isTrue(td2.hasAttribute('selected'));
+      assert.strictEqual(el.selectedCells.length, 2);
+
+      // Clears cells when passed empty metadata.
+      el.handleClear([]);
+      assert.isFalse(td1.hasAttribute('selected'));
+      assert.isFalse(td2.hasAttribute('selected'));
+      assert.deepEqual(el.selectedCells, []);
+    });
+
+    test('handleHover sets and removes triage attribute', () => {
+      const td = document.createElement('td');
+      el.handleHover(td, false);
+      assert.isFalse(td.hasAttribute('triage'));
+
+      el.handleHover(td, true);
+      assert.strictEqual(td.getAttribute('triage'), 'triage');
+
+      el.handleHover(td, false);
+      assert.isFalse(td.hasAttribute('triage'));
+    });
+
+    test('handleTriageModeChange shows/hides toast and clears selections on exit', async() => {
+      const td = document.createElement('td');
+      el.handleSelect(td, 'chrome', 'testA', toast);
+      toast.show.resetHistory();
+
+      el.handleTriageModeChange(true, toast);
+      assert.strictEqual(toast.show.callCount, 1);
+      assert.strictEqual(toast.hide.callCount, 0);
+      assert.strictEqual(el.selectedMetadata.length, 1);
+
+      el.handleTriageModeChange(false, toast);
+      assert.strictEqual(toast.hide.callCount, 1);
+      assert.deepEqual(el.selectedMetadata, []);
+      assert.strictEqual(el.hasSelections, false);
+      await el.updateComplete;
+      assert.equal(out(), '0 false');
+
+      // Leaving triage mode when already empty still hides toast.
+      el.handleTriageModeChange(false, toast);
+      assert.strictEqual(toast.hide.callCount, 2);
+    });
+
+    test('triageToastMsg formats counts and empty message', () => {
+      assert.strictEqual(el.triageToastMsg(0), 'Select some cells to triage');
+      assert.strictEqual(el.triageToastMsg(1), '1 test selected');
+      assert.strictEqual(el.triageToastMsg(3), '3 tests selected');
     });
   });
-
-  for (const host of amendHosts) {
-    suite(host.name, () => {
-      let el;
-      let toast;
-
-      function out() {
-        return el.shadowRoot.querySelector('#out').textContent;
-      }
-
-      setup(async() => {
-        el = await host.create();
-        toast = { show: sinon.spy(), hide: sinon.spy() };
-      });
-
-      teardown(() => {
-        sinon.restore();
-      });
-
-      test('starts with empty selections and hasSelections false', () => {
-        assert.deepEqual(el.selectedMetadata, []);
-        assert.deepEqual(el.selectedCells, []);
-        assert.strictEqual(el.hasSelections, false);
-        assert.equal(out(), '0 false');
-      });
-
-      test('handleSelect toggles selections, updates hasSelections, and shows toast', async() => {
-        const td1 = document.createElement('td');
-        const td2 = document.createElement('td');
-
-        el.handleSelect(td1, 'chrome', 'testA', toast);
-        assert.deepEqual(el.selectedMetadata, [{ test: 'testA', product: 'chrome' }]);
-        assert.strictEqual(el.hasSelections, true);
-        assert.isTrue(td1.getAttribute('selected') === 'selected');
-        assert.strictEqual(el.selectedCells.length, 1);
-        assert.isTrue(el.selectedCells[0] === td1);
-        assert.strictEqual(toast.show.callCount, 1);
-        await host.rendered(el);
-        assert.equal(out(), '1 true');
-
-        el.handleSelect(td2, 'firefox', 'testB', toast);
-        assert.deepEqual(el.selectedMetadata, [
-          { test: 'testA', product: 'chrome' },
-          { test: 'testB', product: 'firefox' },
-        ]);
-        assert.strictEqual(el.selectedCells.length, 2);
-        assert.isTrue(el.selectedCells[1] === td2);
-        assert.strictEqual(toast.show.callCount, 2);
-        await host.rendered(el);
-        assert.equal(out(), '2 true');
-
-        // Deselect first cell: one remains, toast still shown.
-        el.handleSelect(td1, 'chrome', 'testA', toast);
-        assert.deepEqual(el.selectedMetadata, [{ test: 'testB', product: 'firefox' }]);
-        assert.isFalse(td1.hasAttribute('selected'));
-        assert.strictEqual(el.selectedCells.length, 1);
-        assert.isTrue(el.selectedCells[0] === td2);
-        assert.strictEqual(el.hasSelections, true);
-        assert.strictEqual(toast.show.callCount, 3);
-
-        // Deselect last cell: empty, toast not called again.
-        el.handleSelect(td2, 'firefox', 'testB', toast);
-        assert.deepEqual(el.selectedMetadata, []);
-        assert.isFalse(td2.hasAttribute('selected'));
-        assert.deepEqual(el.selectedCells, []);
-        assert.strictEqual(el.hasSelections, false);
-        assert.strictEqual(toast.show.callCount, 3);
-        await host.rendered(el);
-        assert.equal(out(), '0 false');
-      });
-
-      test('clears selectedMetadata when path changes', async() => {
-        el = await host.createWithPath();
-        const td = document.createElement('td');
-        el.handleSelect(td, 'chrome', 'testA', toast);
-        assert.strictEqual(el.hasSelections, true);
-
-        // Setting the same path does not clear selections.
-        el.path = '/initial';
-        await host.rendered(el);
-        assert.deepEqual(el.selectedMetadata, [{ test: 'testA', product: 'chrome' }]);
-        assert.strictEqual(el.hasSelections, true);
-
-        // Changing path clears selections.
-        el.path = '/other';
-        await host.rendered(el);
-        assert.deepEqual(el.selectedMetadata, []);
-        assert.strictEqual(el.hasSelections, false);
-        assert.equal(out(), '0 false');
-      });
-
-      test('handleClear removes selected attributes only when selectedMetadata is empty', () => {
-        const td1 = document.createElement('td');
-        const td2 = document.createElement('td');
-        el.handleSelect(td1, 'chrome', 'testA', toast);
-        el.handleSelect(td2, 'firefox', 'testB', toast);
-
-        // Does nothing when passed non-empty metadata.
-        el.handleClear(el.selectedMetadata);
-        assert.isTrue(td1.hasAttribute('selected'));
-        assert.isTrue(td2.hasAttribute('selected'));
-        assert.strictEqual(el.selectedCells.length, 2);
-
-        // Clears cells when passed empty metadata.
-        el.handleClear([]);
-        assert.isFalse(td1.hasAttribute('selected'));
-        assert.isFalse(td2.hasAttribute('selected'));
-        assert.deepEqual(el.selectedCells, []);
-      });
-
-      test('handleHover sets and removes triage attribute', () => {
-        const td = document.createElement('td');
-        el.handleHover(td, false);
-        assert.isFalse(td.hasAttribute('triage'));
-
-        el.handleHover(td, true);
-        assert.strictEqual(td.getAttribute('triage'), 'triage');
-
-        el.handleHover(td, false);
-        assert.isFalse(td.hasAttribute('triage'));
-      });
-
-      test('handleTriageModeChange shows/hides toast and clears selections on exit', async() => {
-        const td = document.createElement('td');
-        el.handleSelect(td, 'chrome', 'testA', toast);
-        toast.show.resetHistory();
-
-        el.handleTriageModeChange(true, toast);
-        assert.strictEqual(toast.show.callCount, 1);
-        assert.strictEqual(toast.hide.callCount, 0);
-        assert.strictEqual(el.selectedMetadata.length, 1);
-
-        el.handleTriageModeChange(false, toast);
-        assert.strictEqual(toast.hide.callCount, 1);
-        assert.deepEqual(el.selectedMetadata, []);
-        assert.strictEqual(el.hasSelections, false);
-        await host.rendered(el);
-        assert.equal(out(), '0 false');
-
-        // Leaving triage mode when already empty still hides toast.
-        el.handleTriageModeChange(false, toast);
-        assert.strictEqual(toast.hide.callCount, 2);
-      });
-
-      test('triageToastMsg formats counts and empty message', () => {
-        assert.strictEqual(el.triageToastMsg(0), 'Select some cells to triage');
-        assert.strictEqual(el.triageToastMsg(1), '1 test selected');
-        assert.strictEqual(el.triageToastMsg(3), '3 tests selected');
-      });
-    });
-  }
 
   suite('<wpt-amend-metadata>', () => {
     let appFixture = null;
