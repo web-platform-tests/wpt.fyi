@@ -12,7 +12,7 @@
 // fake-google-charts.js must be imported before wpt-app.js, which imports
 // google-chart's loader.js; see that file.
 import './util/fake-google-charts.js';
-import { assert, fixture, html, nextFrame, waitUntil } from '@open-wc/testing';
+import { assert, fixture, fixtureCleanup, html, nextFrame, waitUntil } from '@open-wc/testing';
 import sinon from 'sinon';
 import { TestRunsUIBase } from '../test-runs.js';
 import '../../views/wpt-app.js';
@@ -86,6 +86,7 @@ suite('results page fixes', () => {
   });
 
   teardown(() => {
+    fixtureCleanup();
     sandbox.restore();
     window.history.replaceState(null, '', originalUrl);
   });

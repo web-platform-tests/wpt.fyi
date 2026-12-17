@@ -530,8 +530,10 @@ suite('<wpt-bsf>', () => {
       await waitUntil(() => app.shadowRoot.querySelector('wpt-bsf'), 'wpt-app shows <wpt-bsf>');
       const el = app.shadowRoot.querySelector('wpt-bsf');
       app.isInteracting = true;
+      await app.updateComplete;
       assert.isTrue(el.isInteracting);
       app.isInteracting = false;
+      await app.updateComplete;
       assert.isFalse(el.isInteracting);
     });
 
