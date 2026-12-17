@@ -1,245 +1,223 @@
-import { PathInfo } from '../components/path.js';
+import { css, html, nothing } from 'lit';
+import { cache } from 'lit/directives/cache.js';
+import { guard } from 'lit/directives/guard.js';
+import '../components/info-banner.js';
+import { LocationController } from '../components/location.js';
+import { LitPathInfo } from '../components/path.js';
 import '../components/test-runs-query-builder.js';
-import { TestRunsUIBase } from '../components/test-runs.js';
+import { LitTestRunsUIBase } from '../components/test-runs.js';
 import '../components/test-search.js';
-import '../components/wpt-flags.js';
-import { WPTFlags } from '../components/wpt-flags.js';
+import { LitWPTFlags } from '../components/wpt-flags.js';
 import '../components/wpt-header.js';
 import '../components/wpt-spinner.js';
 import '../components/wpt-permalinks.js';
 import '../components/wpt-bsf.js';
 import '../components/wpt-collapse.js';
-import '../node_modules/@polymer/app-route/app-location.js';
-import '../node_modules/@polymer/app-route/app-route.js';
-import '../node_modules/@polymer/polymer/lib/elements/dom-if.js';
-import { html } from '../node_modules/@polymer/polymer/polymer-element.js';
 import '../views/wpt-404.js';
 import '../views/wpt-results.js';
 import '../components/wpt-toast.js';
 import '../components/wpt-button.js';
 import '../components/wpt-icon-button.js';
 
-class WPTApp extends PathInfo(WPTFlags(TestRunsUIBase)) {
+// The query populateHomepageData renders for an empty search string
+// (webapp/test_results_handler.go): latest aligned master experimental runs
+// for the default product set.
+const DEFAULT_QUERY_PARAMS = Object.freeze({
+  label: Object.freeze(['master', 'experimental']),
+  aligned: true,
+});
+
+class WPTApp extends LitPathInfo(LitWPTFlags(LitTestRunsUIBase)) {
   static get is() {
     return 'wpt-app';
   }
 
-  static get template() {
+  static styles = css`
+    section.search {
+      position: relative;
+    }
+    section.search .path {
+      margin-top: 1em;
+    }
+    section.search wpt-spinner {
+      position: absolute;
+      top: 0;
+      right: 0;
+    }
+    a {
+      color: #0d5de6;
+      text-decoration: none;
+    }
+    .separator {
+      border-bottom: solid 1px var(--wpt-grey-300);
+      padding-bottom: 1em;
+      margin-bottom: 1em;
+    }
+    .path {
+      margin-bottom: 16px;
+    }
+    .path-separator {
+      padding: 0 0.1em;
+      margin: 0 0.2em;
+    }
+    .links {
+      margin-bottom: 1em;
+    }
+    test-runs-query-builder {
+      display: block;
+      margin-bottom: 32px;
+    }
+    /* Only the page that is shown, which has the visible attribute. */
+    .pages > :not([visible]) {
+      display: none !important;
+    }
+    .query-actions wpt-button {
+      display: inline-block;
+    }
+    wpt-icon-button {
+      vertical-align: middle;
+      margin-right: 10px;
+      padding: 0px;
+      height: 28px;
+    }
+  `;
+
+  render() {
+    const page = this.page ?? '';
+    const query = this.query ?? '';
+    const path = this.path ?? '';
+    // Keep <wpt-bsf> (which fetches in its constructor) and <wpt-permalinks>
+    // (which holds dialog options) alive while hidden with cache(), as
+    // Polymer's dom-if did.
     return html`
-      <style>
-        section.search {
-          position: relative;
-        }
-        section.search .path {
-          margin-top: 1em;
-        }
-        section.search wpt-spinner {
-          position: absolute;
-          top: 0;
-          right: 0;
-        }
-        a {
-          color: #0d5de6;
-          text-decoration: none;
-        }
-        .separator {
-          border-bottom: solid 1px var(--wpt-grey-300);
-          padding-bottom: 1em;
-          margin-bottom: 1em;
-        }
-        .path {
-          margin-bottom: 16px;
-        }
-        .path-separator {
-          padding: 0 0.1em;
-          margin: 0 0.2em;
-        }
-        .links {
-          margin-bottom: 1em;
-        }
-        test-runs-query-builder {
-          display: block;
-          margin-bottom: 32px;
-        }
-        /* Only the page that is shown, which has the visible attribute. */
-        .pages > :not([visible]) {
-          display: none !important;
-        }
-        .query-actions wpt-button {
-          display: inline-block;
-        }
-        wpt-icon-button {
-          vertical-align: middle;
-          margin-right: 10px;
-          padding: 0px;
-          height: 28px;
-        }
-      </style>
-
-      <app-location route="{{route}}" url-space-regex="^/(results)/"></app-location>
-      <app-route route="{{route}}" pattern="/:page" data="{{routeData}}" tail="{{subroute}}"></app-route>
-
-      <wpt-header path="[[encodedPath]]" query="[[query]]" user="[[user]]" is-triage-mode="[[isTriageMode]]"></wpt-header>
+      <wpt-header .path=${this.encodedPath ?? ''}
+                  .query=${query}
+                  .user=${this.user}
+                  .isTriageMode=${this.isTriageMode}></wpt-header>
 
       <section class="search">
         <div class="path">
-          <a href="/[[page]]/?[[ query ]]">wpt</a>
+          <a href="/${page}/?${query}">wpt</a>
           <!-- The next line is intentionally formatted so to avoid whitespaces between elements. -->
-          <template is="dom-repeat" items="[[ splitPathIntoLinkedParts(path) ]]" as="part"
-            ><span class="path-separator">/</span><a href="/[[page]][[ part.path ]]?[[ query ]]">[[ part.name ]]</a></template>
+          ${this.splitPathIntoLinkedParts(this.path).map(part => html`<span class="path-separator">/</span><a href="/${page}${part.path}?${query}">${part.name}</a>`)}
         </div>
 
-        <wpt-spinner active="[[isLoading]]" class="blue"></wpt-spinner>
+        <wpt-spinner ?active=${Boolean(this.isLoading)} class="blue"></wpt-spinner>
 
-        <test-search query="[[search]]"
-                     structured-query="{{structuredSearch}}"
-                     test-runs="[[testRuns]]"
-                     test-paths="[[testPaths]]">
+        <test-search .query=${this.search ?? ''}
+                     .testRuns=${this.testRuns}
+                     .testPaths=${this.testPaths}
+                     @structured-query-changed=${this.handleStructuredQueryChanged}
+                     @commit=${this.onSearchCommit}
+                     @autocomplete=${this.onSearchAutocomplete}>
         </test-search>
 
-        <template is="dom-if" if="[[ pathIsATestFile ]]">
+        ${this.pathIsATestFile ? html`
           <div class="links">
             <ul>
               <li>
                 View source on GitHub
-                (<a href\$="https://github.com/web-platform-tests/wpt/blob/[[testRuns.0.revision]][[path]]" target="_blank">current commit</a>)
-                (<a href\$="https://github.com/web-platform-tests/wpt/blob/master[[path]]" target="_blank">master branch</a>)
+                (<a href="https://github.com/web-platform-tests/wpt/blob/${this.testRuns?.[0]?.revision ?? ''}${path}" target="_blank">current commit</a>)
+                (<a href="https://github.com/web-platform-tests/wpt/blob/master${path}" target="_blank">master branch</a>)
               </li>
 
-              <li><a href\$="[[scheme]]://wpt.live[[path]]" target="_blank">Run in your
+              <li><a href="${this.scheme ?? ''}://wpt.live${path}" target="_blank">Run in your
                 browser on wpt.live</a></li>
             </ul>
           </div>
-        </template>
+        ` : nothing}
       </section>
 
       <div class="separator"></div>
 
-      <template is="dom-if" if="[[showBSFGraph]]">
-        <div onmouseenter="[[enterBSF]]" onmouseleave="[[exitBSF]]">
+      ${cache(this.showBSFGraph ? html`
+        <div @mouseenter=${this.enterBSF} @mouseleave=${this.exitBSF}>
           <info-banner>
-            <wpt-icon-button src="[[getCollapseIcon(isBSFCollapsed)]]" onclick="[[handleCollapse]]" aria-label="Hide BSF graph"></wpt-icon-button>
-            [[bsfBannerMessage]]
+            <wpt-icon-button .src=${this.getCollapseIcon(this.isBSFCollapsed)} @click=${this.handleCollapse} aria-label="Hide BSF graph"></wpt-icon-button>${` ${this.bsfBannerMessage ?? ''}`}
           </info-banner>
-          <template is="dom-if" if="[[!isBSFCollapsed]]">
-            <wpt-collapse opened="[[!isBSFCollapsed]]">
-              <wpt-bsf is-interacting="[[isInteracting]]" on-interactingchanged="bsfIsInteractingChanged"></wpt-bsf>
+          ${cache(!this.isBSFCollapsed ? html`
+            <wpt-collapse .opened=${!this.isBSFCollapsed}>
+              <wpt-bsf .isInteracting=${this.isInteracting} @interactingchanged=${this.bsfIsInteractingChanged}></wpt-bsf>
             </wpt-collapse>
-          </template>
+          ` : nothing)}
         </div>
-      </template>
+      ` : nothing)}
 
-      <template is="dom-if" if="[[resultsTotalsRangeMessage]]">
+      ${cache(this.resultsTotalsRangeMessage ? html`
         <info-banner>
-          [[resultsTotalsRangeMessage]]
-          <template is="dom-if" if="[[!editable]]">
-            <a href="javascript:window.location.search='';"> (switch to the default product set instead)</a>
-          </template>
-          <wpt-permalinks path="[[path]]"
-                          path-prefix="/[[page]]/"
-                          query-params="[[queryParams]]"
-                          test-runs="[[testRuns]]">
+          ${`${this.resultsTotalsRangeMessage} `}${!this.editable ? html`<a href="/${this.page || 'results'}${this.encodedPath || '/'}" @click=${this.useDefaultProducts}> (switch to the default product set instead)</a>` : nothing}
+          <wpt-permalinks .path=${this.path}
+                          path-prefix="/${page}/"
+                          .queryParams=${this.queryParams}
+                          .testRuns=${this.testRuns}>
           </wpt-permalinks>
-          <wpt-button onclick="[[togglePermalinks]]" slot="small">Link</wpt-button>
-          <wpt-button onclick="[[toggleQueryEdit]]" slot="small" hidden="[[!editable]]">Edit</wpt-button>
+          <wpt-button @click=${this.togglePermalinks} slot="small">Link</wpt-button>
+          <wpt-button @click=${this.toggleQueryEdit} slot="small" ?hidden=${!this.editable}>Edit</wpt-button>
         </info-banner>
-      </template>
-      <wpt-collapse opened="[[editingQuery]]">
-        <test-runs-query-builder query-params="[[queryParams]]" on-submit="[[submitQuery]]"></test-runs-query-builder>
+      ` : nothing)}
+      <wpt-collapse .opened=${Boolean(this.editingQuery)}>
+        <test-runs-query-builder .queryParams=${guard([this.queryParams], () => this.queryParams)} .onSubmit=${this.submitQuery}></test-runs-query-builder>
       </wpt-collapse>
 
+      <!-- <wpt-results>.isLoading is read-only and not notified (see LitLoadingState),
+           so resultsLoading intentionally stays unset, matching the Polymer version. -->
       <div class="pages" role="main">
         <wpt-results name="results"
-                     visible\$="[[isShownPage(shownPage, 'results')]]"
-                     is-loading="{{resultsLoading}}"
-                     structured-search="[[structuredSearch]]"
-                     path="[[subroute.path]]"
-                     test-runs="[[testRuns]]"
-                     test-paths="{{testPaths}}"
-                     search-results="{{searchResults}}"
-                     subtest-row-count={{subtestRowCount}}
-                     is-triage-mode="[[isTriageMode]]"
-                     on-testrunsload="handleTestRunsLoad"
-                     view="[[view]]"></wpt-results>
+                     ?visible=${this.isShownPage(this.shownPage, 'results')}
+                     .structuredSearch=${this.structuredSearch}
+                     .path=${this.location.subroutePath}
+                     .testRuns=${this.testRuns}
+                     @test-paths-changed=${this.handleTestPathsChanged}
+                     @search-results-changed=${this.handleSearchResultsChanged}
+                     @subtest-row-count-changed=${this.handleSubtestRowCountChanged}
+                     .isTriageMode=${this.isTriageMode}
+                     @testrunsload=${this.handleTestRunsLoad}
+                     .view=${this.view}></wpt-results>
 
-        <wpt-404 name="404" visible\$="[[isShownPage(shownPage, '404')]]"></wpt-404>
+        <wpt-404 name="404" ?visible=${this.isShownPage(this.shownPage, '404')}></wpt-404>
       </div>
 
       <wpt-toast id="masterLabelMissing" duration="15000">
         <div style="display: flex;">
           wpt.fyi now includes affected tests results from PRs. <br>
           Did you intend to view results for complete (master) runs only?
-          <wpt-button onclick="[[addMasterLabel]]">View master runs</wpt-button>
-          <wpt-button onclick="[[dismissToast]]">Dismiss</wpt-button>
+          <wpt-button @click=${this.addMasterLabel}>View master runs</wpt-button>
+          <wpt-button @click=${this.dismissToast}>Dismiss</wpt-button>
         </div>
       </wpt-toast>
     `;
   }
 
-  static get properties() {
-    return {
-      page: {
-        type: String,
-        reflectToAttribute: true,
-      },
-      // The page that is shown: the 404 page for pages that don't exist.
-      shownPage: {
-        type: String,
-        computed: 'computeShownPage(page)',
-      },
-      user: String,
-      path: String,
-      testPaths: Set,
-      structuredSearch: Object,
-      resultsLoading: Boolean,
-      editable: {
-        type: Boolean,
-        computed: 'computeEditable(queryParams)',
-      },
-      isLoading: {
-        type: Boolean,
-        computed: '_computeIsLoading(resultsLoading)',
-      },
-      searchResults: Array,
-      resultsTotalsRangeMessage: {
-        type: String,
-        computed: 'computeResultsTotalsRangeMessage(page, path, searchResults, shas, productSpecs, from, to, maxCount, labels, master, runIds, subtestRowCount)',
-      },
-      subtestRowCount: Number,
-      bsfBannerMessage: {
-        type: String,
-        computed: 'computeBSFBannerMessage(isBSFCollapsed)',
-      },
-      showBSFGraph: {
-        type: Boolean,
-        computed: 'computeShowBSFGraph(page, queryParams, pathIsRootDir)',
-      },
-      isBSFCollapsed: {
-        type: Boolean,
-        computed: 'computeIsBSFCollapsed()',
-      },
-      isTriageMode: {
-        type: Boolean,
-        value: false,
-      },
-      bsfStartTime: {
-        type: Object,
-        value: null,
-      },
-      isInteracting: Boolean,
-    };
-  }
+  static properties = {
+    page: {
+      type: String,
+      reflect: true,
+    },
+    user: { type: String },
+    path: { type: String },
+    testPaths: { attribute: 'test-paths' },
+    structuredSearch: { type: Object, attribute: 'structured-search' },
+    resultsLoading: { type: Boolean, attribute: 'results-loading' },
+    editingQuery: { type: Boolean, attribute: 'editing-query' },
+    searchResults: { type: Array, attribute: 'search-results' },
+    subtestRowCount: { type: Number, attribute: 'subtest-row-count' },
+    isBSFCollapsed: { type: Boolean, attribute: false },
+    isTriageMode: { type: Boolean, attribute: 'is-triage-mode' },
+    bsfStartTime: { type: Object, attribute: 'bsf-start-time' },
+    isInteracting: { type: Boolean, attribute: 'is-interacting' },
+  };
 
-  static get observers() {
-    return [
-      '_routeChanged(routeData, routeData.*)',
-      '_subrouteChanged(subroute, subroute.*)',
-    ];
-  }
+  #initialized = false;
+  #lastPath;
+  #lastQuery;
 
   constructor() {
     super();
-    this.togglePermalinks = () => this.shadowRoot.querySelector('wpt-permalinks').open();
+    this.location = new LocationController(this, { urlSpace: '/results/*' });
+    this.editingQuery = false;
+    this.isTriageMode = false;
+    this.bsfStartTime = null;
+    this.togglePermalinks = () => this.renderRoot.querySelector('wpt-permalinks').open();
     this.toggleQueryEdit = () => {
       this.editingQuery = !this.editingQuery;
     };
@@ -290,65 +268,134 @@ class WPTApp extends PathInfo(WPTFlags(TestRunsUIBase)) {
     this.submitQuery = this.handleSubmitQuery.bind(this);
     this.addMasterLabel = this.handleAddMasterLabel.bind(this);
     this.dismissToast = e => e.target.closest('wpt-toast').close();
-    // Bound once, so that disconnectedCallback can remove the same listeners.
+    this.useDefaultProducts = this.handleUseDefaultProducts.bind(this);
     this.onSearchCommit = this.handleSearchCommit.bind(this);
     this.onSearchAutocomplete = this.handleSearchAutocomplete.bind(this);
+    // Bound once, so that disconnectedCallback can remove the same listeners.
     this.onKeyDown = this.handleKeyDown.bind(this);
     this.onTriageToggle = this.handleTriageToggle.bind(this);
   }
 
+  // The page that is shown: the 404 page for pages that don't exist.
+  get shownPage() {
+    return this.page === undefined ? undefined : this.computeShownPage(this.page);
+  }
+
+  get editable() {
+    return this.queryParams === undefined ? undefined : this.computeEditable(this.queryParams);
+  }
+
+  get isLoading() {
+    return this.resultsLoading === undefined ? undefined : this._computeIsLoading(this.resultsLoading);
+  }
+
+  get resultsTotalsRangeMessage() {
+    return this.computeResultsTotalsRangeMessage(
+      this.page, this.path, this.searchResults, this.shas, this.productSpecs,
+      this.from, this.to, this.maxCount, this.labels, this.master, this.runIds,
+      this.subtestRowCount);
+  }
+
+  get bsfBannerMessage() {
+    return this.isBSFCollapsed === undefined ? undefined : this.computeBSFBannerMessage(this.isBSFCollapsed);
+  }
+
+  get showBSFGraph() {
+    return this.computeShowBSFGraph(this.page, this.queryParams, this.pathIsRootDir);
+  }
+
   connectedCallback() {
     super.connectedCallback();
-    const testSearch = this.shadowRoot.querySelector('test-search');
-    testSearch.addEventListener('commit', this.onSearchCommit);
-    testSearch.addEventListener('autocomplete', this.onSearchAutocomplete);
+    if (!this.#initialized) {
+      this.#initialized = true;
+      this.isBSFCollapsed = this.computeIsBSFCollapsed();
+      // The initial query comes from server-rendered attributes, not the URL
+      // (Polymer observed app-location.__query only on later changes).
+      this.#lastQuery = this.location.query;
+    }
+    this._syncLocation();
     document.addEventListener('keydown', this.onKeyDown);
     this.addEventListener('triagemode', this.onTriageToggle);
   }
 
   disconnectedCallback() {
-    const testSearch = this.shadowRoot.querySelector('test-search');
-    testSearch.removeEventListener('commit', this.onSearchCommit);
-    testSearch.removeEventListener('autocomplete', this.onSearchAutocomplete);
     document.removeEventListener('keydown', this.onKeyDown);
     this.removeEventListener('triagemode', this.onTriageToggle);
     super.disconnectedCallback();
   }
 
-  ready() {
-    super.ready();
+  willUpdate(changedProperties) {
+    super.willUpdate(changedProperties);
+    this._syncLocation();
+  }
+
+  firstUpdated(changedProperties) {
+    super.firstUpdated(changedProperties);
     // Show warning about ?label=experimental missing the master label.
     const labels = this.queryParams && this.queryParams.label;
     if (labels && labels.includes('experimental') && !labels.includes('master')) {
-      this.shadowRoot.querySelector('#masterLabelMissing').show();
+      this.renderRoot.querySelector('#masterLabelMissing').show();
     }
-    this.shadowRoot.querySelector('app-location')
-      ._createPropertyObserver('__query', query => this.query = query);
-    this.addEventListener('interactingchanged', this.bsfIsInteractingChanged);
+  }
+
+  updated(changedProperties) {
+    super.updated(changedProperties);
+    if (changedProperties.has('page')) {
+      this._syncActiveViewQuery(this.query);
+    }
+  }
+
+  _syncLocation() {
+    if (this.location.path !== this.#lastPath) {
+      this.#lastPath = this.location.path;
+      this.page = this.location.page || 'results';
+      this.path = this.location.subroutePath || '/';
+    }
+    if (this.location.query !== this.#lastQuery) {
+      this.#lastQuery = this.location.query;
+      this.query = this.location.query;
+    }
+  }
+
+  _syncActiveViewQuery(query) {
+    const view = this.activeView;
+    if (!view) {
+      return;
+    }
+    // Skip echoing back a query with the same normalized params (e.g. when
+    // <wpt-results>.changeView() pushes view= with a different param order),
+    // which would otherwise trigger a duplicate load.
+    if (view.query && view.query === this.computeQuery(this.queryParams)) {
+      return;
+    }
+    view.query = query;
   }
 
   bsfIsInteractingChanged(e) {
     this.isInteracting = e.detail.value;
   }
 
-  queryChanged(query) {
-    // app-location don't support repeated params.
-    this.shadowRoot.querySelector('app-location').__query = query;
-    if (this.activeView) {
-      this.activeView.query = query;
-    }
-    super.queryChanged(query);
+  handleStructuredQueryChanged(e) {
+    this.structuredSearch = e.detail.value;
   }
 
-  _routeChanged(routeData) {
-    this.page = routeData.page || 'results';
-    if (this.activeView) {
-      this.activeView.query = this.query;
-    }
+  handleTestPathsChanged(e) {
+    this.testPaths = e.detail.value;
   }
 
-  _subrouteChanged(subroute) {
-    this.path = subroute.path || '/';
+  handleSearchResultsChanged(e) {
+    this.searchResults = e.detail.value;
+  }
+
+  handleSubtestRowCountChanged(e) {
+    this.subtestRowCount = e.detail.value;
+  }
+
+  queryChanged(query, queryBefore) {
+    this.location.query = query;
+    this.#lastQuery = this.location.query;
+    super.queryChanged(query, queryBefore);
+    this._syncActiveViewQuery(query);
   }
 
   computeShownPage(page) {
@@ -362,7 +409,10 @@ class WPTApp extends PathInfo(WPTFlags(TestRunsUIBase)) {
   }
 
   get activeView() {
-    return this.shadowRoot.querySelector(`wpt-${this.page}`);
+    if (!this.renderRoot || !this.page) {
+      return null;
+    }
+    return this.renderRoot.querySelector(`wpt-${this.page}`);
   }
 
   _computeIsLoading(resultsLoading) {
@@ -384,12 +434,30 @@ class WPTApp extends PathInfo(WPTFlags(TestRunsUIBase)) {
   }
 
   handleSubmitQuery() {
-    const builder = this.shadowRoot.querySelector('test-runs-query-builder');
+    const builder = this.renderRoot.querySelector('test-runs-query-builder');
     this.editingQuery = false;
     this.updateQueryParams(builder.queryParams);
   }
 
+  handleUseDefaultProducts(e) {
+    // Leave modified or non-primary clicks to the browser (e.g. open in new tab).
+    if (e.defaultPrevented || e.button !== 0 || e.metaKey || e.ctrlKey || e.shiftKey || e.altKey) {
+      return;
+    }
+    e.preventDefault();
+    // With LocationController, clearing location.search becomes a same-document
+    // navigation to an empty query, which QueryBuilder._queryChanged ignores.
+    // Apply the server's default query directly instead (also works without
+    // the Navigation API), and clear any uncommitted <test-search> input too.
+    this.structuredSearch = null;
+    this.renderRoot.querySelector('test-search').clear();
+    this.updateQueryParams(DEFAULT_QUERY_PARAMS);
+  }
+
   handleSearchCommit(e) {
+    if (!this.isConnected) {
+      return;
+    }
     const batchUpdate = {
       search: e.detail.query,
       structuredSearch: e.detail.structuredQuery,
@@ -398,12 +466,16 @@ class WPTApp extends PathInfo(WPTFlags(TestRunsUIBase)) {
   }
 
   handleSearchAutocomplete(e) {
-    this.shadowRoot.querySelector('test-search').clear();
-    this.set('subroute.path', e.detail.path);
+    if (!this.isConnected) {
+      return;
+    }
+    this.renderRoot.querySelector('test-search').clear();
+    this.location.subroutePath = e.detail.path;
+    this._syncLocation();
   }
 
   handleAddMasterLabel(e) {
-    const builder = this.shadowRoot.querySelector('test-runs-query-builder');
+    const builder = this.renderRoot.querySelector('test-runs-query-builder');
     builder.master = true;
     this.handleSubmitQuery();
     this.dismissToast(e);
@@ -480,7 +552,7 @@ class WPTApp extends PathInfo(WPTFlags(TestRunsUIBase)) {
     }
 
     // Hide when search is in use or query by run_id/sha.
-    if (queryParams.q || queryParams.run_id || queryParams.sha) {
+    if (queryParams && (queryParams.q || queryParams.run_id || queryParams.sha)) {
       return false;
     }
 
