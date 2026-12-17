@@ -292,6 +292,24 @@ suite('<wpt-results> views', () => {
       assert.equal(window.location.search, '?label=master&q=interop-2024-dom&view=interop');
     });
 
+    test('does not pushState when changeView matches the current URL', async() => {
+      const pushState = sandbox.spy(window.history, 'pushState');
+      const el = await createResults('/dom', 'label=master&q=interop-2024-dom&view=interop');
+      assert.equal(pushState.callCount, 0);
+
+      el.changeView('interop');
+      assert.equal(pushState.callCount, 0);
+
+      window.history.replaceState(null, '', '/results/dom?label=master&q=interop-2024-dom&view=interop#section');
+      el.changeView('interop');
+      assert.equal(pushState.callCount, 0);
+      assert.equal(window.location.hash, '#section');
+
+      viewButtons(el)[1].click();
+      assert.equal(pushState.callCount, 1);
+      assert.equal(window.location.search, '?label=master&q=interop-2024-dom&view=subtest');
+    });
+
     test('offers no views for other searches', async() => {
       const el = await createResults('/dom', 'label=master&q=cloneNode');
       await nextFrame();

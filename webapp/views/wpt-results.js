@@ -875,8 +875,14 @@ class WPTResults extends PolymerNotify(LitAmendMetadataMixin(Pluralizer(WPTColor
     if (!view) {
       return;
     }
-    // Change query string to display correct view.
-    history.pushState('', '', viewURL(location.pathname, location.search, view));
+    // Change query string to display correct view, skipping when the URL
+    // already matches (e.g. on initial load or Back/Forward traversal) so we
+    // don't append duplicate history entries or discard forward history.
+    const url = viewURL(location.pathname, location.search, view);
+    if (url === `${location.pathname}${location.search}`) {
+      return;
+    }
+    history.pushState('', '', url);
   }
 
   isDefaultView() {

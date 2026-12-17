@@ -564,6 +564,44 @@ suite('<wpt-app> page', () => {
       await waitUntil(() => results(el).view === 'interop');
     });
 
+    test('navigates back and forward across view toggles without duplicating history entries', async() => {
+      const pushState = sandbox.spy(window.history, 'pushState');
+      const initial = 'label=experimental&label=master&aligned&q=interop-2024-dom&view=test';
+      const el = await createApp(`/results/dom/?${initial}`, {
+        ...HOME,
+        search: 'interop-2024-dom',
+        view: 'test',
+      });
+      await waitUntil(() => results(el).shadowRoot.querySelector('#toggleInterop'), 'expected view toggle');
+      await waitUntil(() => runsRequests().length === 1, 'expected initial load');
+      assert.equal(pushState.callCount, 0, 'expected no pushState on initial load');
+
+      results(el).shadowRoot.querySelector('#toggleInterop').click();
+      await waitUntil(() => el.view === 'interop' && results(el).view === 'interop', 'expected interop view');
+      await waitUntil(() => window.location.search.includes('view=interop'));
+      assert.equal(pushState.callCount, 1);
+
+      results(el).shadowRoot.querySelector('#toggleDefault').click();
+      await waitUntil(() => el.view === 'subtest' && results(el).view === 'subtest', 'expected subtest view');
+      await waitUntil(() => window.location.search.includes('view=subtest'));
+      assert.equal(pushState.callCount, 2);
+
+      for (const [go, expected] of [
+        ['back', 'interop'],
+        ['back', 'test'],
+        ['forward', 'interop'],
+        ['forward', 'subtest'],
+      ]) {
+        window.history[go]();
+        await waitUntil(() => el.view === expected && results(el).view === expected,
+          `expected ${go} to restore ${expected} view`);
+        await el.updateComplete;
+        await results(el).updateComplete;
+        assert.include(window.location.search, `view=${expected}`);
+        assert.equal(pushState.callCount, 2, `expected no pushState on ${go} to ${expected}`);
+      }
+    });
+
     test('stops handling events while disconnected and resyncs on reconnect', async() => {
       localStorage.setItem('features.isBSFCollapsed', 'false');
       const el = await createApp('/results/?label=experimental', { labels: ['experimental'] });
