@@ -25,20 +25,24 @@ suite('TestFileResults', () => {
       return tfr.shadowRoot.querySelector('.right [role="button"]');
     }
 
-    test('shows verbose results, in the table too, while it\'s on', () => {
+    test('shows verbose results, in the table too, while it\'s on', async() => {
+      await tfr.updateComplete;
       assert.equal(toggle().textContent.trim(), 'Show Details');
       assert.isFalse(tfr.isVerbose);
       assert.isFalse(toggle().checked);
       const table = tfr.shadowRoot.querySelector('test-file-results-table');
       toggle().click();
       assert.isTrue(tfr.isVerbose);
+      await tfr.updateComplete;
       assert.isTrue(table.verbose);
       toggle().click();
       assert.isFalse(tfr.isVerbose);
+      await tfr.updateComplete;
       assert.isFalse(table.verbose);
     });
 
     test('is blue while it\'s on', async() => {
+      await tfr.updateComplete;
       const el = tfr.shadowRoot.querySelector('.right wpt-toggle-button');
       el.click();
       await el.updateComplete;
@@ -324,5 +328,396 @@ suite('TestFileResults loadData', () => {
 
     assert.deepEqual(subtestRows(el).map(row => row.name), ['second subtest']);
     assert.deepEqual(el.resultsTable.map(row => row.results.length), [1, 1, 1]);
+  });
+});
+
+suite('TestFileResults properties and events', () => {
+  // The two runs' results for each test, by run ID: [name, status] for each
+  // subtest, after the test's status and duration.
+  const RESULTS = {
+    '/a/test.html': {
+      123: {status: 'OK', duration: 1000, subtests: [['a', 'PASS'], ['b', 'FAIL'], ['c', 'PASS']]},
+      345: {status: 'OK', duration: 2000, subtests: [['a', 'PASS'], ['b', 'PASS'], ['c', 'PASS']]},
+    },
+    '/a/other.html': {
+      123: {status: 'OK', duration: 1000, subtests: [['x', 'PASS']]},
+      345: {status: 'OK', duration: 1000, subtests: [['x', 'FAIL']]},
+    },
+  };
+  const RUNS = [TEST_RUNS_DATA[0], TEST_RUNS_DATA[2]];
+  let searches;
+  // While set, result-file fetches wait until the functions in held are
+  // called.
+  let hold;
+  let held;
+
+  setup(() => {
+    searches = [];
+    hold = false;
+    held = [];
+    sinon.stub(window, 'fetch').callsFake((input, options) => {
+      const url = new URL(input, window.location);
+      const json = body => Promise.resolve(new Response(JSON.stringify(body)));
+      if (url.hostname === 'storage.googleapis.com') {
+        const run = TEST_RUNS_DATA.find(r => url.pathname.startsWith(new URL(r.results_url).pathname.replace(/-summary_v2\.json\.gz$/, '/')));
+        const path = url.pathname.replace(/^\/wptd\/[^/]+\/[^/]+/, '');
+        const result = RESULTS[path] && RESULTS[path][run.id];
+        const body = result && {
+          status: result.status,
+          duration: result.duration,
+          subtests: result.subtests.map(([name, status]) => ({name, status, message: null})),
+        };
+        const response = () => body ? json(body) : Promise.resolve(new Response('', {status: 404}));
+        if (hold) {
+          return new Promise(resolve => held.push(() => resolve(response())));
+        }
+        return response();
+      }
+      if (url.pathname === '/api/search') {
+        const body = JSON.parse(options.body);
+        searches.push({url, body});
+        // Only subtest "b" matches.
+        return json({runs: [], results: [{test: body.query.and[0].pattern, subtests: ['b']}]});
+      }
+      return Promise.resolve(new Response('', {status: 404}));
+    });
+  });
+
+  teardown(() => {
+    sinon.restore();
+  });
+
+  // Polymer applies changes at once; a Lit element at its next update.
+  async function settle(...els) {
+    for (const el of els) {
+      await el.updateComplete;
+    }
+  }
+
+  function tableOf(el) {
+    return el.shadowRoot.querySelector('test-file-results-table');
+  }
+
+  function rowNames(el) {
+    return (el.rows || []).map(r => r.name);
+  }
+
+  async function loaded(path = '/a/test.html') {
+    const el = fixtureSync(html`<test-file-results path=${path}></test-file-results>`);
+    el.testRuns = RUNS;
+    await waitUntil(() => el.rows && el.rows.length > 2, 'expected the results');
+    await settle(el, tableOf(el));
+    return el;
+  }
+
+  test('defaults', async() => {
+    const el = fixtureSync(html`<test-file-results path="/a/test.html"></test-file-results>`);
+    assert.deepEqual(el.resultsTable, []);
+    assert.deepEqual(el.rows, []);
+    assert.strictEqual(el.subtestRowCount, 0);
+    await settle(el);
+    assert.isFalse(el.onlyShowDifferences);
+    assert.isFalse(el.isVerbose);
+    assert.strictEqual(el.subtestRowCount, 0);
+    assert.isUndefined(el.diffRun);
+    assert.isUndefined(el.structuredSearch);
+    assert.isUndefined(el.isTriageMode);
+    assert.isUndefined(el.metadataMap);
+    assert.isUndefined(el.testRuns);
+    assert.deepEqual(el.rows, []);
+    assert.isFalse(el.isLoading);
+  });
+
+  test('reads its attributes', async() => {
+    const el = fixtureSync(html`
+      <test-file-results path="/a/test.html" diff-run='{"id": 1}' only-show-differences is-verbose
+        is-triage-mode metadata-map='{"x": {}}' structured-search='{"exists": [{"pattern": "b"}]}'
+        test-runs=${JSON.stringify(RUNS)} subtest-row-count="5"></test-file-results>`);
+    await settle(el);
+    assert.deepEqual(el.diffRun, {id: 1});
+    assert.isTrue(el.onlyShowDifferences);
+    assert.isTrue(el.isVerbose);
+    assert.isTrue(el.isTriageMode);
+    assert.deepEqual(el.metadataMap, {x: {}});
+    assert.deepEqual(el.structuredSearch, {exists: [{pattern: 'b'}]});
+    assert.deepEqual(el.testRuns.map(r => r.id), [123, 345]);
+    await waitUntil(() => el.rows && el.rows.length > 1, 'expected the results');
+    // Only "b" matches the search, and differs between the runs.
+    assert.deepEqual(rowNames(el), ['Harness status', 'Duration', 'b']);
+    assert.strictEqual(el.subtestRowCount, 1);
+  });
+
+  test('passes its properties to the table', async() => {
+    const el = await loaded();
+    const table = tableOf(el);
+    const diffRun = TEST_RUNS_DATA[1];
+    const metadataMap = {'/a/test.html': {b: 'https://bugs/1'}};
+    el.diffRun = diffRun;
+    el.isTriageMode = true;
+    el.metadataMap = metadataMap;
+    el.isVerbose = true;
+    await settle(el, table);
+    assert.isTrue(table.testRuns === el.testRuns);
+    assert.isTrue(table.diffRun === diffRun);
+    assert.isTrue(table.metadataMap === metadataMap);
+    assert.isTrue(table.rows === el.rows);
+    assert.equal(table.path, '/a/test.html');
+    assert.isTrue(table.isTriageMode);
+    assert.isTrue(table.verbose);
+    assert.isFalse(table.onlyShowDifferences);
+    el.isVerbose = false;
+    el.isTriageMode = false;
+    await settle(el, table);
+    assert.isFalse(table.verbose);
+    assert.isFalse(table.isTriageMode);
+  });
+
+  test('loads the results of each run, in subtest order', async() => {
+    const el = await loaded();
+    assert.deepEqual(rowNames(el), ['Harness status', 'Duration', 'a', 'b', 'c']);
+    assert.isTrue(el.rows === el.resultsTable);
+    assert.deepEqual(el.rows[2].results, [{status: 'PASS', message: null}, {status: 'PASS', message: null}]);
+    assert.deepEqual(el.rows[3].results.map(r => r.status), ['FAIL', 'PASS']);
+    assert.strictEqual(el.subtestRowCount, 3);
+    assert.isEmpty(searches);
+    const table = tableOf(el);
+    await waitUntil(() => table.shadowRoot.querySelectorAll('tbody tr').length >= 5, 'expected the table rows');
+  });
+
+  test('clears the rows while it loads another test', async() => {
+    const el = await loaded();
+    hold = true;
+    el.path = '/a/other.html';
+    await settle(el, tableOf(el));
+    assert.deepEqual(el.rows, []);
+    assert.isTrue(tableOf(el).rows === el.rows);
+    assert.strictEqual(el.subtestRowCount, 0);
+    await waitUntil(() => held.length === 2, 'expected the result fetches');
+    held.forEach(f => f());
+    await waitUntil(() => el.rows.length === 3, 'expected the other test\'s results');
+    assert.deepEqual(rowNames(el), ['Harness status', 'Duration', 'x']);
+    assert.strictEqual(el.subtestRowCount, 1);
+  });
+
+  test('loads again for other runs', async() => {
+    const el = await loaded();
+    el.testRuns = [TEST_RUNS_DATA[0]];
+    await waitUntil(() => el.rows.length && el.rows[0].results.length === 1, 'expected one run\'s results');
+    assert.deepEqual(rowNames(el), ['Harness status', 'Duration', 'a', 'b', 'c']);
+  });
+
+  test('searches the subtests for a structured search, with diff when there\'s a diff run', async() => {
+    const el = await loaded();
+    el.structuredSearch = {exists: [{pattern: 'b'}]};
+    await waitUntil(() => el.rows.length === 3, 'expected the matching subtests');
+    assert.deepEqual(rowNames(el), ['Harness status', 'Duration', 'b']);
+    assert.lengthOf(searches, 1);
+    assert.deepEqual(searches[0].body, {
+      run_ids: [123, 345],
+      query: {and: [{pattern: '/a/test.html'}, {exists: [{pattern: 'b'}]}]},
+    });
+    assert.isTrue(searches[0].url.searchParams.has('subtests'));
+    assert.isFalse(searches[0].url.searchParams.has('diff'));
+
+    el.diffRun = TEST_RUNS_DATA[1];
+    el.structuredSearch = {exists: [{pattern: 'c'}]};
+    await waitUntil(() => searches.length === 2, 'expected another search');
+    assert.equal(searches[1].url.searchParams.get('diff'), 'true');
+  });
+
+  test('counts the subtest rows, for a two-way binding to subtest-row-count', async() => {
+    const el = fixtureSync(html`<test-file-results path="/a/test.html"></test-file-results>`);
+    const counts = [];
+    el.addEventListener('subtest-row-count-changed', e => counts.push(e.detail.value));
+    el.testRuns = RUNS;
+    await waitUntil(() => counts.includes(3), 'expected 3 subtest rows');
+    assert.strictEqual(el.subtestRowCount, 3);
+    assert.strictEqual(counts[counts.length - 1], 3);
+    el.onlyShowDifferences = true;
+    await settle(el);
+    // Only "b" and the duration differ.
+    assert.deepEqual(rowNames(el), ['Harness status', 'Duration', 'b']);
+    assert.strictEqual(el.subtestRowCount, 1);
+    assert.strictEqual(counts[counts.length - 1], 1);
+  });
+
+  test('counts no subtest rows without the duration row', async() => {
+    const el = await loaded('/a/other.html');
+    assert.strictEqual(el.subtestRowCount, 1);
+    // The durations are the same, so only the subtest row is left.
+    el.onlyShowDifferences = true;
+    await settle(el);
+    assert.deepEqual(rowNames(el), ['Harness status', 'x']);
+    assert.strictEqual(el.subtestRowCount, 0);
+  });
+
+  test('fires subtestrows with the rows', async() => {
+    const el = fixtureSync(html`<test-file-results path="/a/test.html"></test-file-results>`);
+    const events = [];
+    const listener = e => events.push(e);
+    document.addEventListener('subtestrows', listener);
+    try {
+      el.testRuns = RUNS;
+      await waitUntil(() => events.length && events[events.length - 1].detail.rows.length === 5, 'expected the rows');
+      const last = events[events.length - 1];
+      assert.isTrue(last.detail.rows === el.rows);
+      assert.isTrue(last.composed);
+      assert.isTrue(last.bubbles);
+      el.onlyShowDifferences = true;
+      await settle(el);
+      assert.deepEqual(events[events.length - 1].detail.rows.map(r => r.name), ['Harness status', 'Duration', 'b']);
+    } finally {
+      document.removeEventListener('subtestrows', listener);
+    }
+  });
+
+  test('shows only the differences when the table asks', async() => {
+    const el = await loaded();
+    const table = tableOf(el);
+    table.onlyShowDifferences = true;
+    await waitUntil(() => el.onlyShowDifferences, 'expected onlyShowDifferences');
+    await settle(el, table);
+    assert.deepEqual(rowNames(el), ['Harness status', 'Duration', 'b']);
+    assert.isTrue(table.rows === el.rows);
+    table.onlyShowDifferences = false;
+    await waitUntil(() => !el.onlyShowDifferences, 'expected all the rows');
+    await settle(el, table);
+    assert.deepEqual(rowNames(el), ['Harness status', 'Duration', 'a', 'b', 'c']);
+    assert.isTrue(table.rows === el.rows);
+  });
+
+  test('passes onlyShowDifferences to the table', async() => {
+    const el = await loaded();
+    const table = tableOf(el);
+    el.onlyShowDifferences = true;
+    await settle(el, table);
+    assert.isTrue(table.onlyShowDifferences);
+    assert.deepEqual(table.rows.map(r => r.name), ['Harness status', 'Duration', 'b']);
+    el.onlyShowDifferences = false;
+    await settle(el, table);
+    // Let any events from the table arrive.
+    await aTimeout(0);
+    await settle(el, table);
+    assert.isFalse(el.onlyShowDifferences);
+    assert.isFalse(table.onlyShowDifferences);
+    assert.lengthOf(table.rows, 5);
+  });
+
+  test('takes onlyShowDifferences from the table while another change is pending', async() => {
+    const el = await loaded();
+    const table = tableOf(el);
+    el.isVerbose = true;
+    table.onlyShowDifferences = true;
+    await waitUntil(() => el.onlyShowDifferences, 'expected onlyShowDifferences');
+    await settle(el, table);
+    assert.isTrue(table.verbose);
+    assert.deepEqual(rowNames(el), ['Harness status', 'Duration', 'b']);
+  });
+
+  test('ignores a table\'s late onlyShowDifferences change after a newer value', async() => {
+    const el = await loaded();
+    const table = tableOf(el);
+    el.onlyShowDifferences = true;
+    await settle(el, table);
+    assert.isTrue(table.onlyShowDifferences);
+    el.onlyShowDifferences = false;
+    // A Lit table announces the value it got after its update, which can be
+    // after the newer value was set here.
+    if (table.onlyShowDifferences) {
+      table.dispatchEvent(new CustomEvent('only-show-differences-changed', {detail: {value: true}}));
+    }
+    assert.isFalse(el.onlyShowDifferences);
+    await settle(el, table);
+    await aTimeout(0);
+    await settle(el, table);
+    assert.isFalse(el.onlyShowDifferences);
+    assert.isFalse(table.onlyShowDifferences);
+    assert.lengthOf(el.rows, 5);
+    assert.isTrue(table.rows === el.rows);
+    // Later changes in the table still count.
+    table.onlyShowDifferences = true;
+    await waitUntil(() => el.onlyShowDifferences, 'expected onlyShowDifferences');
+    assert.deepEqual(rowNames(el), ['Harness status', 'Duration', 'b']);
+  });
+
+  test('doesn\'t compute the rows again for the same values', async() => {
+    const el = await loaded();
+    let events = 0;
+    el.addEventListener('subtestrows', () => events++);
+    const rows = el.rows;
+    const resultsTable = el.resultsTable;
+    el.resultsTable = resultsTable;
+    el.onlyShowDifferences = false;
+    await settle(el);
+    assert.equal(events, 0);
+    assert.isTrue(el.rows === rows);
+  });
+
+  test('computes the rows from when it\'s first connected', async() => {
+    // Without a path, so that nothing is loaded.
+    const el = document.createElement('test-file-results');
+    const events = [];
+    el.addEventListener('subtestrows', e => events.push(e.detail.rows));
+    const resultsTable = [
+      {name: 'Harness status', results: [{status: 'OK'}, {status: 'OK'}]},
+      {name: 'Duration', results: [{status: '1s'}, {status: '2s'}]},
+      {name: 'p', results: [{status: 'PASS'}, {status: 'FAIL'}]},
+      {name: 'q', results: [{status: 'PASS'}, {status: 'PASS'}]},
+    ];
+    el.resultsTable = resultsTable;
+    el.onlyShowDifferences = true;
+    assert.lengthOf(events, 0);
+    assert.isUndefined(el.rows);
+    assert.strictEqual(el.subtestRowCount, 0);
+    const parent = fixtureSync(html`<div></div>`);
+    parent.appendChild(el);
+    assert.lengthOf(events, 1);
+    assert.isTrue(events[0] === el.rows);
+    assert.deepEqual(rowNames(el), ['Harness status', 'Duration', 'p']);
+    assert.strictEqual(el.subtestRowCount, 1);
+    await settle(el);
+    assert.isTrue(tableOf(el).rows === el.rows);
+    assert.isTrue(tableOf(el).onlyShowDifferences);
+  });
+
+  test('passes new rows to the table when the subtest count stays the same', async() => {
+    const el = await loaded();
+    const table = tableOf(el);
+    // Every row differs between the runs.
+    const resultsTable = [
+      {name: 'Harness status', results: [{status: 'OK'}, {status: 'ERROR'}]},
+      {name: 'Duration', results: [{status: '1s'}, {status: '2s'}]},
+      {name: 'p', results: [{status: 'PASS'}, {status: 'FAIL'}]},
+      {name: 'q', results: [{status: 'FAIL'}, {status: 'PASS'}]},
+      {name: 'r', results: [{status: 'PASS'}, {status: 'TIMEOUT'}]},
+    ];
+    el.resultsTable = resultsTable;
+    await settle(el, table);
+    assert.strictEqual(el.subtestRowCount, 3);
+    assert.isTrue(table.rows === resultsTable);
+    el.onlyShowDifferences = true;
+    await settle(el, table);
+    assert.strictEqual(el.subtestRowCount, 3);
+    assert.isFalse(el.rows === resultsTable);
+    assert.isTrue(table.rows === el.rows);
+    assert.isTrue(table.onlyShowDifferences);
+  });
+
+  test('computes the rows as soon as resultsTable or onlyShowDifferences changes', async() => {
+    const el = await loaded();
+    const resultsTable = [
+      {name: 'Harness status', results: [{status: 'OK'}, {status: 'OK'}]},
+      {name: 'Duration', results: [{status: '1s'}, {status: '1s'}]},
+      {name: 'p', results: [{status: 'PASS'}, {status: 'FAIL'}]},
+      {name: 'q', results: [{status: 'PASS'}, {status: 'PASS'}]},
+    ];
+    el.resultsTable = resultsTable;
+    assert.isTrue(el.rows === resultsTable);
+    assert.strictEqual(el.subtestRowCount, 2);
+    el.onlyShowDifferences = true;
+    assert.deepEqual(rowNames(el), ['Harness status', 'p']);
+    assert.strictEqual(el.subtestRowCount, 0);
+    await settle(el);
+    assert.isTrue(tableOf(el).rows === el.rows);
   });
 });
