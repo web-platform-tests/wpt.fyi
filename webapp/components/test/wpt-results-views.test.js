@@ -227,6 +227,12 @@ suite('<wpt-results> views', () => {
       assert.isFalse(isShown(table(el)));
     });
 
+    test('gets the test\'s subtest row count and subtest names', async() => {
+      const el = await createTestFileResults();
+      await waitUntil(() => el.subtestRowCount === 1, 'expected the subtest row count');
+      assert.deepEqual(el.subtestNames, ['', 'subtest']);
+    });
+
     test('shows the history timeline when asked', async() => {
       const el = await createTestFileResults();
       const button = el.shadowRoot.querySelector('#show-history');
