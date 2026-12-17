@@ -15,16 +15,15 @@ const MODIFIER_KEYS = ['Alt', 'AltGraph', 'CapsLock', 'Control', 'Fn', 'FnLock',
  * `<wpt-tabs>` holds `<wpt-tab>`s and selects one of them by index, which
  * replaces `paper-tabs` with the same look and API:
  *
- *     <wpt-tabs selected="{{selectedTab}}">
+ *     <wpt-tabs .selected=${this.selectedTab} @selected-changed=${this.selectedTabChanged}>
  *       <wpt-tab>Pending runs</wpt-tab>
  *       <wpt-tab>Invalid runs</wpt-tab>
  *     </wpt-tabs>
  *
  * Clicking a tab selects and focuses it. Every change of `selected`, also from
  * script, fires a `selected-changed` event with the new index in
- * `detail.value`, which Polymer's two-way bindings (`selected="{{...}}"`)
- * listen for. A bar under the selected tab slides to the newly selected one,
- * like paper-tabs'.
+ * `detail.value`. A bar under the selected tab slides to the newly selected
+ * one, like paper-tabs'.
  *
  * Keyboard, like paper-tabs: role="tablist", and only one tab can be reached
  * with Tab (the selected one). Left and Right move the focus to the previous

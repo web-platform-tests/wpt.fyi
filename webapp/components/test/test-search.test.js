@@ -1105,8 +1105,7 @@ suite('<test-search>', () => {
   });
 });
 
-// The element's behavior, as wpt-app uses it. (The tests await updateComplete,
-// which Polymer elements don't have, so that they run on both.)
+// The element's behavior, as wpt-app uses it.
 suite('<test-search> element', () => {
   let sandbox;
 

@@ -60,38 +60,12 @@ const featureFlagValue = function(feature, useLocalStorage) {
   }
   // Fall back to env default.
   if (value === null && typeof WPTEnvironmentFlags !== 'undefined') {
-    // 'false' is needed for [[!foo]] Polymer bindings
     value = WPTEnvironmentFlags[feature] || false;
   }
   return value;
 };
 
-const makeFeatureProperties = function(target, features, readOnly, useLocalStorage) {
-  for (const feature of features) {
-    target[feature] = {
-      type: Boolean,
-      readOnly: readOnly,
-      value: featureFlagValue(feature, useLocalStorage),
-    };
-  }
-};
-
-// FlagsClass defines a shared superclass for reading feature flags. It assumes
-// that it will be part of a custom element class chain, as it relies on
-// Polymer's 'properties' concept to expose the feature flag values.
-wpt.FlagsClass = (superClass, readOnly, useLocalStorage) => class extends FlagsMethods(superClass) {
-  static get is() {
-    return 'wpt-flags';
-  }
-
-  static get properties() {
-    const props = {};
-    makeFeatureProperties(props, wpt.ClientSideFeatures, readOnly, useLocalStorage);
-    return props;
-  }
-};
-
-// The methods shared by FlagsClass (Polymer) and LitWPTFlags (Lit).
+// The methods shared by LitWPTFlags and the flag editors.
 const FlagsMethods = (superClass) => class extends superClass {
   setLocalStorageFlag(value, feature) {
     localStorage.setItem(`features.${feature}`, JSON.stringify(value));
@@ -108,23 +82,21 @@ const FlagsMethods = (superClass) => class extends superClass {
   }
 };
 
-// WPTFlags is a 'reader' class function for feature flags. To use it, a custom
-// element should include WPTFlags in its extension chain and then access flag
-// values via 'this', e.g.:
+// LitWPTFlags is a 'reader' class function for feature flags. To use it, a
+// custom element should include LitWPTFlags in its extension chain and then
+// access flag values via 'this', e.g.:
 //
-//     class MyCustomElement extends WPTFlags(PolymerElement) {
+//     class MyCustomElement extends LitWPTFlags(LitElement) {
 //       foo() {
 //         const featureEnabled = this.myFeatureFlag;
 //         ...
 //       }
 //     }
-const WPTFlags = (superClass) => wpt.FlagsClass(superClass, /*readOnly*/ true, /*useLocalStorage*/ true);
-
-// LitWPTFlags is WPTFlags for Lit elements. As with WPTFlags, each client-side
-// feature flag is a read-only property (assigning it does nothing, and there
-// is no attribute for it). Its value is read from localStorage or the
-// environment's default once, when the first element class made with it is
-// defined, as Polymer reads the WPTFlags properties then.
+//
+// Each client-side feature flag is a read-only property (assigning it does
+// nothing, and there is no attribute for it). Its value is read from
+// localStorage or the environment's default once, when the first element
+// class made with it is defined.
 const LitWPTFlags = (superClass) => {
   let values;
   const FlagsReader = class extends FlagsMethods(superClass) {
@@ -152,7 +124,7 @@ const LitWPTFlags = (superClass) => {
 };
 
 // FlagsEditorClass is a 'writer' class function for feature flags. It allows
-// both reading values (identically to WPTFlags) and writing to them.
+// both reading values (identically to LitWPTFlags) and writing to them.
 //
 // The environmentFlags argument controls whether the class will read/write
 // from localStorage (if environmentFlags is false) or the backing datastore
@@ -262,7 +234,7 @@ const FlagsEditorClass = (environmentFlags) => {
   for (const feature of features()) {
     properties[feature] = {
       type: Boolean,
-      // The attribute names of the Polymer properties, e.g. color-homepage.
+      // Dash-case attribute names, e.g. color-homepage.
       attribute: feature.replace(/[A-Z]/g, c => `-${c.toLowerCase()}`),
       noAccessor: true,
     };
@@ -338,5 +310,5 @@ class WPTEnvironmentFlagsEditor extends FlagsEditorClass(/*environmentFlags*/ tr
 
 window.customElements.define(WPTEnvironmentFlagsEditor.is, WPTEnvironmentFlagsEditor);
 
-export { LitWPTFlags, WPTFlags, WPTFlagsEditor, WPTEnvironmentFlagsEditor };
+export { LitWPTFlags, WPTFlagsEditor, WPTEnvironmentFlagsEditor };
 

@@ -14,11 +14,11 @@
 import './util/fake-google-charts.js';
 import { assert, fixture, fixtureCleanup, html, nextFrame, waitUntil } from '@open-wc/testing';
 import sinon from 'sinon';
-import { TestRunsUIBase } from '../test-runs.js';
+import { LitTestRunsUIBase } from '../test-runs.js';
 import '../../views/wpt-app.js';
 import { TEST_RUNS_DATA } from './util/helpers.js';
 
-class TestRunsElement extends TestRunsUIBase {}
+class TestRunsElement extends LitTestRunsUIBase {}
 window.customElements.define('results-page-fixes-test-runs', TestRunsElement);
 
 // Each test's subtest passes, total and harness status in each run of
@@ -183,9 +183,9 @@ suite('results page fixes', () => {
       assert.equal(el.queryParams.filter, 'ADC');
     });
 
-    test('the query follows product specs added in place', async() => {
+    test('the query follows product specs added in a new array', async() => {
       const el = await createQuery();
-      el.push('productSpecs', 'servo');
+      el.productSpecs = [...el.productSpecs, 'servo'];
       assert.equal(el.query, 'product=chrome&product=edge&product=firefox&product=safari&product=servo');
     });
   });

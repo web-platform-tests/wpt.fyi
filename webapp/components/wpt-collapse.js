@@ -10,7 +10,7 @@ import { LitElement, css, html } from 'lit';
  * `<wpt-collapse>` shows or hides its content, sliding it open and closed. It
  * replaces `iron-collapse`, with the same look and animation:
  *
- *     <wpt-collapse opened="[[editingQuery]]">
+ *     <wpt-collapse .opened=${this.editingQuery}>
  *       <test-runs-query-builder></test-runs-query-builder>
  *     </wpt-collapse>
  *

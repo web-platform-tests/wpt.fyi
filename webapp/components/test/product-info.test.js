@@ -1,10 +1,8 @@
 import { assert, expect, fixture, fixtureSync, html } from '@open-wc/testing';
 import { LitElement } from 'lit';
-import '../../node_modules/@polymer/polymer/lib/elements/dom-if.js';
-import { html as polymerHtml, PolymerElement } from '../../node_modules/@polymer/polymer/polymer-element.js';
 import { AllProducts, ProductInfo, getSpec, isLatestSha, parseProductSpec } from '../product-info.js';
 
-class ConcreteProductInfo extends ProductInfo(PolymerElement) {}
+class ConcreteProductInfo extends ProductInfo(LitElement) {}
 window.customElements.define('product-info-concrete', ConcreteProductInfo);
 
 suite('ProductInfo', () => {
@@ -115,28 +113,9 @@ suite('isLatestSha', () => {
   });
 });
 
-// ProductInfo on a Polymer element and on a Lit element. The Polymer hosts
-// bind allProducts in their template, as product-builder and wpt-insights do,
-// and in a dom-if; the Lit host passes it to a child in render().
-class PolymerProductInfoHost extends ProductInfo(PolymerElement) {
-  static get template() {
-    return polymerHtml`
-      <div id="child" products="[[allProducts]]"></div>
-      <template is="dom-if" if="[[showNested]]">
-        <div id="nested" products="[[allProducts]]"></div>
-      </template>`;
-  }
-  static get properties() {
-    return {
-      showNested: {
-        type: Boolean,
-        value: true,
-      },
-    };
-  }
-}
-window.customElements.define('polymer-product-info-host', PolymerProductInfoHost);
-
+// ProductInfo on a Lit element that passes allProducts to a child in
+// render(), as product-builder and wpt-insights do, and on one without a
+// template.
 class LitProductInfoHost extends ProductInfo(LitElement) {
   render() {
     return html`<div id="child" .products=${this.allProducts}></div>`;
@@ -146,13 +125,8 @@ window.customElements.define('lit-product-info-host', LitProductInfoHost);
 
 const productInfoHosts = [
   {
-    name: 'ProductInfo (Polymer host, no template)',
+    name: 'ProductInfo (Lit host, no template)',
     create: () => fixture(html`<product-info-concrete></product-info-concrete>`),
-  },
-  {
-    name: 'ProductInfo (Polymer host binding allProducts)',
-    create: () => fixture(html`<polymer-product-info-host></polymer-product-info-host>`),
-    children: ['#child', '#nested'],
   },
   {
     name: 'ProductInfo (Lit host)',

@@ -25,7 +25,7 @@ var (
 const (
 	// LongTimeout is the timeout for waiting the full page to load, with
 	// data coming from Datastore. You may not need this if you only need
-	// to wait for the initial Polymer rendering.
+	// to wait for the initial rendering of the elements.
 	LongTimeout = time.Second * 30
 )
 

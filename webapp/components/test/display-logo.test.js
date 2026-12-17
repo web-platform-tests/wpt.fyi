@@ -208,9 +208,8 @@ suite('<display-logo>', () => {
     });
   });
 
-  suite('inside a Polymer element', () => {
-    // <test-run> passes its run and options to <display-logo> through Polymer
-    // bindings.
+  suite('inside <test-run>', () => {
+    // <test-run> passes its run and options to <display-logo> in its template.
     test('follows the product and options that <test-run> binds', async() => {
       const el = await fixture(html`<test-run show-platform .testRun=${{browser_name: 'firefox', labels: ['stable'], os_name: 'linux'}}></test-run>`);
       const logo = el.shadowRoot.querySelector('display-logo');

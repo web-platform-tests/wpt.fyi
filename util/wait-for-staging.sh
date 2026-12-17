@@ -67,7 +67,7 @@ function check_round() {
   check_page "/results/?label=master" "wpt-app" &&
     check_page "/runs" "wpt-runs" &&
     check_module "/node_modules/lit/index.js" &&
-    check_module "/node_modules/@polymer/polymer/polymer-element.js" &&
+    check_module "/node_modules/@lit/reactive-element/reactive-element.js" &&
     check_module "/robots.txt" &&
     check_module "/favicon.ico"
 }

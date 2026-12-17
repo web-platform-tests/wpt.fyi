@@ -11,7 +11,7 @@ import { classMap } from 'lit/directives/class-map.js';
  * `<wpt-spinner>` is a blue circular spinner, which replaces
  * `paper-spinner-lite` with the same look and animations:
  *
- *     <wpt-spinner active="[[isLoading]]"></wpt-spinner>
+ *     <wpt-spinner ?active=${this.isLoading}></wpt-spinner>
  *
  * It spins while `active` is set. When `active` is unset, it fades out over
  * 400ms, still spinning, as paper-spinner-lite does. Like paper-spinner-lite,

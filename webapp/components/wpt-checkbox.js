@@ -10,18 +10,18 @@ import { LitElement, css, html } from 'lit';
  * `<wpt-checkbox>` is a checkbox with a label, which replaces `paper-checkbox`
  * with the same look and API:
  *
- *     <wpt-checkbox checked="{{aligned}}">Aligned runs only</wpt-checkbox>
- *     <wpt-checkbox value="chrome" on-change="checkboxChanged">Chrome</wpt-checkbox>
+ *     <wpt-checkbox .checked=${this.aligned} @checked-changed=${this.alignedChanged}>Aligned runs only</wpt-checkbox>
+ *     <wpt-checkbox value="chrome" @change=${this.checkboxChanged}>Chrome</wpt-checkbox>
  *     <wpt-checkbox disabled>Show diff</wpt-checkbox>
  *
  * Like paper-checkbox, the element itself is the checkbox: it has
  * role="checkbox" and aria-checked, and is in the tab order. Clicking it
  * anywhere, or pressing Space or Enter while it has focus, toggles `checked`
  * and fires a `change` event. Every change of `checked`, also from script,
- * fires a `checked-changed` event with the new value in `detail.value`, which
- * Polymer's two-way bindings (`checked="{{...}}"`) listen for. `disabled` grays
- * it out, ignores clicks and takes it out of the tab order. `value` is a string
- * that components can read back, e.g. to know which checkbox changed.
+ * fires a `checked-changed` event with the new value in `detail.value`.
+ * `disabled` grays it out, ignores clicks and takes it out of the tab order.
+ * `value` is a string that components can read back, e.g. to know which
+ * checkbox changed.
  *
  * Like paper-checkbox, a translucent gray circle shows around the box while it
  * has keyboard focus. Instead of paper-checkbox's ink ripple, the same circle

@@ -1,6 +1,6 @@
 # UI Development
 
-The UI consists of base HTML templates served by the Go App Engine app in `webapp/templates/` and Polymer 2 components in `webapp/components/`.
+The UI consists of base HTML templates served by the Go App Engine app in `webapp/templates/` and [Lit](https://lit.dev/) components in `webapp/components/`.
 
 ## UI Principles
 

@@ -4,7 +4,7 @@
  * found in the LICENSE file.
  */
 import { ProductInfo } from './product-info.js';
-import { LitQueryBuilder, QueryBuilder } from './results-navigation.js';
+import { LitQueryBuilder } from './results-navigation.js';
 import {
   emptyRunsState,
   isDefaultProductSpecs,
@@ -18,88 +18,22 @@ import {
   showsDefaultView,
 } from './query-state.js';
 
-// productSpecs.* makes the query follow in-place edits of productSpecs (e.g.
-// this.push('productSpecs', ...)); the method ignores that extra argument.
 const testRunsQueryComputer =
-  'computeTestRunQueryParams(shas, aligned, master, labels, productSpecs, to, from, maxCount, offset, view, productSpecs.*)';
+  'computeTestRunQueryParams(shas, aligned, master, labels, productSpecs, to, from, maxCount, offset, view)';
 
-const TestRunsQuery = (superClass, opt_queryCompute) => class extends TestRunsQueryMethods(QueryBuilder(
-  ProductInfo(superClass),
-  opt_queryCompute || testRunsQueryComputer)) {
-
-  static get properties() {
-    return {
-      /* Parsed product objects, computed from the spec strings */
-      products: {
-        type: Array,
-        notify: true,
-      },
-      productSpecs: {
-        type: Array,
-        notify: true,
-      },
-      isDefaultProducts: {
-        type: Boolean,
-        computed: 'computeIsDefaultProducts(productSpecs, productSpecs.*)',
-        value: true,
-      },
-      labels: {
-        type: Array,
-        value: [],
-      },
-      maxCount: Number,
-      offset: Number,
-      shas: Array,
-      aligned: Boolean,
-      master: Boolean,
-      from: Date,
-      to: Date,
-      view: {
-        type: String,
-        notify: true
-      },
-      canViewInteropScores: {
-        type: Boolean,
-        notify: false
-      },
-      isLatest: {
-        type: Boolean,
-        computed: 'computeIsLatest(shas)'
-      },
-      resultsRangeMessage: {
-        type: String,
-        computed: 'computeResultsRangeMessage(shas, productSpecs, from, to, maxCount, labels, master, runIds)',
-      },
-    };
-  }
-
-  ready() {
-    super.ready();
-    // Convert any initial product specs to products, if provided.
-    if (this.productSpecs && this.productSpecs.length
-      && !(this.products && this.products.length)) {
-      this.products = this.productSpecs.map(p => this.parseProductSpec(p));
-    }
-    this._createMethodObserver('productsChanged(products, products.*)');
-    this._createMethodObserver('productSpecsChanged(productSpecs, productSpecs.*)');
-    // Force-trigger a channel label expansion.
-    this.updateQueryParams(this.queryParams);
-  }
-};
-
-// Reads a Date attribute as Polymer does: a number is a time in milliseconds,
+// Reads a Date attribute as Polymer did: a number is a time in milliseconds,
 // anything else a date string.
 const dateAttribute = {
   fromAttribute: value => new Date(isNaN(value) ? String(value) : Number(value)),
 };
 
 /**
- * LitTestRunsQuery is TestRunsQuery for Lit elements, on LitQueryBuilder: its
- * properties have their effects at once, as TestRunsQuery's do, and they are
- * read from the same attributes (e.g. product-specs, max-count). The
- * computed properties (isDefaultProducts, isLatest and resultsRangeMessage)
- * are getters. Change productSpecs, products, labels, shas and runIds by
- * setting a new array: in-place changes aren't followed.
+ * LitTestRunsQuery holds the state of a query for test runs, on
+ * LitQueryBuilder: its properties have their effects at once, and they are
+ * read from attributes such as product-specs and max-count. The computed
+ * properties (isDefaultProducts, isLatest and resultsRangeMessage) are
+ * getters. Change productSpecs, products, labels, shas and runIds by setting a
+ * new array: in-place changes aren't followed.
  */
 const LitTestRunsQuery = (superClass, opt_queryCompute) => class extends TestRunsQueryMethods(LitQueryBuilder(
   ProductInfo(superClass),
@@ -179,7 +113,7 @@ const LitTestRunsQuery = (superClass, opt_queryCompute) => class extends TestRun
 };
 
 /**
- * The logic shared by TestRunsQuery (Polymer) and LitTestRunsQuery (Lit).
+ * The methods of LitTestRunsQuery.
  */
 const TestRunsQueryMethods = (superClass) => class extends superClass {
   queryChanged(query, queryBefore) {
@@ -282,41 +216,11 @@ const TestRunsQueryMethods = (superClass) => class extends superClass {
 
 // TODO(lukebjerring): Support to & from in the builder.
 const testRunsUIQueryComputer =
-  'computeTestRunUIQueryParams(shas, aligned, master, labels, productSpecs, to, from, maxCount, offset, diff, search, pr, view, runIds, productSpecs.*)';
-
-const TestRunsUIQuery = (superClass, opt_queryCompute) => class extends TestRunsUIQueryMethods(TestRunsQuery(
-  superClass,
-  opt_queryCompute || testRunsUIQueryComputer)) {
-
-  static get properties() {
-    return {
-      search: {
-        type: String,
-        value: '',
-        notify: true,
-      },
-      diff: {
-        type: Boolean,
-        value: false,
-        notify: true,
-      },
-      diffFilter: {
-        type: String,
-        value: 'ADC', // Added, Deleted, Changed
-      },
-      pr: {
-        type: Number,
-        notify: true,
-      },
-      // Specific runs, listed by their IDs.
-      runIds: Array,
-    };
-  }
-};
+  'computeTestRunUIQueryParams(shas, aligned, master, labels, productSpecs, to, from, maxCount, offset, diff, search, pr, view, runIds)';
 
 /**
- * LitTestRunsUIQuery is TestRunsUIQuery for Lit elements, on
- * LitTestRunsQuery.
+ * LitTestRunsUIQuery is LitTestRunsQuery with the state of the results pages'
+ * query too: search, diff, diffFilter, pr and runIds.
  */
 const LitTestRunsUIQuery = (superClass, opt_queryCompute) => class extends TestRunsUIQueryMethods(LitTestRunsQuery(
   superClass,
@@ -349,13 +253,13 @@ const LitTestRunsUIQuery = (superClass, opt_queryCompute) => class extends TestR
 };
 
 /**
- * The logic shared by TestRunsUIQuery (Polymer) and LitTestRunsUIQuery (Lit).
+ * The methods of LitTestRunsUIQuery.
  */
 const TestRunsUIQueryMethods = (superClass) => class extends superClass {
   computeTestRunUIQueryParams(shas, aligned, master, labels, productSpecs, to, from, maxCount, offset, diff, search, pr, view, runIds) {
     // diff and runIds are read from the properties as well as the arguments,
-    // as this method always has. Polymer passes the current property values,
-    // so the two agree. diffFilter isn't an argument, so a change to it alone
+    // as this method always has. LitQueryBuilder passes the current property
+    // values, so the two agree. diffFilter isn't an argument, so a change to it alone
     // doesn't recompute the params.
     return runsUIStateToParams({
       shas, aligned, master, labels, productSpecs, to, from, maxCount, offset, diff: diff || this.diff, search, pr, view,
@@ -372,7 +276,4 @@ const TestRunsUIQueryMethods = (superClass) => class extends superClass {
   }
 };
 
-TestRunsQuery.Computer = testRunsQueryComputer;
-TestRunsUIQuery.Computer = testRunsUIQueryComputer;
-
-export { LitTestRunsQuery, LitTestRunsUIQuery, TestRunsQuery, TestRunsUIQuery };
+export { LitTestRunsQuery, LitTestRunsUIQuery };

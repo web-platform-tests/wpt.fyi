@@ -47,9 +47,6 @@
   },
   "dependencies": {
     "@google-web-components/google-chart": "5.1.0",
-    "@polymer/app-route": "3.0.2",
-    "@polymer/paper-input": "3.2.1",
-    "@polymer/polymer": "3.5.2",
     "@webcomponents/webcomponentsjs": "2.8.1",
     "countup.js": "2.10.1",
     "lit": "3.3.3",

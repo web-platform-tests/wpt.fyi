@@ -12,15 +12,14 @@ import './wpt-radio-button.js';
  * `name` is `selected`, which replaces `paper-radio-group` with the same look
  * and API:
  *
- *     <wpt-radio-group selected="{{anomalyType}}">
+ *     <wpt-radio-group .selected=${this.anomalyType} @selected-changed=${this.anomalyTypeChanged}>
  *       <wpt-radio-button name="failing">Failing</wpt-radio-button>
  *       <wpt-radio-button name="passing">Passing</wpt-radio-button>
  *     </wpt-radio-group>
  *
  * When the user checks a button, `selected` becomes its name. Every change of
  * `selected`, also from script, fires a `selected-changed` event with the new
- * value in `detail.value`, which Polymer's two-way bindings
- * (`selected="{{...}}"`) listen for.
+ * value in `detail.value`.
  *
  * Like paper-radio-group, it has role="radiogroup" and is one stop in the tab
  * order: only the checked button (or the first one, if none is checked) can be

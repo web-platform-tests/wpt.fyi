@@ -1,11 +1,13 @@
 import { LitElement, html } from 'lit';
 import { live } from 'lit/directives/live.js';
 import './display-logo.js';
-import { PolymerNotify } from './polymer-notify.js';
 import './wpt-dropdown.js';
 import { Channels, DefaultBrowserNames, ProductInfo } from './product-info.js';
 
-class ChannelPicker extends PolymerNotify(ProductInfo(LitElement)) {
+// A component allowing the user to select a browser's release channel. It
+// fires channel-changed (detail: {value}) after each update in which
+// `channel` changed, which <wpt-release-regressions> listens to.
+class ChannelPicker extends ProductInfo(LitElement) {
   static get is() {
     return 'channel-picker';
   }
@@ -16,8 +18,6 @@ class ChannelPicker extends PolymerNotify(ProductInfo(LitElement)) {
     },
     channel: {
       type: String,
-      // Fires channel-changed, which <wpt-release-regressions> listens to.
-      notify: true,
     },
     channels: {
       type: Array,
@@ -29,6 +29,13 @@ class ChannelPicker extends PolymerNotify(ProductInfo(LitElement)) {
     this.browser = DefaultBrowserNames[0];
     this.channel = 'stable';
     this.channels = Array.from(Channels);
+  }
+
+  updated(changedProperties) {
+    super.updated(changedProperties);
+    if (changedProperties.has('channel')) {
+      this.dispatchEvent(new CustomEvent('channel-changed', { detail: { value: this.channel } }));
+    }
   }
 
   render() {

@@ -15,21 +15,6 @@ const compat = new FlatCompat({
     allConfig: js.configs.all
 });
 
-// Files that still import Polymer or Vaadin, which are being replaced with Lit
-// and native HTML (#2986). Each file leaves this list when it stops importing
-// them. Don't add files to it.
-const polymerFiles = [
-    "components/test-runs.js",
-    "components/test/path.test.js",
-    // Tests binding Polymer parents to Lit children; goes with polymer-notify.js.
-    "components/test/polymer-notify.test.js",
-    "components/test/product-info.test.js",
-    "components/test/results-navigation.test.js",
-    "components/test/test-runs-query.test.js",
-    "components/test/wpt-flags.test.js",
-    "views/wpt-app.js",
-];
-
 export default [...compat.extends("eslint:recommended"), {
     languageOptions: {
         globals: {
@@ -64,17 +49,15 @@ export default [...compat.extends("eslint:recommended"), {
         yoda: ["error"],
     },
 }, {
-    // Files that don't use Polymer: check their Lit templates, and keep Polymer
-    // and Vaadin out.
+    // Check the Lit templates, and keep Polymer and Vaadin out.
     files: ["components/**/*.js", "views/**/*.js"],
-    ignores: polymerFiles,
     plugins: litConfigs["flat/recommended"].plugins,
     rules: {
         ...litConfigs["flat/recommended"].rules,
         "no-restricted-imports": ["error", {
             patterns: [{
                 regex: "(^|/)@(polymer|vaadin)/",
-                message: "Polymer and Vaadin are being replaced with Lit and native HTML (#2986). Don't add new uses.",
+                message: "Polymer and Vaadin were replaced with Lit and native HTML (#2986). Don't add them back.",
             }],
         }],
     },

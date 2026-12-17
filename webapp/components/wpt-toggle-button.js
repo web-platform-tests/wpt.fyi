@@ -10,12 +10,12 @@ import { LitElement, css, html } from 'lit';
  * `<wpt-toggle-button>` is an on/off switch that replaces
  * `paper-toggle-button` with the same look and API:
  *
- *     <wpt-toggle-button checked="{{verbose}}">Show Details</wpt-toggle-button>
+ *     <wpt-toggle-button .checked=${this.verbose} @checked-changed=${this.verboseChanged}>Show Details</wpt-toggle-button>
  *
  * Clicking it, or pressing Space or Enter while it has focus, flips `checked`
- * and fires `checked-changed` with `detail: {value}`, so that Polymer parents
- * can bind `checked` two-way. The event is fired before any click listeners
- * that the page added run, so they see the new value.
+ * and fires `checked-changed` with `detail: {value}`. The event is fired
+ * before any click listeners that the page added run, so they see the new
+ * value.
  *
  * Like paper-toggle-button, the element itself is the control: it has
  * `role="button"`, `aria-pressed` and `tabindex="0"`, so an `aria-label` on it
@@ -180,8 +180,8 @@ class WptToggleButton extends LitElement {
 
   _toggle() {
     this.checked = !this.checked;
-    // Synchronously, so that Polymer parents' two-way bindings, and click
-    // listeners after this one, see the new value.
+    // Synchronously, so that click listeners after this one see the new
+    // value.
     this.dispatchEvent(new CustomEvent('checked-changed', { detail: { value: this.checked } }));
   }
 

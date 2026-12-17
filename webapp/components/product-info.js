@@ -157,13 +157,9 @@ function productFromRun(run) {
   return product;
 }
 
-// ProductInfo works for both Polymer and Lit elements: it declares no
-// properties, only methods and getters.
+// ProductInfo declares no properties, only methods and getters.
 const ProductInfo = (superClass) => class extends superClass {
-  // Polymer templates can only access variables in the scope of the owning
-  // class. Forward some declarations so that subclasses can use them in
-  // template parameters. (A Polymer template that binds `allProducts` gets
-  // an accessor for it, which starts with this getter's value.)
+  // Forwards AllProducts, so that subclasses can use it in their templates.
   get allProducts() {
     return AllProducts;
   }

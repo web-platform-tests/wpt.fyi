@@ -6,7 +6,7 @@ wpt.fyi is a dashboard of cross-browser results for [web-platform-tests](https:/
 
 **Backend**: An [App Engine app](webapp/) for storing test run metadata and serving HTML
 
-**Frontend**: [Polymer elements](webapp/components/) for loading and visualizing test results
+**Frontend**: [Lit elements](webapp/components/) for loading and visualizing test results
 
 ## Using the data
 

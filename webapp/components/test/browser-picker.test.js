@@ -376,7 +376,7 @@ suite('<browser-multi-picker>', () => {
 
   test('checks every box again when the products change', async() => {
     const el = await multiPicker();
-    // Uncheck the first box: <dom-repeat> reuses it for the first new product.
+    // Uncheck the first box: the template reuses it for the first new product.
     checkbox(el, 'chrome').click();
     assert.isFalse(checkbox(el, 'chrome').checked);
     el.products = [{ browser_name: 'servo' }, { browser_name: 'deno' }];

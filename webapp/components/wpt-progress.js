@@ -11,7 +11,7 @@ import { LitElement, css, html } from 'lit';
  * colored stripe that keeps moving across it. It replaces
  * `<paper-progress indeterminate>` with the same look and animation:
  *
- *     <wpt-progress hidden="[[!isLoading]]"></wpt-progress>
+ *     <wpt-progress ?hidden=${!this.isLoading}></wpt-progress>
  *
  * Like paper-progress, it is 200px wide by default and 4px high, and has
  * `role="progressbar"`. The stripe is green unless

@@ -24,7 +24,6 @@ import '../components/wpt-button.js';
 import '../components/wpt-toast.js';
 import { LitPathInfo } from '../components/path.js';
 import { Pluralizer } from '../components/pluralize.js';
-import { PolymerNotify } from '../components/polymer-notify.js';
 import { isViewOnlyQuery } from '../components/query-state.js';
 import {
   PASSING_STATUSES,
@@ -69,7 +68,17 @@ import '../components/wpt-icon-button.js';
 
 export { VIEW_ENUM };
 
-class WPTResults extends PolymerNotify(LitAmendMetadataMixin(Pluralizer(WPTColors(LitWPTFlags(LitPathInfo(LitLoadingState(LitTestRunsUIBase))))))) {
+// The properties that fire <property-name>-changed (detail: {value}) after
+// each update in which they changed. <wpt-app> listens to all but
+// path-changed.
+const NOTIFIED = [
+  ['path', 'path-changed'],
+  ['searchResults', 'search-results-changed'],
+  ['subtestRowCount', 'subtest-row-count-changed'],
+  ['testPaths', 'test-paths-changed'],
+];
+
+class WPTResults extends LitAmendMetadataMixin(Pluralizer(WPTColors(LitWPTFlags(LitPathInfo(LitLoadingState(LitTestRunsUIBase)))))) {
   static styles = [
     wptColorsStyles,
     css`
@@ -448,33 +457,29 @@ class WPTResults extends PolymerNotify(LitAmendMetadataMixin(Pluralizer(WPTColor
     return 'wpt-results';
   }
 
-  // The properties that Polymer elements bind to two-way (path, searchResults,
-  // subtestRowCount and testPaths, in <wpt-app>) are notified with
-  // PolymerNotify. path, searchResults, view and isTriageMode are observed as
-  // soon as they change, as Polymer observed them (see LitQueryBuilder).
+  // path, searchResults, subtestRowCount and testPaths fire -changed events
+  // after each update (see NOTIFIED). path, searchResults, view and
+  // isTriageMode are observed as soon as they change, as Polymer observed
+  // them (see LitQueryBuilder).
   // testPaths is computed from searchResults then; displayedTests, diffURL
   // and pathIsASubfolderOrFile are computed when they're read.
   static properties = {
     path: {
       type: String,
-      notify: true,
       sync: { observer: 'pathUpdated' },
     },
     structuredSearch: { type: Object, attribute: 'structured-search' },
     searchResults: {
       type: Array,
       attribute: 'search-results',
-      notify: true,
       sync: { observer: '_searchResultsChanged' },
     },
     subtestRowCount: {
       type: Number,
       attribute: 'subtest-row-count',
-      notify: true,
     },
     testPaths: {
       attribute: 'test-paths',
-      notify: true,
     },
     displayedNodes: { type: Array, attribute: 'displayed-nodes' },
     displayedTotals: { type: Array, attribute: 'displayed-totals' },
@@ -596,6 +601,15 @@ class WPTResults extends PolymerNotify(LitAmendMetadataMixin(Pluralizer(WPTColor
     // Now that the toast is rendered.
     if (this.isTriageMode !== undefined) {
       this.handleTriageMode(this.isTriageMode);
+    }
+  }
+
+  updated(changedProperties) {
+    super.updated(changedProperties);
+    for (const [name, type] of NOTIFIED) {
+      if (changedProperties.has(name)) {
+        this.dispatchEvent(new CustomEvent(type, { detail: { value: this[name] } }));
+      }
     }
   }
 

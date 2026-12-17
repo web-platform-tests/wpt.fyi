@@ -525,7 +525,7 @@ suite('TestFileResults properties and events', () => {
     assert.equal(searches[1].url.searchParams.get('diff'), 'true');
   });
 
-  test('counts the subtest rows, for a two-way binding to subtest-row-count', async() => {
+  test('counts the subtest rows, and fires subtest-row-count-changed', async() => {
     const el = fixtureSync(html`<test-file-results path="/a/test.html"></test-file-results>`);
     const counts = [];
     el.addEventListener('subtest-row-count-changed', e => counts.push(e.detail.value));
