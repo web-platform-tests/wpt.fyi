@@ -11,12 +11,37 @@
 
 import { chromeLauncher, puppeteerCore } from '@web/test-runner-chrome';
 
+// The test runner runs every test file in the same tab, opening about:blank
+// between them, so the tab's session history grows across test files. Once it
+// reaches Chrome's limit of 50 entries, each new entry makes Chrome drop an
+// older one, including entries that the running test file just added, and
+// tests that go back and forward fail. Clearing the session history when a test
+// file ends gives each one a fresh history.
+async function createPageWithFreshHistory({ context }) {
+  const page = await context.newPage();
+  const goto = page.goto.bind(page);
+  page.goto = async(url, options) => {
+    const response = await goto(url, options);
+    if (url === 'about:blank') {
+      const session = await page.createCDPSession();
+      try {
+        await session.send('Page.resetNavigationHistory');
+      } finally {
+        await session.detach();
+      }
+    }
+    return response;
+  };
+  return page;
+}
+
 const launchers = {
   // Uses the locally installed Chrome.
   chrome: () => chromeLauncher({
     launchOptions: {
       args: ['--no-sandbox', '--disable-gpu'],
     },
+    createPage: createPageWithFreshHistory,
   }),
   // Puppeteer drives the locally installed Firefox over WebDriver BiDi.
   firefox: () => chromeLauncher({
