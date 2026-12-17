@@ -30,6 +30,7 @@ const polymerFiles = [
     "components/test/test-runs-query.test.js",
     "components/test/wpt-amend-metadata.test.js",
     "components/test/wpt-flags.test.js",
+    "views/wpt-app.js",
 ];
 
 export default [...compat.extends("eslint:recommended"), {
@@ -43,7 +44,7 @@ export default [...compat.extends("eslint:recommended"), {
         sourceType: "module",
     },
 
-    files: ["components/**/*.js"],
+    files: ["components/**/*.js", "views/**/*.js"],
     rules: {
         "brace-style": ["error", "1tbs"],
         curly: ["error", "all"],
@@ -68,7 +69,7 @@ export default [...compat.extends("eslint:recommended"), {
 }, {
     // Files that don't use Polymer: check their Lit templates, and keep Polymer
     // and Vaadin out.
-    files: ["components/**/*.js"],
+    files: ["components/**/*.js", "views/**/*.js"],
     ignores: polymerFiles,
     plugins: litConfigs["flat/recommended"].plugins,
     rules: {
