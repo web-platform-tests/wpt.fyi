@@ -4,8 +4,8 @@
  * found in the LICENSE file.
  */
 
-// The query state of the results pages as plain functions, without Polymer,
-// so that Polymer and Lit components can share it.
+// The query state of the results pages as plain functions, which components
+// can share.
 
 import { pluralize } from './pluralize.js';
 import { Channels, DefaultProductSpecs, getSpec, isLatestSha, parseProductSpec } from './product-info.js';

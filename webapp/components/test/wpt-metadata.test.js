@@ -478,8 +478,6 @@ suite('<wpt-metadata>', () => {
 });
 
 // How <wpt-metadata> loads the metadata and shows it, as wpt-results uses it.
-// (The tests await updateComplete, which Polymer elements don't have, so that
-// they run on both.)
 suite('<wpt-metadata> loading and display', () => {
   let sandbox, responses;
 

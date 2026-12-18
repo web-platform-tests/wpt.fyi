@@ -10,39 +10,9 @@
 import { LitElement, css, html } from 'lit';
 import { ifDefined } from 'lit/directives/if-defined.js';
 
-const PathInfo = (superClass) => class extends PathInfoMethods(superClass) {
-  static get properties() {
-    return {
-      path: {
-        type: String,
-      },
-      encodedPath: {
-        type: String,
-        computed: 'encodeTestPath(path)'
-      },
-      scheme: {
-        type: String,
-        computed: 'computeTestScheme(path)'
-      },
-      pathIsATestFile: {
-        type: Boolean,
-        computed: 'computePathIsATestFile(path)'
-      },
-      pathIsASubfolder: {
-        type: Boolean,
-        computed: 'computePathIsASubfolder(path)'
-      },
-      pathIsRootDir: {
-        type: Boolean,
-        computed: 'computePathIsRootDir(path)'
-      }
-    };
-  }
-};
-
 /**
- * LitPathInfo is PathInfo for Lit elements. The computed properties are
- * getters; like the Polymer ones, they are undefined until `path` is set.
+ * LitPathInfo adds a test `path` property, and getters computed from it, which
+ * are undefined until `path` is set.
  */
 const LitPathInfo = (superClass) => class extends PathInfoMethods(superClass) {
   static properties = {
@@ -72,9 +42,6 @@ const LitPathInfo = (superClass) => class extends PathInfoMethods(superClass) {
   }
 };
 
-/**
- * The logic shared by PathInfo (Polymer) and LitPathInfo (Lit).
- */
 const PathInfoMethods = (superClass) => class extends superClass {
   encodeTestPath(path) {
     path = path || '/';
@@ -253,4 +220,4 @@ class PathPart extends LitPathInfo(LitElement) {
 
 window.customElements.define(PathPart.is, PathPart);
 
-export { LitPathInfo, PathPart, PathInfo };
+export { LitPathInfo, PathPart };

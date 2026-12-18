@@ -7,7 +7,6 @@
 import { LitElement, css, html } from 'lit';
 import { live } from 'lit/directives/live.js';
 import { LitLoadingState } from './loading-state.js';
-import { PolymerNotify } from './polymer-notify.js';
 import './test-file-results-table.js';
 import { LitTestRunsUIQuery } from './test-runs-query.js';
 import { LitTestRunsQueryLoader } from './test-runs.js';
@@ -17,8 +16,8 @@ import { timeTaken } from './utils.js';
 import { LitWPTFlags } from './wpt-flags.js';
 import { LitPathInfo } from './path.js';
 
-class TestFileResults extends PolymerNotify(LitWPTFlags(LitLoadingState(LitPathInfo(
-  LitTestRunsQueryLoader(LitTestRunsUIQuery(LitElement)))))) {
+class TestFileResults extends LitWPTFlags(LitLoadingState(LitPathInfo(
+  LitTestRunsQueryLoader(LitTestRunsUIQuery(LitElement))))) {
   static styles = [
     wptColorsStyles,
     css`
@@ -73,15 +72,15 @@ class TestFileResults extends PolymerNotify(LitWPTFlags(LitLoadingState(LitPathI
   // compute rows (setting subtestRowCount and firing subtestrows) as soon as
   // they change, as Polymer computed it, from when the element is first
   // connected. rows is read-only, like Polymer's computed property.
-  // PolymerNotify fires subtest-row-count-changed after each update in which
-  // subtestRowCount changed, for wpt-results' two-way binding to it.
+  // subtest-row-count-changed (detail: {value}) is fired after each update in
+  // which subtestRowCount changed, for wpt-results.
   static properties = {
     diffRun: { type: Object, attribute: 'diff-run' },
     onlyShowDifferences: { type: Boolean, attribute: 'only-show-differences', noAccessor: true },
     structuredSearch: { type: Object, attribute: 'structured-search' },
     resultsTable: { type: Array, attribute: 'results-table', noAccessor: true },
     isVerbose: { type: Boolean, attribute: 'is-verbose' },
-    subtestRowCount: { type: Number, attribute: 'subtest-row-count', notify: true },
+    subtestRowCount: { type: Number, attribute: 'subtest-row-count' },
     isTriageMode: { type: Boolean, attribute: 'is-triage-mode' },
     metadataMap: { type: Object, attribute: 'metadata-map' },
   };
@@ -156,6 +155,15 @@ class TestFileResults extends PolymerNotify(LitWPTFlags(LitLoadingState(LitPathI
       this.loadData(this.path, this.testRuns, this.structuredSearch);
     }
     this.#renderedOnlyShowDifferences = this.onlyShowDifferences;
+  }
+
+  updated(changedProperties) {
+    super.updated(changedProperties);
+    if (changedProperties.has('subtestRowCount')) {
+      this.dispatchEvent(new CustomEvent('subtest-row-count-changed', {
+        detail: { value: this.subtestRowCount },
+      }));
+    }
   }
 
   handleVerboseChanged(e) {

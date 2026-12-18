@@ -7,7 +7,6 @@
 import './wpt-tooltip.js';
 import { LitElement, css, html } from 'lit';
 import { live } from 'lit/directives/live.js';
-import { PolymerNotify } from './polymer-notify.js';
 import { LitWPTFlags } from './wpt-flags.js';
 import './ohm.js';
 import { AllBrowserNames } from './product-info.js';
@@ -396,7 +395,15 @@ function changed(value, old) {
   return value !== old && (value === value || old === old);
 }
 
-class TestSearch extends PolymerNotify(LitWPTFlags(LitElement)) {
+// The properties that fire <property-name>-changed (detail: {value}) after
+// each update in which they changed: wpt-app listens to structured-query-changed.
+const NOTIFIED = [
+  ['queryInput', 'query-input-changed'],
+  ['query', 'query-changed'],
+  ['structuredQuery', 'structured-query-changed'],
+];
+
+class TestSearch extends LitWPTFlags(LitElement) {
   static styles = css`
     input.query {
       font-size: 16px;
@@ -439,9 +446,8 @@ class TestSearch extends PolymerNotify(LitWPTFlags(LitElement)) {
   }
   // queryInput and query have their own accessors, which call their observers
   // (queryInputChanged() and queryUpdated()) as soon as they change, as Polymer
-  // did, so that e.g. structuredQuery follows query at once. PolymerNotify fires
-  // the -changed events of the notify properties after each update, for
-  // wpt-app's two-way binding to structured-query.
+  // did, so that e.g. structuredQuery follows query at once. The -changed
+  // events (see NOTIFIED) are fired after each update.
   static properties = {
     placeholder: {
       type: String,
@@ -450,23 +456,19 @@ class TestSearch extends PolymerNotify(LitWPTFlags(LitElement)) {
     queryInput: {
       type: String,
       attribute: 'query-input',
-      notify: true,
       noAccessor: true,
     },
     // Debounced + normalized query string.
     query: {
       type: String,
-      notify: true,
       noAccessor: true,
     },
     structuredQuery: {
       type: Object,
       attribute: 'structured-query',
-      notify: true,
     },
     results: {
       type: Array,
-      notify: true,
     },
     testPaths: {
       attribute: 'test-paths',
@@ -530,6 +532,11 @@ class TestSearch extends PolymerNotify(LitWPTFlags(LitElement)) {
 
   updated(changedProperties) {
     super.updated(changedProperties);
+    for (const [name, type] of NOTIFIED) {
+      if (changedProperties.has(name)) {
+        this.dispatchEvent(new CustomEvent(type, { detail: { value: this[name] } }));
+      }
+    }
     if (changedProperties.has('query') || changedProperties.has('testPaths')) {
       const atReady = this.#atReady;
       if (!atReady || this.query !== atReady[0] || this.testPaths !== atReady[1]) {

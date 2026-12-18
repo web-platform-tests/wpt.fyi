@@ -6,7 +6,6 @@
 
 import { LitElement, css, html, nothing } from 'lit';
 import { classMap } from 'lit/directives/class-map.js';
-import { PolymerNotify } from './polymer-notify.js';
 import './wpt-icon.js';
 
 // The fonts of paper-styles/typography.js that paper-dropdown-menu uses.
@@ -34,7 +33,7 @@ const caption = css`
  * icon (such as a browser logo) before its text:
  *
  *     <wpt-dropdown-item value="chrome">
- *       <display-logo slot="icon" small product="[[chrome]]"></display-logo>
+ *       <display-logo slot="icon" small .product=${chrome}></display-logo>
  *       Chrome
  *     </wpt-dropdown-item>
  *
@@ -138,13 +137,14 @@ window.customElements.define('wpt-dropdown-item', WptDropdownItem);
  * with a `paper-listbox` of `paper-item`s or `paper-icon-item`s, with the same
  * look:
  *
- *     <wpt-dropdown label="Browser" value="{{ browser }}">
+ *     <wpt-dropdown label="Browser" .value=${this.browser} @change=${this.browserChanged}>
  *       <wpt-dropdown-item value="chrome">...</wpt-dropdown-item>
  *       <wpt-dropdown-item value="firefox">...</wpt-dropdown-item>
  *     </wpt-dropdown>
  *
  * `value` is the chosen item's value. When the user picks an item, it fires
- * `change` and, for Polymer parents' two-way bindings, `value-changed`.
+ * `change`. After each update in which `value` changed, it fires
+ * `value-changed` with `detail: {value}`.
  *
  * Closed, it looks like paper-dropdown-menu's read-only text field: the label
  * floats above the chosen item's text, with an arrow at the end, and the
@@ -159,10 +159,10 @@ window.customElements.define('wpt-dropdown-item', WptDropdownItem);
  * in the last second, Enter or Space picks the focused item, and Escape, Tab
  * or a click outside closes the list.
  */
-class WptDropdown extends PolymerNotify(LitElement) {
+class WptDropdown extends LitElement {
   static properties = {
     label: { type: String },
-    value: { type: String, notify: true },
+    value: { type: String },
     opened: { type: Boolean, reflect: true },
     _focused: { state: true },
   };
@@ -447,6 +447,9 @@ class WptDropdown extends PolymerNotify(LitElement) {
 
   updated(changedProperties) {
     super.updated(changedProperties);
+    if (changedProperties.has('value')) {
+      this.dispatchEvent(new CustomEvent('value-changed', { detail: { value: this.value } }));
+    }
     this._syncSelection();
     if (changedProperties.has('opened')) {
       const listbox = this._listbox;

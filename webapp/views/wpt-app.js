@@ -446,7 +446,7 @@ class WPTApp extends LitPathInfo(LitWPTFlags(LitTestRunsUIBase)) {
     }
     e.preventDefault();
     // With LocationController, clearing location.search becomes a same-document
-    // navigation to an empty query, which QueryBuilder._queryChanged ignores.
+    // navigation to an empty query, which LitQueryBuilder's _queryChanged ignores.
     // Apply the server's default query directly instead (also works without
     // the Navigation API), and clear any uncommitted <test-search> input too.
     this.structuredSearch = null;

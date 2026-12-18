@@ -193,7 +193,7 @@ suite('<wpt-header>', () => {
     assert.isTrue(mobileLogin(el).isTriageMode);
   });
 
-  test('exposes client-side feature flags via WPTFlags', async() => {
+  test('exposes client-side feature flags via LitWPTFlags', async() => {
     const el = await fixture(html`<wpt-header></wpt-header>`);
     assert.isTrue('colorHomepage' in el);
     assert.isTrue('showMobileScoresView' in el);

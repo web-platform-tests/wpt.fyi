@@ -215,14 +215,6 @@ class WptDialog extends LitElement {
         dialog.inert = false;
         this._shown = true;
         this._fit();
-        // Polymer elements that size themselves when they are shown, like
-        // paper-tabs' selection bar, wait for a resize notification, which
-        // paper-dialog sent them.
-        for (const el of this.querySelectorAll('*')) {
-          if (typeof el.notifyResize === 'function') {
-            el.notifyResize();
-          }
-        }
         (this.querySelector('[autofocus]') || dialog).focus();
         // Fit it again when its size changes, e.g. when a web font loads or
         // its content changes.

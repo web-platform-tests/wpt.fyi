@@ -12,7 +12,6 @@ import { LitTestRunsBase } from './test-runs.js';
 import { WPTColors, wptColorsStyles } from './wpt-colors.js';
 import { LitPathInfo } from './path.js';
 import { Pluralizer } from './pluralize.js';
-import { PolymerNotify } from './polymer-notify.js';
 import { LitWPTFlags } from './wpt-flags.js';
 import { LitAmendMetadataMixin } from './wpt-amend-metadata.js';
 import { productFromRun } from './product-info.js';
@@ -64,7 +63,7 @@ const MATCHERS = [
   },
 ];
 
-class TestFileResultsTable extends PolymerNotify(LitWPTFlags(Pluralizer(LitAmendMetadataMixin(WPTColors(LitPathInfo(LitTestRunsBase)))))) {
+class TestFileResultsTable extends LitWPTFlags(Pluralizer(LitAmendMetadataMixin(WPTColors(LitPathInfo(LitTestRunsBase))))) {
   static get is() {
     return 'test-file-results-table';
   }
@@ -167,11 +166,11 @@ class TestFileResultsTable extends PolymerNotify(LitWPTFlags(Pluralizer(LitAmend
       type: Object,
       attribute: 'diff-run',
     },
-    // test-file-results binds to it two-way.
+    // Fires only-show-differences-changed (detail: {value}) after each update
+    // in which it changed, which test-file-results listens to.
     onlyShowDifferences: {
       type: Boolean,
       attribute: 'only-show-differences',
-      notify: true,
     },
     statusesAsMessage: {
       type: Array,
@@ -222,6 +221,11 @@ class TestFileResultsTable extends PolymerNotify(LitWPTFlags(Pluralizer(LitAmend
 
   updated(changedProperties) {
     super.updated(changedProperties);
+    if (changedProperties.has('onlyShowDifferences')) {
+      this.dispatchEvent(new CustomEvent('only-show-differences-changed', {
+        detail: { value: this.onlyShowDifferences },
+      }));
+    }
     // After rendering, so that the toast exists.
     if (changedProperties.has('isTriageMode')) {
       this.handleTriageMode(this.isTriageMode);

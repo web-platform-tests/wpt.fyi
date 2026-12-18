@@ -1,13 +1,14 @@
 import { LitElement, css, html } from 'lit';
 import { live } from 'lit/directives/live.js';
 import './display-logo.js';
-import { PolymerNotify } from './polymer-notify.js';
 import './wpt-checkbox.js';
 import './wpt-dropdown.js';
 import { DefaultBrowserNames, DefaultProducts, ProductInfo } from './product-info.js';
 
-// A component allowing the user to select one of a list of browsers.
-class BrowserPicker extends PolymerNotify(ProductInfo(LitElement)) {
+// A component allowing the user to select one of a list of browsers. It fires
+// browser-changed (detail: {value}) after each update in which `browser`
+// changed, which the Insights cards listen to.
+class BrowserPicker extends ProductInfo(LitElement) {
   static get is() {
     return 'browser-picker';
   }
@@ -15,9 +16,6 @@ class BrowserPicker extends PolymerNotify(ProductInfo(LitElement)) {
   static properties = {
     browser: {
       type: String,
-      // For two-way bindings in Polymer parents (<product-builder> and the
-      // Insights cards).
-      notify: true,
     },
     products: {
       type: Array,
@@ -28,6 +26,13 @@ class BrowserPicker extends PolymerNotify(ProductInfo(LitElement)) {
     super();
     this.browser = DefaultBrowserNames[0];
     this.products = DefaultProducts.map(p => Object.assign({}, p));
+  }
+
+  updated(changedProperties) {
+    super.updated(changedProperties);
+    if (changedProperties.has('browser')) {
+      this.dispatchEvent(new CustomEvent('browser-changed', { detail: { value: this.browser } }));
+    }
   }
 
   render() {
@@ -52,8 +57,10 @@ export { BrowserPicker };
 
 // A component allowing the user to select multiple browsers from a list. The
 // choice of browsers (passed in as |products|) is rendered as a list of
-// checkboxes, which are all selected initially.
-class BrowserMultiPicker extends PolymerNotify(ProductInfo(LitElement)) {
+// checkboxes, which are all selected initially. It fires selected-changed
+// (detail: {value}) after each update in which `selected` changed, which
+// <wpt-anomalies> listens to.
+class BrowserMultiPicker extends ProductInfo(LitElement) {
   static get is() {
     return 'browser-multi-picker';
   }
@@ -82,8 +89,6 @@ class BrowserMultiPicker extends PolymerNotify(ProductInfo(LitElement)) {
     },
     selected: {
       type: Array,
-      // Fires selected-changed, which <wpt-anomalies> listens to.
-      notify: true,
     },
   };
 
@@ -111,6 +116,13 @@ class BrowserMultiPicker extends PolymerNotify(ProductInfo(LitElement)) {
     this.#products = products;
     this.requestUpdate('products', old);
     this.productsChanged(products);
+  }
+
+  updated(changedProperties) {
+    super.updated(changedProperties);
+    if (changedProperties.has('selected')) {
+      this.dispatchEvent(new CustomEvent('selected-changed', { detail: { value: this.selected } }));
+    }
   }
 
   // The user toggles the checkboxes, so `live` compares each box's current

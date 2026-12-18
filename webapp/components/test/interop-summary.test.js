@@ -11,8 +11,7 @@ import { assert, fixture, html, waitUntil } from '@open-wc/testing';
 import { InteropDataManager } from '../interop-data-manager.js';
 import { InteropSummary } from '../interop-summary.js';
 import { calculateColor } from '../utils.js';
-// Register the elements the way the interop page does. interop-summary.js
-// doesn't import <dom-repeat> itself: on the page, other modules load it.
+// Register the elements the way the interop page does.
 import '../interop.js';
 
 // These tests use years whose scores are frozen: their CSVs are checked in to

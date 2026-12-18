@@ -41,7 +41,7 @@ type homepageData struct {
 
 // This handler is responsible for all pages that display test results.
 // It fetches the latest TestRun for each browser then renders the HTML
-// page with the TestRuns encoded as JSON. The Polymer app picks those up
+// page with the TestRuns encoded as JSON. The <wpt-app> element picks those up
 // and loads the summary files based on each entity's TestRun.ResultsURL.
 //
 // The browsers initially displayed to the user are defined in browsers.json.

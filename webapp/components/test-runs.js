@@ -5,30 +5,12 @@
  */
 
 import { LitElement } from 'lit';
-import { PolymerElement } from '../node_modules/@polymer/polymer/polymer-element.js';
-import { LitTestRunsQuery, LitTestRunsUIQuery, TestRunsQuery, TestRunsUIQuery } from './test-runs-query.js';
+import { LitTestRunsQuery, LitTestRunsUIQuery } from './test-runs-query.js';
 import { productFromRun } from './product-info.js';
 
 /**
- * Base class for re-use of results-fetching behaviour, between
- * multi-item (wpt-results) and single-test (test-file-results) views.
- */
-const TestRunsQueryLoader = (superClass) =>
-  class extends TestRunsQueryLoaderMethods(superClass) {
-    static get properties() {
-      return {
-        // Fetched + parsed JSON blobs for the runs
-        testRuns: {
-          type: Array,
-        },
-        nextPageToken: String,
-        displayedProducts: Array,
-      };
-    }
-  };
-
-/**
- * LitTestRunsQueryLoader is TestRunsQueryLoader for Lit elements.
+ * LitTestRunsQueryLoader is a base for re-use of results-fetching behaviour,
+ * between multi-item (wpt-results) and single-test (test-file-results) views.
  */
 const LitTestRunsQueryLoader = (superClass) =>
   class extends TestRunsQueryLoaderMethods(superClass) {
@@ -40,10 +22,6 @@ const LitTestRunsQueryLoader = (superClass) =>
     };
   };
 
-/**
- * The logic shared by TestRunsQueryLoader (Polymer) and LitTestRunsQueryLoader
- * (Lit).
- */
 const TestRunsQueryLoaderMethods = (superClass) =>
   class extends superClass {
     _fireTestRunsLoadEvent() {
@@ -114,7 +92,7 @@ const TestRunsQueryLoaderMethods = (superClass) =>
       }
       const runs = await r.json();
       // Replace the array rather than pushing into it, so that the change is
-      // seen by identity (as Lit sees changes), not through Polymer's splices.
+      // seen by identity, as Lit sees changes.
       this.testRuns = [...this.testRuns, ...runs];
       this._fireTestRunsLoadEvent();
       this.nextPageToken = r.headers && r.headers.get('wpt-next-page');
@@ -122,16 +100,8 @@ const TestRunsQueryLoaderMethods = (superClass) =>
     }
   };
 
-class TestRunsBase extends TestRunsQueryLoader(TestRunsQuery(PolymerElement, TestRunsQuery.Computer)) {
-  // This is only used in tests, so we don't call window.customElements.define here.
-  static get is() {
-    return 'wpt-results-base';
-  }
-}
-
-class TestRunsUIBase extends TestRunsQueryLoader(TestRunsUIQuery(PolymerElement, TestRunsUIQuery.Computer)) {}
-
-// The Lit forms of TestRunsBase and TestRunsUIBase.
+// Base classes for elements that load the runs of a query. They aren't
+// defined as custom elements here.
 class LitTestRunsBase extends LitTestRunsQueryLoader(LitTestRunsQuery(LitElement)) {}
 
 class LitTestRunsUIBase extends LitTestRunsQueryLoader(LitTestRunsUIQuery(LitElement)) {}
@@ -140,7 +110,4 @@ export {
   LitTestRunsBase,
   LitTestRunsQueryLoader,
   LitTestRunsUIBase,
-  TestRunsQueryLoader,
-  TestRunsBase,
-  TestRunsUIBase,
 };

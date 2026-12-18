@@ -7,52 +7,26 @@
 import { paramsToQuery, queryToParams } from './query-state.js';
 
 /**
- * QueryBuilder contains a helper method for building a query string from
- * an object of params.
- */
-const QueryBuilder = (superClass, opts_queryParamsComputer) => class extends QueryBuilderMethods(superClass) {
-  static get properties() {
-    const props = {
-      query: {
-        type: String,
-        notify: true,
-        observer: '_queryChanged',
-      },
-      queryParams: {
-        type: Object,
-        notify: true,
-        observer: 'queryParamsChanged'
-      },
-      _computedQueryParams: {
-        type: Object,
-        computed: opts_queryParamsComputer || 'parseQuery(query)',
-        observer: 'computedQueryChanged',
-      },
-    };
-    return props;
-  }
-};
-
-/**
- * LitQueryBuilder is QueryBuilder for Lit elements. Its second argument is a
- * computing expression in Polymer's form, e.g. 'parseQuery(query)'.
+ * LitQueryBuilder keeps a query string (`query`) and its params
+ * (`queryParams`) in step. Its second argument is the expression that
+ * computes the params, in the form 'method(arg, ...)', e.g.
+ * 'parseQuery(query)'.
  *
  * The results pages read their query state right after changing it, so the
  * properties declared with `sync` in `static properties` (here and in the
  * mixins built on this one) have their effects at once, in the order
- * Polymer's do:
+ * Polymer's did:
  * - when a property changes, `_computedQueryParams` is computed again if the
- *   property is an argument of the computing expression (arguments such as
- *   `productSpecs.*` are left out: in-place changes aren't followed); then
+ *   property is an argument of the computing expression (in-place changes
+ *   aren't followed); then
  *   the `observer` method of each changed property runs, with the new and
  *   old values; then each changed property marked `notify` fires
- *   `<property-name>-changed` (detail: {value}), for Polymer parents that
- *   bind it two-way;
+ *   `<property-name>-changed` (detail: {value});
  * - an observer that sets a property runs that property's effects at once;
  * - setProperties() sets several properties, then runs their effects once;
  * - until the element is first connected, the effects wait; then they run
- *   once for all the properties set so far, as Polymer's do when the element
- *   is ready, followed by _queryStateReady().
+ *   once for all the properties set so far, as Polymer's did when the element
+ *   was ready, followed by _queryStateReady().
  * They are reactive properties too: the element renders again after they
  * change.
  */
@@ -169,9 +143,6 @@ const LitQueryBuilder = (superClass, opts_queryParamsComputer) => {
   };
 };
 
-/**
- * The logic shared by QueryBuilder (Polymer) and LitQueryBuilder (Lit).
- */
 const QueryBuilderMethods = (superClass) => class extends superClass {
   computedQueryChanged(computedQueryParams) {
     if (!computedQueryParams) {
@@ -229,11 +200,10 @@ function hasChanged(value, old) {
 }
 
 // The method name and argument names of a computing expression such as
-// 'computeParams(shas, productSpecs, productSpecs.*)', without the wildcard
-// arguments.
+// 'computeParams(shas, productSpecs)'.
 function parseComputer(expression) {
   const [, method, args] = /^(\w+)\((.*)\)$/.exec(expression.replace(/\s/g, ''));
-  return { method, args: args.split(',').filter(arg => arg && !arg.endsWith('.*')) };
+  return { method, args: args.split(',').filter(arg => arg) };
 }
 
-export { LitQueryBuilder, QueryBuilder };
+export { LitQueryBuilder };

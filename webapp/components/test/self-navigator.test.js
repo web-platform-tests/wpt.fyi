@@ -241,7 +241,7 @@ suite('SelfNavigation', () => {
       assert.isFalse(onLocationUpdated.called);
     });
 
-    test('exposes PathInfo computed properties for the current path', async() => {
+    test('exposes LitPathInfo computed properties for the current path', async() => {
       const file = await createAt('/a/b.html');
       assert.isTrue(file.pathIsATestFile);
       assert.isFalse(file.pathIsRootDir);

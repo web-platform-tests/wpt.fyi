@@ -12,8 +12,8 @@ import { live } from 'lit/directives/live.js';
  * `<wpt-input>` is a single-line text field, which replaces `paper-input` with
  * the same look and API:
  *
- *     <wpt-input label="Labels" placeholder="e.g. stable" value="{{labels}}"></wpt-input>
- *     <wpt-input label="Bug URL" invalid="[[invalid]]" error-message="Must be a URL"></wpt-input>
+ *     <wpt-input label="Labels" placeholder="e.g. stable" .value=${this.labels} @input=${this.labelsInput}></wpt-input>
+ *     <wpt-input label="Bug URL" ?invalid=${this.invalid} error-message="Must be a URL"></wpt-input>
  *
  * The label sits in the field while it's empty, and floats above it once the
  * field has a value or a placeholder, or with `always-float-label`. While the
@@ -25,13 +25,12 @@ import { live } from 'lit/directives/live.js';
  * placeholder or button (date, time, file and so on). `suggestions` lists
  * values for the browser to suggest as the user types, from a datalist:
  *
- *     <wpt-input type="date" label="From" value="{{fromISO}}"></wpt-input>
- *     <wpt-input label="SHA" suggestions="[[shas]]" value="{{sha::input}}"></wpt-input>
+ *     <wpt-input type="date" label="From" .value=${this.fromISO} @value-changed=${this.fromChanged}></wpt-input>
+ *     <wpt-input label="SHA" .suggestions=${this.shas} .value=${this.sha} @input=${this.shaInput}></wpt-input>
  *
  * Typing fires `input` events from the element, as from a native input, and
- * `value-changed` with `detail: {value}` whenever `value` changes, so that
- * Polymer parents can bind `value` two-way. Focusing the element focuses the
- * native input inside.
+ * `value-changed` with `detail: {value}` whenever `value` changes. Focusing the
+ * element focuses the native input inside.
  */
 // The input types for which paper-input always floats the label, because the
 // native input shows something of its own where the label would sit.

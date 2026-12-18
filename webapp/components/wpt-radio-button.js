@@ -11,7 +11,7 @@ import { LitElement, css, html } from 'lit';
  * `paper-radio-button` with the same look. Put it in a `<wpt-radio-group>`,
  * which checks one button at a time:
  *
- *     <wpt-radio-group selected="{{selectedImage}}">
+ *     <wpt-radio-group .selected=${this.selectedImage} @selected-changed=${this.selectedImageChanged}>
  *       <wpt-radio-button name="before">Actual screenshot</wpt-radio-button>
  *       <wpt-radio-button name="after">Expected screenshot</wpt-radio-button>
  *     </wpt-radio-group>

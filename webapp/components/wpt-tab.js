@@ -10,7 +10,7 @@ import { LitElement, css, html } from 'lit';
  * `<wpt-tab>` is a tab in a `<wpt-tabs>`, which replaces `paper-tab` with the
  * same look:
  *
- *     <wpt-tabs selected="{{selectedTab}}">
+ *     <wpt-tabs .selected=${this.selectedTab} @selected-changed=${this.selectedTabChanged}>
  *       <wpt-tab>Pending runs</wpt-tab>
  *       <wpt-tab>Invalid runs</wpt-tab>
  *     </wpt-tabs>
