@@ -143,9 +143,6 @@ const LitQueryBuilder = (superClass, opts_queryParamsComputer) => {
   };
 };
 
-/**
- * The methods of LitQueryBuilder.
- */
 const QueryBuilderMethods = (superClass) => class extends superClass {
   computedQueryChanged(computedQueryParams) {
     if (!computedQueryParams) {

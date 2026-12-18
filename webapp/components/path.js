@@ -42,9 +42,6 @@ const LitPathInfo = (superClass) => class extends PathInfoMethods(superClass) {
   }
 };
 
-/**
- * The methods of LitPathInfo.
- */
 const PathInfoMethods = (superClass) => class extends superClass {
   encodeTestPath(path) {
     path = path || '/';

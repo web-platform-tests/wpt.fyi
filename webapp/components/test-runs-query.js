@@ -112,9 +112,6 @@ const LitTestRunsQuery = (superClass, opt_queryCompute) => class extends TestRun
   }
 };
 
-/**
- * The methods of LitTestRunsQuery.
- */
 const TestRunsQueryMethods = (superClass) => class extends superClass {
   queryChanged(query, queryBefore) {
     if (!query || query === queryBefore || this._dontReact) {
@@ -252,9 +249,6 @@ const LitTestRunsUIQuery = (superClass, opt_queryCompute) => class extends TestR
   }
 };
 
-/**
- * The methods of LitTestRunsUIQuery.
- */
 const TestRunsUIQueryMethods = (superClass) => class extends superClass {
   computeTestRunUIQueryParams(shas, aligned, master, labels, productSpecs, to, from, maxCount, offset, diff, search, pr, view, runIds) {
     // diff and runIds are read from the properties as well as the arguments,

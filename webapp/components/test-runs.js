@@ -22,9 +22,6 @@ const LitTestRunsQueryLoader = (superClass) =>
     };
   };
 
-/**
- * The methods of LitTestRunsQueryLoader.
- */
 const TestRunsQueryLoaderMethods = (superClass) =>
   class extends superClass {
     _fireTestRunsLoadEvent() {
