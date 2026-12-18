@@ -40,8 +40,8 @@ func TestPackageRegex(t *testing.T) {
 func TestComponentsHandler_LitServedUnchanged(t *testing.T) {
 	for _, path := range []string{
 		"lit/index.js",
-		"lit/node_modules/lit-element/lit-element.js",
-		"lit/node_modules/lit-html/lit-html.js",
+		"lit-element/lit-element.js",
+		"lit-html/lit-html.js",
 		"@lit/reactive-element/reactive-element.js",
 	} {
 		want, err := nodeModules.ReadFile("node_modules/" + path)
