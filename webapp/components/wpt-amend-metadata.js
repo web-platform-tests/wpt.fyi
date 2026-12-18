@@ -16,8 +16,7 @@ import './wpt-button.js';
 import './wpt-dialog.js';
 
 /**
- * The logic shared by AmendMetadataMixin (Polymer) and LitAmendMetadataMixin
- * (Lit).
+ * The triage selection logic of LitAmendMetadataMixin.
  */
 const AmendMetadataMixinMethods = (superClass) => class extends superClass {
   pathChanged() {
@@ -98,36 +97,9 @@ const AmendMetadataMixinMethods = (superClass) => class extends superClass {
   }
 };
 
-const AmendMetadataMixin = (superClass) => class extends AmendMetadataMixinMethods(superClass) {
-  static get properties() {
-    return {
-      selectedMetadata: {
-        type: Array,
-        value: [],
-      },
-      hasSelections: {
-        type: Boolean,
-        computed: 'computeHasSelections(selectedMetadata)',
-      },
-      selectedCells: {
-        type: Array,
-        value: [],
-      },
-      isTriageMode: {
-        type: Boolean
-      },
-    };
-  }
-
-  static get observers() {
-    return [
-      'pathChanged(path)',
-    ];
-  }
-};
-
 /**
- * LitAmendMetadataMixin is AmendMetadataMixin for Lit elements.
+ * LitAmendMetadataMixin keeps track of the test results that the user selects
+ * to triage, for Lit elements that show results.
  */
 const LitAmendMetadataMixin = (superClass) => class extends AmendMetadataMixinMethods(superClass) {
   static properties = {
@@ -585,4 +557,4 @@ class AmendMetadata extends LitLoadingState(LitPathInfo(ProductInfo(LitElement))
 
 window.customElements.define(AmendMetadata.is, AmendMetadata);
 
-export { AmendMetadataMixin, LitAmendMetadataMixin, AmendMetadata };
+export { LitAmendMetadataMixin, AmendMetadata };

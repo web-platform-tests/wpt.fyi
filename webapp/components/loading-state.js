@@ -5,42 +5,7 @@
  */
 
 /**
- * LoadingState is a behaviour component for indicating when information is
- * still being loaded (generally, fetched).
- */
-const LoadingState = (superClass) => class extends LoadingStateMethods(superClass) {
-  static get properties() {
-    return {
-      /**
-       * The number of active loading operations.
-       */
-      loadingCount: {
-        type: Number,
-        value: 0,
-        observer: '_loadingCountChanged',
-      },
-      /**
-       * Whether the component is currently loading data.
-       * Computed based on `loadingCount`.
-       */
-      isLoading: {
-        type: Boolean,
-        value: false,
-        computed: '_computeIsLoading(loadingCount)',
-        readOnly: true,
-      },
-      /**
-       * A callback function to be executed when loading is complete.
-       */
-      onLoadingComplete: {
-        type: Function,
-      },
-    };
-  }
-};
-
-/**
- * The logic shared by LoadingState (Polymer) and LitLoadingState (Lit).
+ * The loading logic of LitLoadingState.
  */
 const LoadingStateMethods = (superClass) => class extends superClass {
   /**
@@ -112,12 +77,12 @@ const LoadingStateMethods = (superClass) => class extends superClass {
 };
 
 /**
- * LitLoadingState is LoadingState for Lit elements.
+ * LitLoadingState is a behaviour component for indicating when information is
+ * still being loaded (generally, fetched).
  *
- * As with the Polymer property observer, `onLoadingComplete` is called
- * synchronously, from the `loadingCount` setter, when the count goes from a
- * positive number back to 0. `isLoading` is read-only and derived from
- * `loadingCount`.
+ * `onLoadingComplete` is called synchronously, from the `loadingCount` setter,
+ * when the count goes from a positive number back to 0. `isLoading` is
+ * read-only and derived from `loadingCount`.
  */
 const LitLoadingState = (superClass) => class extends LoadingStateMethods(superClass) {
   static properties = {
@@ -150,7 +115,7 @@ const LitLoadingState = (superClass) => class extends LoadingStateMethods(superC
 
   set loadingCount(now) {
     const then = this.#loadingCount;
-    // The same change check as Polymer's (NaN doesn't change to NaN).
+    // The same change check as Lit's default (NaN doesn't change to NaN).
     if (now === then || (now !== now && then !== then)) {
       return;
     }
@@ -167,4 +132,4 @@ const LitLoadingState = (superClass) => class extends LoadingStateMethods(superC
   }
 };
 
-export { LitLoadingState, LoadingState };
+export { LitLoadingState };
