@@ -6,18 +6,18 @@
 
 import { LitElement, css, html } from 'lit';
 import { live } from 'lit/directives/live.js';
-import { LitLoadingState } from './loading-state.js';
+import { LoadingState } from './loading-state.js';
 import './test-file-results-table.js';
-import { LitTestRunsUIQuery } from './test-runs-query.js';
-import { LitTestRunsQueryLoader } from './test-runs.js';
+import { TestRunsUIQuery } from './test-runs-query.js';
+import { TestRunsQueryLoader } from './test-runs.js';
 import { wptColorsStyles } from './wpt-colors.js';
 import './wpt-toggle-button.js';
 import { timeTaken } from './utils.js';
-import { LitWPTFlags } from './wpt-flags.js';
-import { LitPathInfo } from './path.js';
+import { WPTFlags } from './wpt-flags.js';
+import { PathInfo } from './path.js';
 
-class TestFileResults extends LitWPTFlags(LitLoadingState(LitPathInfo(
-  LitTestRunsQueryLoader(LitTestRunsUIQuery(LitElement))))) {
+class TestFileResults extends WPTFlags(LoadingState(PathInfo(
+  TestRunsQueryLoader(TestRunsUIQuery(LitElement))))) {
   static styles = [
     wptColorsStyles,
     css`

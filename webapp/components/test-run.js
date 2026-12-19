@@ -22,7 +22,7 @@ See models.go for more details.
 import { LitElement, css, html } from 'lit';
 import './display-logo.js';
 import { ProductInfo } from './product-info.js';
-import { LitWPTFlags } from './wpt-flags.js';
+import { WPTFlags } from './wpt-flags.js';
 import './wpt-tooltip.js';
 
 // A value as a Polymer text binding shows it: nothing for undefined or null.
@@ -32,7 +32,7 @@ function text(value) {
 
 // Each line is one text node, as in the Polymer template, so the text is laid
 // out the same way.
-class TestRun extends LitWPTFlags(ProductInfo(LitElement)) {
+class TestRun extends WPTFlags(ProductInfo(LitElement)) {
   static styles = css`
     a {
       text-decoration: none;

@@ -8,12 +8,12 @@ import { css, html, nothing } from 'lit';
 import { guard } from 'lit/directives/guard.js';
 import './wpt-button.js';
 import './wpt-toast.js';
-import { LitTestRunsBase } from './test-runs.js';
+import { TestRunsBase } from './test-runs.js';
 import { WPTColors, wptColorsStyles } from './wpt-colors.js';
-import { LitPathInfo } from './path.js';
+import { PathInfo } from './path.js';
 import { Pluralizer } from './pluralize.js';
-import { LitWPTFlags } from './wpt-flags.js';
-import { LitAmendMetadataMixin } from './wpt-amend-metadata.js';
+import { WPTFlags } from './wpt-flags.js';
+import { AmendMetadataMixin } from './wpt-amend-metadata.js';
 import { productFromRun } from './product-info.js';
 import './wpt-icon.js';
 import './wpt-icon-button.js';
@@ -63,7 +63,7 @@ const MATCHERS = [
   },
 ];
 
-class TestFileResultsTable extends LitWPTFlags(Pluralizer(LitAmendMetadataMixin(WPTColors(LitPathInfo(LitTestRunsBase))))) {
+class TestFileResultsTable extends WPTFlags(Pluralizer(AmendMetadataMixin(WPTColors(PathInfo(TestRunsBase))))) {
   static get is() {
     return 'test-file-results-table';
   }

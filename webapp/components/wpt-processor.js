@@ -7,7 +7,7 @@
 import { LitElement, css, html, nothing } from 'lit';
 import { live } from 'lit/directives/live.js';
 import './wpt-spinner.js';
-import { LitLoadingState } from './loading-state.js';
+import { LoadingState } from './loading-state.js';
 import { ProductInfo } from './product-info.js';
 import './wpt-icon.js';
 import './wpt-tabs.js';
@@ -17,7 +17,7 @@ const TIMESTAMP_FORMAT = new Intl.DateTimeFormat('en-US', {
   timeStyle: 'medium',
 });
 
-class WPTProcessor extends ProductInfo(LitLoadingState(LitElement)) {
+class WPTProcessor extends ProductInfo(LoadingState(LitElement)) {
   static styles = css`
     :host {
       display: flex;

@@ -4,12 +4,12 @@
  * found in the LICENSE file.
  */
 
-import { LitPathInfo } from './path.js';
+import { PathInfo } from './path.js';
 import { encodeParams } from './query-state.js';
 
 const DEFAULT_PATH = '/';
 
-const SelfNavigation = (superClass) => class SelfNavigation extends LitPathInfo(superClass) {
+const SelfNavigation = (superClass) => class SelfNavigation extends PathInfo(superClass) {
   static properties = {
     path: {
       type: String,

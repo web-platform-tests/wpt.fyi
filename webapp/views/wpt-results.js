@@ -8,21 +8,21 @@ import { css, html, nothing } from 'lit';
 import { cache } from 'lit/directives/cache.js';
 import { guard } from 'lit/directives/guard.js';
 import '../components/info-banner.js';
-import { LitLoadingState } from '../components/loading-state.js';
+import { LoadingState } from '../components/loading-state.js';
 import '../components/path.js';
 import '../components/test-file-results.js';
 import '../components/test-results-history-timeline.js';
 import '../components/test-run.js';
-import { LitTestRunsUIBase } from '../components/test-runs.js';
+import { TestRunsUIBase } from '../components/test-runs.js';
 import '../components/test-search.js';
 import { WPTColors, wptColorsStyles } from '../components/wpt-colors.js';
-import { LitWPTFlags } from '../components/wpt-flags.js';
+import { WPTFlags } from '../components/wpt-flags.js';
 import '../components/wpt-permalinks.js';
 import '../components/wpt-metadata.js';
-import { LitAmendMetadataMixin } from '../components/wpt-amend-metadata.js';
+import { AmendMetadataMixin } from '../components/wpt-amend-metadata.js';
 import '../components/wpt-button.js';
 import '../components/wpt-toast.js';
-import { LitPathInfo } from '../components/path.js';
+import { PathInfo } from '../components/path.js';
 import { Pluralizer } from '../components/pluralize.js';
 import { isViewOnlyQuery } from '../components/query-state.js';
 import {
@@ -78,7 +78,7 @@ const NOTIFIED = [
   ['testPaths', 'test-paths-changed'],
 ];
 
-class WPTResults extends LitAmendMetadataMixin(Pluralizer(WPTColors(LitWPTFlags(LitPathInfo(LitLoadingState(LitTestRunsUIBase)))))) {
+class WPTResults extends AmendMetadataMixin(Pluralizer(WPTColors(WPTFlags(PathInfo(LoadingState(TestRunsUIBase)))))) {
   static styles = [
     wptColorsStyles,
     css`
@@ -460,7 +460,7 @@ class WPTResults extends LitAmendMetadataMixin(Pluralizer(WPTColors(LitWPTFlags(
   // path, searchResults, subtestRowCount and testPaths fire -changed events
   // after each update (see NOTIFIED). path, searchResults, view and
   // isTriageMode are observed as soon as they change, as Polymer observed
-  // them (see LitQueryBuilder).
+  // them (see QueryBuilder).
   // testPaths is computed from searchResults then; displayedTests, diffURL
   // and pathIsASubfolderOrFile are computed when they're read.
   static properties = {
@@ -485,7 +485,7 @@ class WPTResults extends LitAmendMetadataMixin(Pluralizer(WPTColors(LitWPTFlags(
     displayedTotals: { type: Array, attribute: 'displayed-totals' },
     metadataMap: { type: Object, attribute: 'metadata-map' },
     labelMap: { type: Object, attribute: 'label-map' },
-    // Users request to show a diff column with diff (see LitTestRunsUIQuery).
+    // Users request to show a diff column with diff (see TestRunsUIQuery).
     diffRun: { type: Object, attribute: 'diff-run' },
     showHistory: { type: Boolean, attribute: 'show-history' },
     subtestNames: { type: Array, attribute: 'subtest-names' },

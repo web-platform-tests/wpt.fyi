@@ -9,10 +9,10 @@ import { live } from 'lit/directives/live.js';
 import './info-banner.js';
 import './product-builder.js';
 import { AllBrowserNames, SemanticLabels } from './product-info.js';
-import { LitTestRunsUIQuery } from './test-runs-query.js';
+import { TestRunsUIQuery } from './test-runs-query.js';
 import './wpt-button.js';
 import './wpt-checkbox.js';
-import { LitWPTFlags } from './wpt-flags.js';
+import { WPTFlags } from './wpt-flags.js';
 import './wpt-icon.js';
 import './wpt-input.js';
 
@@ -22,7 +22,7 @@ const EMPTY_LABELS = [];
  * Base class for re-use of results-fetching behaviour, between
  * multi-item (wpt-results) and single-test (test-file-results) views.
  */
-class TestRunsQueryBuilder extends LitWPTFlags(LitTestRunsUIQuery(LitElement)) {
+class TestRunsQueryBuilder extends WPTFlags(TestRunsUIQuery(LitElement)) {
   static styles = css`
     #add-button {
       background-color: var(--wpt-blue-500);

@@ -7,7 +7,7 @@
 import './wpt-tooltip.js';
 import { LitElement, css, html } from 'lit';
 import { live } from 'lit/directives/live.js';
-import { LitWPTFlags } from './wpt-flags.js';
+import { WPTFlags } from './wpt-flags.js';
 import './ohm.js';
 import { AllBrowserNames } from './product-info.js';
 
@@ -403,7 +403,7 @@ const NOTIFIED = [
   ['structuredQuery', 'structured-query-changed'],
 ];
 
-class TestSearch extends LitWPTFlags(LitElement) {
+class TestSearch extends WPTFlags(LitElement) {
   static styles = css`
     input.query {
       font-size: 16px;

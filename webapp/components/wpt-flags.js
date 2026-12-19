@@ -65,7 +65,7 @@ const featureFlagValue = function(feature, useLocalStorage) {
   return value;
 };
 
-// The methods shared by LitWPTFlags and the flag editors.
+// The methods shared by WPTFlags and the flag editors.
 const FlagsMethods = (superClass) => class extends superClass {
   setLocalStorageFlag(value, feature) {
     localStorage.setItem(`features.${feature}`, JSON.stringify(value));
@@ -82,11 +82,11 @@ const FlagsMethods = (superClass) => class extends superClass {
   }
 };
 
-// LitWPTFlags is a 'reader' class function for feature flags. To use it, a
-// custom element should include LitWPTFlags in its extension chain and then
+// WPTFlags is a 'reader' class function for feature flags. To use it, a
+// custom element should include WPTFlags in its extension chain and then
 // access flag values via 'this', e.g.:
 //
-//     class MyCustomElement extends LitWPTFlags(LitElement) {
+//     class MyCustomElement extends WPTFlags(LitElement) {
 //       foo() {
 //         const featureEnabled = this.myFeatureFlag;
 //         ...
@@ -97,7 +97,7 @@ const FlagsMethods = (superClass) => class extends superClass {
 // nothing, and there is no attribute for it). Its value is read from
 // localStorage or the environment's default once, when the first element
 // class made with it is defined.
-const LitWPTFlags = (superClass) => {
+const WPTFlags = (superClass) => {
   let values;
   const FlagsReader = class extends FlagsMethods(superClass) {
     // Lit finalizes an element class when it's defined.
@@ -124,7 +124,7 @@ const LitWPTFlags = (superClass) => {
 };
 
 // FlagsEditorClass is a 'writer' class function for feature flags. It allows
-// both reading values (identically to LitWPTFlags) and writing to them.
+// both reading values (identically to WPTFlags) and writing to them.
 //
 // The environmentFlags argument controls whether the class will read/write
 // from localStorage (if environmentFlags is false) or the backing datastore
@@ -310,5 +310,5 @@ class WPTEnvironmentFlagsEditor extends FlagsEditorClass(/*environmentFlags*/ tr
 
 window.customElements.define(WPTEnvironmentFlagsEditor.is, WPTEnvironmentFlagsEditor);
 
-export { LitWPTFlags, WPTFlagsEditor, WPTEnvironmentFlagsEditor };
+export { WPTFlags, WPTFlagsEditor, WPTEnvironmentFlagsEditor };
 

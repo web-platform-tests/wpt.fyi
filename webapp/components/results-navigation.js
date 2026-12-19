@@ -7,7 +7,7 @@
 import { paramsToQuery, queryToParams } from './query-state.js';
 
 /**
- * LitQueryBuilder keeps a query string (`query`) and its params
+ * QueryBuilder keeps a query string (`query`) and its params
  * (`queryParams`) in step. Its second argument is the expression that
  * computes the params, in the form 'method(arg, ...)', e.g.
  * 'parseQuery(query)'.
@@ -30,7 +30,7 @@ import { paramsToQuery, queryToParams } from './query-state.js';
  * They are reactive properties too: the element renders again after they
  * change.
  */
-const LitQueryBuilder = (superClass, opts_queryParamsComputer) => {
+const QueryBuilder = (superClass, opts_queryParamsComputer) => {
   const computer = parseComputer(opts_queryParamsComputer || 'parseQuery(query)');
 
   return class extends QueryBuilderMethods(superClass) {
@@ -206,4 +206,4 @@ function parseComputer(expression) {
   return { method, args: args.split(',').filter(arg => arg) };
 }
 
-export { LitQueryBuilder };
+export { QueryBuilder };

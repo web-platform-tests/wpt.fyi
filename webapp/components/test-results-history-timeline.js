@@ -6,7 +6,7 @@
 
 import { LitElement, css, html } from 'lit';
 const pageStyle = getComputedStyle(document.body);
-import { LitPathInfo } from './path.js';
+import { PathInfo } from './path.js';
 
 const PASS_COLOR = pageStyle.getPropertyValue('--wpt-green-300');
 const FAIL_COLOR = pageStyle.getPropertyValue('--wpt-red-300');
@@ -37,7 +37,7 @@ const BROWSER_NAMES = [
   'safari'
 ];
 
-class TestResultsTimeline extends LitPathInfo(LitElement) {
+class TestResultsTimeline extends PathInfo(LitElement) {
   static styles = css`
     .chart rect, .chart text {
       cursor: pointer;

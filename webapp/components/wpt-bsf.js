@@ -7,7 +7,7 @@
 import '../node_modules/@google-web-components/google-chart/google-chart.js';
 import { LitElement, css, html, nothing } from 'lit';
 import { guard } from 'lit/directives/guard.js';
-import { LitLoadingState } from './loading-state.js';
+import { LoadingState } from './loading-state.js';
 import './wpt-button.js';
 
 // The chart options, shared by every <wpt-bsf>.
@@ -33,7 +33,7 @@ const CHART_OPTIONS = {
   colors: ['#fbc013', '#fc7a3a', '#148cda'],
 };
 
-class WPTBSF extends LitLoadingState(LitElement) {
+class WPTBSF extends LoadingState(LitElement) {
   static styles = css`
     .bsf {
       display: inline-flex;

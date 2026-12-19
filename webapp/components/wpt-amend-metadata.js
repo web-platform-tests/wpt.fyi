@@ -9,14 +9,14 @@ import { ifDefined } from 'lit/directives/if-defined.js';
 import { live } from 'lit/directives/live.js';
 import './wpt-input.js';
 import './wpt-toast.js';
-import { LitLoadingState } from './loading-state.js';
+import { LoadingState } from './loading-state.js';
 import { ProductInfo } from './product-info.js';
-import { LitPathInfo } from './path.js';
+import { PathInfo } from './path.js';
 import './wpt-button.js';
 import './wpt-dialog.js';
 
 /**
- * The triage selection logic of LitAmendMetadataMixin.
+ * The triage selection logic of AmendMetadataMixin.
  */
 const AmendMetadataMixinMethods = (superClass) => class extends superClass {
   pathChanged() {
@@ -98,10 +98,10 @@ const AmendMetadataMixinMethods = (superClass) => class extends superClass {
 };
 
 /**
- * LitAmendMetadataMixin keeps track of the test results that the user selects
+ * AmendMetadataMixin keeps track of the test results that the user selects
  * to triage, for Lit elements that show results.
  */
-const LitAmendMetadataMixin = (superClass) => class extends AmendMetadataMixinMethods(superClass) {
+const AmendMetadataMixin = (superClass) => class extends AmendMetadataMixinMethods(superClass) {
   static properties = {
     path: {
       type: String,
@@ -141,7 +141,7 @@ const LitAmendMetadataMixin = (superClass) => class extends AmendMetadataMixinMe
 // AmendMetadata is a UI component that allows the user to associate a set of
 // tests or test results with a URL (usually a link to a bug-tracker). It is
 // commonly referred to as the 'triage UI'.
-class AmendMetadata extends LitLoadingState(LitPathInfo(ProductInfo(LitElement))) {
+class AmendMetadata extends LoadingState(PathInfo(ProductInfo(LitElement))) {
   static get is() {
     return 'wpt-amend-metadata';
   }
@@ -557,4 +557,4 @@ class AmendMetadata extends LitLoadingState(LitPathInfo(ProductInfo(LitElement))
 
 window.customElements.define(AmendMetadata.is, AmendMetadata);
 
-export { LitAmendMetadataMixin, AmendMetadata };
+export { AmendMetadataMixin, AmendMetadata };

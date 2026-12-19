@@ -5,14 +5,14 @@
  */
 
 import { LitElement } from 'lit';
-import { LitTestRunsQuery, LitTestRunsUIQuery } from './test-runs-query.js';
+import { TestRunsQuery, TestRunsUIQuery } from './test-runs-query.js';
 import { productFromRun } from './product-info.js';
 
 /**
- * LitTestRunsQueryLoader is a base for re-use of results-fetching behaviour,
+ * TestRunsQueryLoader is a base for re-use of results-fetching behaviour,
  * between multi-item (wpt-results) and single-test (test-file-results) views.
  */
-const LitTestRunsQueryLoader = (superClass) =>
+const TestRunsQueryLoader = (superClass) =>
   class extends TestRunsQueryLoaderMethods(superClass) {
     static properties = {
       // Fetched + parsed JSON blobs for the runs
@@ -102,12 +102,12 @@ const TestRunsQueryLoaderMethods = (superClass) =>
 
 // Base classes for elements that load the runs of a query. They aren't
 // defined as custom elements here.
-class LitTestRunsBase extends LitTestRunsQueryLoader(LitTestRunsQuery(LitElement)) {}
+class TestRunsBase extends TestRunsQueryLoader(TestRunsQuery(LitElement)) {}
 
-class LitTestRunsUIBase extends LitTestRunsQueryLoader(LitTestRunsUIQuery(LitElement)) {}
+class TestRunsUIBase extends TestRunsQueryLoader(TestRunsUIQuery(LitElement)) {}
 
 export {
-  LitTestRunsBase,
-  LitTestRunsQueryLoader,
-  LitTestRunsUIBase,
+  TestRunsBase,
+  TestRunsQueryLoader,
+  TestRunsUIBase,
 };

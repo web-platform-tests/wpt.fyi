@@ -1,12 +1,12 @@
 import { assert, expect, fixture, fixtureSync, html, nextFrame } from '@open-wc/testing';
 import { LitElement } from 'lit';
 import sinon from 'sinon';
-import { LitPathInfo, PathPart } from '../path.js';
+import { PathInfo, PathPart } from '../path.js';
 
-class ConcreteType extends LitPathInfo(LitElement) {}
+class ConcreteType extends PathInfo(LitElement) {}
 window.customElements.define('path-info-concrete', ConcreteType);
 
-suite('LitPathInfo', () => {
+suite('PathInfo', () => {
   let pathInfo;
 
   setup(() => {
@@ -292,14 +292,14 @@ suite('<path-part> rendering', () => {
   });
 });
 
-// LitPathInfo on an element that shows two of the computed properties in its
+// PathInfo on an element that shows two of the computed properties in its
 // shadow DOM.
-class LitPathInfoHost extends LitPathInfo(LitElement) {
+class PathInfoHost extends PathInfo(LitElement) {
   render() {
     return html`<span id="out">${this.encodedPath} ${this.pathIsATestFile}</span>`;
   }
 }
-window.customElements.define('lit-path-info-host', LitPathInfoHost);
+window.customElements.define('path-info-host', PathInfoHost);
 
 const COMPUTED_PATH_PROPERTIES = ['encodedPath', 'scheme', 'pathIsATestFile', 'pathIsASubfolder', 'pathIsRootDir'];
 
@@ -307,7 +307,7 @@ function computedPathProperties(el, names = COMPUTED_PATH_PROPERTIES) {
   return Object.fromEntries(names.map(name => [name, el[name]]));
 }
 
-suite('LitPathInfo (Lit host)', () => {
+suite('PathInfo (host)', () => {
   let el;
 
   function out() {
@@ -315,7 +315,7 @@ suite('LitPathInfo (Lit host)', () => {
   }
 
   setup(async() => {
-    el = await fixture(html`<lit-path-info-host></lit-path-info-host>`);
+    el = await fixture(html`<path-info-host></path-info-host>`);
   });
 
   test('leaves the computed properties undefined until path is set', () => {
@@ -330,7 +330,7 @@ suite('LitPathInfo (Lit host)', () => {
   });
 
   test('reads path from the path attribute', async() => {
-    el = await fixture(html`<lit-path-info-host path="/a/b.html"></lit-path-info-host>`);
+    el = await fixture(html`<path-info-host path="/a/b.html"></path-info-host>`);
     assert.strictEqual(el.path, '/a/b.html');
     assert.strictEqual(el.pathIsATestFile, true);
     assert.equal(out(), '/a/b.html true');
@@ -373,7 +373,7 @@ suite('LitPathInfo (Lit host)', () => {
       {encodedPath: '/', scheme: 'http', pathIsASubfolder: false, pathIsRootDir: null});
   });
 
-  test('has the LitPathInfo methods', () => {
+  test('has the PathInfo methods', () => {
     assert.isTrue(el.isParentDir('/a', '/a/b'));
     assert.equal(el.getDirname('/a/b.html'), '/a');
     assert.deepEqual(el.splitPathIntoLinkedParts('/a/b.html'), [

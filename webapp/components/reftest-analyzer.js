@@ -8,7 +8,7 @@ import { LitElement, css, html, nothing } from 'lit';
 import { live } from 'lit/directives/live.js';
 import './wpt-spinner.js';
 import './wpt-tooltip.js';
-import { LitLoadingState } from './loading-state.js';
+import { LoadingState } from './loading-state.js';
 import './wpt-checkbox.js';
 import './wpt-radio-group.js';
 
@@ -16,7 +16,7 @@ const nsSVG = 'http://www.w3.org/2000/svg';
 const nsXLINK = 'http://www.w3.org/1999/xlink';
 const blankFill = 'white';
 
-class ReftestAnalyzer extends LitLoadingState(LitElement) {
+class ReftestAnalyzer extends LoadingState(LitElement) {
   static styles = css`
     :host {
       display: flex;
