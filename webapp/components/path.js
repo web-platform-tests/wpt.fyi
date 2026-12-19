@@ -14,7 +14,7 @@ import { ifDefined } from 'lit/directives/if-defined.js';
  * PathInfo adds a test `path` property, and getters computed from it, which
  * are undefined until `path` is set.
  */
-const PathInfo = (superClass) => class extends PathInfoMethods(superClass) {
+const PathInfo = (superClass) => class extends superClass {
   static properties = {
     path: {
       type: String,
@@ -40,9 +40,7 @@ const PathInfo = (superClass) => class extends PathInfoMethods(superClass) {
   get pathIsRootDir() {
     return this.path === undefined ? undefined : this.computePathIsRootDir(this.path);
   }
-};
 
-const PathInfoMethods = (superClass) => class extends superClass {
   encodeTestPath(path) {
     path = path || '/';
     console.assert(path.startsWith('/'));

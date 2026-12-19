@@ -14,17 +14,16 @@ function typeInto(field, value) {
 
 // The native input of a text field.
 function nativeInput(field) {
-  return field.inputElement ? field.inputElement.inputElement : field.shadowRoot.querySelector('input');
+  return field.shadowRoot.querySelector('input');
 }
 
 // The SHA field and its native input, which suggests SHAs from a datalist.
 function shaField(builder) {
-  return builder.shadowRoot.querySelector('[label="SHA"]')
-    || builder.shadowRoot.querySelector('input[list]').closest('paper-input-container');
+  return builder.shadowRoot.querySelector('[label="SHA"]');
 }
 
 function shaInput(builder) {
-  return builder.shadowRoot.querySelector('input[list]') || nativeInput(shaField(builder));
+  return nativeInput(shaField(builder));
 }
 
 suite('TestRunsQueryBuilder', () => {
@@ -413,7 +412,7 @@ suite('TestRunsQueryBuilder', () => {
     test('the SHA field is labeled, and defaults to the latest', async() => {
       await aTimeout(10);
       const field = shaField(queryBuilder);
-      const label = queryBuilder.shadowRoot.querySelector('label[slot="label"]') || field.shadowRoot.querySelector('label');
+      const label = field.shadowRoot.querySelector('label');
       assert.equal(label.textContent.trim(), 'SHA');
       assert.equal(shaInput(queryBuilder).placeholder, '(Latest)');
       assert.equal(shaInput(queryBuilder).value, '');
@@ -796,8 +795,7 @@ suite('TestRunsQueryBuilder', () => {
     test('typing a version in a card updates the query', async() => {
       const card = cards()[0];
       await card.updateComplete;
-      const field = card.shadowRoot.querySelector('wpt-input');
-      const input = field ? field.shadowRoot.querySelector('input') : card.shadowRoot.querySelector('input[list]');
+      const input = nativeInput(card.shadowRoot.querySelector('wpt-input'));
       assert.equal(input.value, '120');
       input.value = '121';
       input.dispatchEvent(new Event('input', { bubbles: true, composed: true }));

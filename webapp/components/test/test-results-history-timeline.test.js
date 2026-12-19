@@ -587,11 +587,11 @@ suite('<test-results-history-timeline>', () => {
       assert.equal(chartsFor(el, 'chrome').length, 1);
     });
 
-    test('keeps what it drew when another property changes', async() => {
+    test('keeps what it drew when it re-renders', async() => {
       const el = await createTimeline({ subtestNames: [SUBTEST_A] });
       await chartsDrawn(el, 1, ['chrome', 'edge']);
       const before = containers(el);
-      el.runIDs = ['5001'];
+      el.requestUpdate('unused', undefined);
       await rendered(el);
       assert.isTrue(containers(el).every((c, i) => c === before[i]), 'the same containers');
       assert.equal(container(el, 'safari').textContent, 'No browser historical data found for this test.');

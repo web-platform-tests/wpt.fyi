@@ -266,28 +266,25 @@ suite('wpt-amend-metadata', () => {
 
       // Simulate input event for invalid URL
       const event = {
-        model: {
-          __data: { index: 0 }
-        },
         target: {
           label: 'Bug URL',
           value: 'not-a-url'
         }
       };
-      appFixture.handleFieldInput(event);
+      appFixture.handleFieldInput(event, 0);
 
       expect(appFixture.displayedMetadata[0].invalidUrl).to.be.true;
       expect(appFixture.triageSubmitDisabled).to.be.true;
 
       // Correct URL
       event.target.value = 'https://bugzilla.mozilla.org/123';
-      appFixture.handleFieldInput(event);
+      appFixture.handleFieldInput(event, 0);
       expect(appFixture.displayedMetadata[0].invalidUrl).to.be.false;
       expect(appFixture.triageSubmitDisabled).to.be.false;
 
       // Empty URL again
       event.target.value = '';
-      appFixture.handleFieldInput(event);
+      appFixture.handleFieldInput(event, 0);
       expect(appFixture.displayedMetadata[0].invalidUrl).to.be.false;
       expect(appFixture.triageSubmitDisabled).to.be.true;
     });
@@ -303,15 +300,12 @@ suite('wpt-amend-metadata', () => {
 
       // Simulate input event for Label
       const event = {
-        model: {
-          __data: { index: 0 }
-        },
         target: {
           label: 'Label',
           value: 'interop'
         }
       };
-      appFixture.handleFieldInput(event);
+      appFixture.handleFieldInput(event, 0);
 
       expect(appFixture.displayedMetadata[0].invalidUrl).to.not.be.ok;
       expect(appFixture.triageSubmitDisabled).to.be.false;
@@ -324,14 +318,13 @@ suite('wpt-amend-metadata', () => {
       appFixture.populateDisplayData();
 
       const event = {
-        model: { __data: { index: 0 } },
         target: { label: 'Bug URL', value: 'http://example.com' }
       };
-      appFixture.handleFieldInput(event);
+      appFixture.handleFieldInput(event, 0);
       expect(appFixture.displayedMetadata[0].invalidUrl).to.be.false;
 
       event.target.value = 'ftp://example.com';
-      appFixture.handleFieldInput(event);
+      appFixture.handleFieldInput(event, 0);
       expect(appFixture.displayedMetadata[0].invalidUrl).to.be.true;
     });
     test('marks the URL input invalid while it holds an invalid URL', async() => {

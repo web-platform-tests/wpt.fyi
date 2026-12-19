@@ -81,8 +81,6 @@ class TestResultsTimeline extends PathInfo(LitElement) {
   // this.dataTable, this.charts and this.chartRunIDs are plain fields, not
   // properties: they're built and read by the code, never rendered.
   static properties = {
-    // Not used. (Its attribute is run-i-ds, the name Polymer gave it.)
-    runIDs: { type: Array, attribute: 'run-i-ds' },
     path: { type: String },
     showTestHistory: { type: Boolean, attribute: 'show-test-history' },
     subtestNames: { type: Array, attribute: 'subtest-names' },

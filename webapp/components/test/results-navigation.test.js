@@ -80,20 +80,50 @@ suite('QueryBuilder', () => {
 
     test('params that give the same query leave the query alone', () => {
       el.queryParams = { q: 'x' };
+      const setProperties = el.setProperties.bind(el);
+      let queryWrites = 0;
+      el.setProperties = props => {
+        if ('query' in props) {
+          queryWrites++;
+        }
+        return setProperties(props);
+      };
       let queryChanges = 0;
-      el.addEventListener('query-changed', () => queryChanges++);
+      const onQueryChanged = el._queryChanged.bind(el);
+      el._queryChanged = (query, before) => {
+        queryChanges++;
+        return onQueryChanged(query, before);
+      };
       el.queryParams = { q: 'x' };
       assert.equal(el.query, 'q=x');
+      assert.equal(queryWrites, 0);
       assert.equal(queryChanges, 0);
     });
 
-    test('notify changes to both', () => {
-      const events = [];
-      el.addEventListener('query-changed', e => events.push(['query', e.detail.value]));
-      el.addEventListener('query-params-changed', e => events.push(['queryParams', e.detail.value]));
+    test('runs observers for changes to both', () => {
+      const calls = [];
+      const onQuery = el.queryChanged.bind(el);
+      el.queryChanged = (query, before) => {
+        calls.push(['query', query]);
+        return onQuery(query, before);
+      };
+      const onParams = el.queryParamsChanged.bind(el);
+      el.queryParamsChanged = (params, before) => {
+        calls.push(['queryParams', params]);
+        return onParams(params, before);
+      };
       el.queryParams = { q: 'y' };
-      assert.deepInclude(events, ['query', 'q=y']);
-      assert.deepInclude(events, ['queryParams', { q: 'y' }]);
+      // queryParamsChanged also runs twice more as a no-op (from queryChanged
+      // under _dontReact and from computedQueryChanged with the same query);
+      // queryChanged must only run once.
+      assert.deepEqual(calls, [
+        ['queryParams', { q: 'y' }],
+        ['query', 'q=y'],
+        ['queryParams', { q: 'y' }],
+        ['queryParams', { q: 'y' }],
+      ]);
+      assert.equal(el.query, 'q=y');
+      assert.deepEqual(el.queryParams, { q: 'y' });
     });
 
     test('renders the query after it changes', async() => {

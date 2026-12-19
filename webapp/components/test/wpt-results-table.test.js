@@ -167,9 +167,7 @@ suite('<wpt-results> directory table', () => {
     });
 
     function invalidSearchBanner(el) {
-      const banner = el.shadowRoot.querySelector('info-banner.invalid-search');
-      // Lit removes the banner rather than hiding it.
-      return banner && getComputedStyle(banner).display !== 'none' ? banner : null;
+      return el.shadowRoot.querySelector('info-banner.invalid-search');
     }
 
     test('warns when the search isn\'t a valid query', async() => {
