@@ -9,8 +9,7 @@ import { calculateColor } from './utils.js';
 import { CountUp } from '../node_modules/countup.js/dist/countUp.js';
 import { LitElement, css, html, nothing } from 'lit';
 
-// Runs the callback after the next frame is painted, as Polymer's
-// afterNextRender() did.
+// Runs the callback after the next frame is painted.
 function afterNextRender(callback) {
   requestAnimationFrame(() => setTimeout(callback));
 }

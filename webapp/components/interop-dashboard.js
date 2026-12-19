@@ -661,8 +661,7 @@ class InteropDashboard extends WPTFlags(LitElement) {
 
   connectedCallback() {
     super.connectedCallback();
-    // Load the dashboard the first time it's connected, as Polymer's ready()
-    // did.
+    // Load the dashboard the first time it's connected.
     if (!this.#loadStarted) {
       this.#loadStarted = true;
       this.load();

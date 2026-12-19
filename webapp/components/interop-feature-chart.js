@@ -10,7 +10,7 @@ import './wpt-dialog.js';
 import './wpt-input.js';
 
 // InteropFeatureChart is a wrapper around a Google Charts chart. We cannot
-// use the polymer google-chart element as it does not support setting tooltip
+// use the google-chart element as it does not support setting tooltip
 // actions, which we rely on to let users load a changelog between subsequent
 // versions of the same browser.
 class InteropFeatureChart extends LitElement {

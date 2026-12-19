@@ -7,20 +7,19 @@
 import { LitElement, css, html } from 'lit';
 
 /**
- * `<wpt-collapse>` shows or hides its content, sliding it open and closed. It
- * replaces `iron-collapse`, with the same look and animation:
+ * `<wpt-collapse>` shows or hides its content, sliding it open and closed:
  *
  *     <wpt-collapse .opened=${this.editingQuery}>
  *       <test-runs-query-builder></test-runs-query-builder>
  *     </wpt-collapse>
  *
  * It's closed by default. When `opened` changes after it's first shown, its
- * height animates between 0 and the content's height over 300ms, as
- * iron-collapse's does: it animates `max-height`, then removes the limit once
- * it's open, and hides the content (`display: none`) once it's closed. Like
- * iron-collapse, it has `role="group"` and `aria-hidden` while it's closed.
+ * height animates between 0 and the content's height over 300ms: it
+ * animates `max-height`, then removes the limit once it's open, and hides the
+ * content (`display: none`) once it's closed. It has `role="group"` and
+ * `aria-hidden` while it's closed.
  *
- * As with iron-collapse, put padding, margins and borders on the content, not
+ * Put padding, margins and borders on the content, not
  * on the element.
  */
 class WptCollapse extends LitElement {
@@ -29,8 +28,8 @@ class WptCollapse extends LitElement {
   };
 
   static styles = css`
-    /* The same styles as iron-collapse. The element sets the classes, the
-       max-height and the transition duration as iron-collapse does. */
+    /* The element sets the classes, the max-height and the transition
+       duration. */
     :host {
       display: block;
       transition-property: max-height;
@@ -74,7 +73,7 @@ class WptCollapse extends LitElement {
     }
   }
 
-  // iron-collapse's updateSize(): animates max-height from the current height
+  // Animates max-height from the current height
   // to |size| ('' for the content's height).
   _updateSize(size, animated) {
     let willAnimate = animated && this.isConnected && this._desiredSize !== size;

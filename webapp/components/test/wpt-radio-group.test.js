@@ -73,7 +73,7 @@ suite('<wpt-radio-group>', () => {
     assert.deepEqual(values, ['c']);
   });
 
-  test('selected-changed does not bubble, like Polymer notifications', async() => {
+  test('selected-changed does not bubble', async() => {
     const el = await fixture(html`
       <div><wpt-radio-group selected="a">
         <wpt-radio-button name="a">One</wpt-radio-button>
@@ -161,7 +161,7 @@ suite('<wpt-radio-group>', () => {
     });
   });
 
-  test('looks like paper-radio-group: 12px around each button', async() => {
+  test('puts 12px around each button', async() => {
     const group = await threeButtons('a');
     assert.equal(getComputedStyle(group).display, 'inline-block');
     const style = getComputedStyle(buttons(group)[0]);

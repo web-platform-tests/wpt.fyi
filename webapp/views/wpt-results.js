@@ -90,10 +90,8 @@ class WPTResults extends AmendMetadataMixin(Pluralizer(WPTColors(WPTFlags(PathIn
         width: 100%;
         border-collapse: collapse;
       }
-      /* Every other row of results is grey, from the second one, as it was
-         when the rows were stamped by Polymer templates (which counted as
-         children of the table body: one between the row of sort buttons and
-         the first row of results, and one before the totals row). */
+      /* Every other row of results is grey, from the second one, and the
+         totals row when it is an even child of the table body. */
       tbody tr:nth-child(2n+1):not(.sort-col):not(.totals-row), tr.totals-row:nth-child(2n), tr.spec {
         background-color: var(--wpt-grey-200);
       }
@@ -243,10 +241,9 @@ class WPTResults extends AmendMetadataMixin(Pluralizer(WPTColors(WPTFlags(PathIn
     `,
   ];
 
-  // The parts that were shown by a Polymer dom-if keep their elements (with
-  // their state, e.g. the test file's "Show Details" toggle) while they're
-  // hidden, with cache(), as dom-if did; they get the new values when they're
-  // shown again.
+  // The conditional parts keep their elements (with their state, e.g. the
+  // test file's "Show Details" toggle) while they're hidden, with cache();
+  // they get the new values when they're shown again.
   render() {
     return html`
     <wpt-toast id="selected-toast" duration="0">
@@ -459,8 +456,7 @@ class WPTResults extends AmendMetadataMixin(Pluralizer(WPTColors(WPTFlags(PathIn
 
   // path, searchResults, subtestRowCount and testPaths fire -changed events
   // after each update (see NOTIFIED). path, searchResults, view and
-  // isTriageMode are observed as soon as they change, as Polymer observed
-  // them (see QueryBuilder).
+  // isTriageMode are observed as soon as they change (see QueryBuilder).
   // testPaths is computed from searchResults then; displayedTests, diffURL
   // and pathIsASubfolderOrFile are computed when they're read.
   static properties = {
@@ -1111,8 +1107,8 @@ class WPTResults extends AmendMetadataMixin(Pluralizer(WPTColors(WPTFlags(PathIn
     return getSortIcon(isSorted);
   }
 
-  // Polymer called handleTriageMode as soon as isTriageMode changed, from
-  // when the element was first rendered.
+  // Calls handleTriageMode as soon as isTriageMode changes, once the element
+  // has rendered (firstUpdated() handles the value set before then).
   _isTriageModeChanged(isTriageMode) {
     if (this.hasUpdated) {
       this.handleTriageMode(isTriageMode);

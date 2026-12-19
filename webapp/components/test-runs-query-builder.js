@@ -46,7 +46,7 @@ class TestRunsQueryBuilder extends WPTFlags(TestRunsUIQuery(LitElement)) {
     wpt-input[type="date"] + wpt-input[type="date"] {
       margin-left: 16px;
     }
-    /* A row with paper-item's look: Roboto, at least 48px high. */
+    /* A Material Design list item row: Roboto, at least 48px high. */
     .item {
       display: flex;
       flex-direction: row;

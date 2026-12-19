@@ -84,7 +84,7 @@ class WPTMetadata extends PathInfo(LoadingState(LitElement)) {
   `;
 
   render() {
-    // Like Polymer's [[!pathIsRootDir]], nothing is shown until path is set.
+    // Nothing is shown until path is set (pathIsRootDir is undefined).
     if (this.pathIsRootDir === undefined || this.pathIsRootDir) {
       return nothing;
     }

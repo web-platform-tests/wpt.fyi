@@ -139,7 +139,7 @@ const FlagsEditorClass = (environmentFlags) => {
   const features = () => [...wpt.ClientSideFeatures, ...wpt.ServerSideFeatures];
   const FlagsEditor = class extends FlagsMethods(LitElement) {
     static styles = css`
-      /* A row with paper-item's look: Roboto, at least 48px high. */
+      /* A Material Design list row: Roboto, at least 48px high. */
       .item {
         display: flex;
         flex-direction: row;
@@ -244,7 +244,7 @@ const FlagsEditorClass = (environmentFlags) => {
       },
       set(value) {
         const old = this._flags[feature];
-        // The same change check as Polymer's (NaN doesn't change to NaN).
+        // Only a different value is a change (NaN doesn't change to NaN).
         if (value === old || (value !== value && old !== old)) {
           return;
         }

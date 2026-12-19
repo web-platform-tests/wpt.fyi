@@ -41,8 +41,7 @@ class WPTProcessor extends ProductInfo(LoadingState(LitElement)) {
       margin-bottom: 20px;
     }
     /* The runs table scrolls inside the rest of the page's height, with its
-       header row kept in view. Its look follows the Vaadin grid it
-       replaces (Lumo theme). */
+       header row kept in view, with the look of a Lumo-themed data grid. */
     #runs {
       flex-grow: 1;
       height: 400px;
@@ -129,8 +128,7 @@ class WPTProcessor extends ProductInfo(LoadingState(LitElement)) {
       padding: 4px 12px 4px 4px;
       white-space: nowrap;
     }
-    /* The look of the <vaadin-button theme="icon"> this button replaces,
-       with the values of Vaadin's Lumo theme. */
+    /* The look of an icon button, with the Lumo theme's values. */
     #select-columns {
       all: unset;
       display: inline-block;
@@ -433,8 +431,7 @@ class WPTProcessor extends ProductInfo(LoadingState(LitElement)) {
     menu.style.maxHeight = `${Math.max(viewport.clientHeight - box.bottom - 8, 100)}px`;
   }
 
-  // Like the Vaadin context menu this replaces, moves the focus to the first
-  // checkbox when the menu opens.
+  // Moves the focus to the first checkbox when the menu opens.
   _columnMenuToggled(e) {
     if (e.newState === 'open') {
       e.target.querySelector('input').focus();

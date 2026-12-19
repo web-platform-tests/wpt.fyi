@@ -141,7 +141,7 @@ suite('<wpt-radio-button>', () => {
   });
 
   suite('look', () => {
-    test('looks like paper-radio-button', async() => {
+    test('looks like a Material Design radio button', async() => {
       const el = await fixture(html`<div style="font-size: 16px"><wpt-radio-button>Go</wpt-radio-button></div>`);
       const button = el.querySelector('wpt-radio-button');
       const style = getComputedStyle(button);
@@ -172,7 +172,7 @@ suite('<wpt-radio-button>', () => {
       // The dot grows in; wait for it.
       part(el, 'onRadio').getAnimations().forEach(a => a.finish());
       assert.equal(getComputedStyle(part(el, 'onRadio')).transform, 'matrix(0.5, 0, 0, 0.5, 0, 0)');
-      // The focus circle stays gray, like paper-radio-button's.
+      // The focus circle stays gray even when checked.
       assert.equal(getComputedStyle(part(el, 'ink')).color, 'rgb(33, 33, 33)');
     });
   });

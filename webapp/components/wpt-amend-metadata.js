@@ -458,7 +458,7 @@ class AmendMetadata extends LoadingState(PathInfo(ProductInfo(LitElement))) {
     const isLabel = event.target.label === 'Label';
 
     // Update a copy of the row and replace it, rather than editing the row in
-    // place, so that the change doesn't depend on Polymer path notifications.
+    // place, so that the change makes a new displayedMetadata array.
     const node = Object.assign({}, this.displayedMetadata[index]);
     node[isLabel ? 'label' : 'url'] = event.target.value;
     const url = node.url;

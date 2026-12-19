@@ -25,13 +25,12 @@ import { ProductInfo } from './product-info.js';
 import { WPTFlags } from './wpt-flags.js';
 import './wpt-tooltip.js';
 
-// A value as a Polymer text binding shows it: nothing for undefined or null.
+// A value as text: nothing for undefined or null.
 function text(value) {
   return value === undefined || value === null ? '' : value;
 }
 
-// Each line is one text node, as in the Polymer template, so the text is laid
-// out the same way.
+// Each line is one text node.
 class TestRun extends WPTFlags(ProductInfo(LitElement)) {
   static styles = css`
     a {
@@ -60,7 +59,7 @@ class TestRun extends WPTFlags(ProductInfo(LitElement)) {
 
   render() {
     const testRun = this.testRun;
-    // Like the Polymer template's bindings, the details wait for a run.
+    // The details wait for a run.
     const isDiff = testRun && testRun.browser_name !== undefined && testRun.browser_name !== null
       ? this.isDiff(testRun.browser_name)
       : undefined;

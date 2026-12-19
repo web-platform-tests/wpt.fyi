@@ -63,8 +63,7 @@ class ReftestAnalyzer extends LoadingState(LitElement) {
   `;
 
   render() {
-    // Each value is rendered with the spaces around it as one text node, as
-    // with Polymer, so the text is laid out the same.
+    // Each value is rendered with the spaces around it as one text node.
     return html`
       <div id="zoom">
         <svg xmlns="http://www.w3.org/2000/svg" shape-rendering="optimizeSpeed">

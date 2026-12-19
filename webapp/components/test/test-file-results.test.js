@@ -387,7 +387,7 @@ suite('TestFileResults properties and events', () => {
     sinon.restore();
   });
 
-  // Polymer applies changes at once; a Lit element at its next update.
+  // A Lit element applies changes at its next update.
   async function settle(...els) {
     for (const el of els) {
       await el.updateComplete;

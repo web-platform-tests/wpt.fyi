@@ -27,9 +27,8 @@ const ICONS = {
 };
 
 /**
- * `<wpt-icon icon="bug-report">` shows one of the icons above, as `iron-icon`
- * did, so it can replace it. The icon set prefix of iron-icon names
- * (`icons:menu`, `image:compare`) is accepted and ignored.
+ * `<wpt-icon icon="bug-report">` shows one of the icons above. An icon set
+ * prefix (`icons:menu`, `image:compare`) is accepted and ignored.
  *
  * It's 24px square and takes the text color; size it with `width` and
  * `height`, and color it with `color` or `fill`. It's hidden from assistive

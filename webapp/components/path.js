@@ -174,8 +174,9 @@ class PathPart extends PathInfo(LitElement) {
     this.isTriageMode = false;
   }
 
-  // relativePath, href and styleClass are computed when they're read. Like
-  // the Polymer ones, relativePath waits for path, and styleClass for isDir.
+  // relativePath, href and styleClass are computed when they're read:
+  // relativePath is undefined until path is set, and styleClass until
+  // isDir is.
   get relativePath() {
     return this.path === undefined ? undefined : this.computeDisplayableRelativePath(this.path);
   }

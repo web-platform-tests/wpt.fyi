@@ -204,7 +204,7 @@ suite('<wpt-tooltip>', () => {
       assert.isAtLeast(tip.top, 0);
     });
 
-    test('wraps its text at the right edge of the window instead of moving, like paper-tooltip', async() => {
+    test('wraps its text at the right edge of the window instead of moving', async() => {
       const text = 'A long tooltip next to the right edge of the window';
       const el = await fixture(html`
         <div>
@@ -246,7 +246,7 @@ suite('<wpt-tooltip>', () => {
   });
 
   suite('look', () => {
-    test('looks like paper-tooltip, fading in after half a second', async() => {
+    test('looks like a Material Design tooltip, fading in after half a second', async() => {
       const { button, tooltip } = await createWithButton();
       hover(button);
       const box = tooltip.shadowRoot.querySelector('#tooltip');

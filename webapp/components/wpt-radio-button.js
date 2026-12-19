@@ -7,8 +7,8 @@
 import { LitElement, css, html } from 'lit';
 
 /**
- * `<wpt-radio-button>` is a radio button with a label, which replaces
- * `paper-radio-button` with the same look. Put it in a `<wpt-radio-group>`,
+ * `<wpt-radio-button>` is a radio button with a label, with the Material
+ * Design look. Put it in a `<wpt-radio-group>`,
  * which checks one button at a time:
  *
  *     <wpt-radio-group .selected=${this.selectedImage} @selected-changed=${this.selectedImageChanged}>
@@ -16,14 +16,14 @@ import { LitElement, css, html } from 'lit';
  *       <wpt-radio-button name="after">Expected screenshot</wpt-radio-button>
  *     </wpt-radio-group>
  *
- * Like paper-radio-button, the element itself is the radio button
+ * The element itself is the radio button
  * (role="radio", aria-checked). Clicking it, or pressing Space or Enter while
  * it has focus, checks it and fires a `change` event, which the group listens
  * for; clicking a checked button does nothing. The group sets `checked` and
  * the tab index.
  *
- * Like paper-radio-button, a translucent gray circle shows around the button
- * while it has keyboard focus. Instead of paper-radio-button's ink ripple, the
+ * A translucent gray circle shows around the button while it has keyboard
+ * focus. Instead of a Material ink ripple, the
  * same circle shows while the button (not the label) is pressed.
  */
 class WptRadioButton extends LitElement {
@@ -31,9 +31,8 @@ class WptRadioButton extends LitElement {
     checked: { type: Boolean, reflect: true },
   };
 
-  // paper-radio-button's look, with its default colors: --primary-text-color
-  // (#212121) for the circle, label and focus circle, and --primary-color
-  // (#3f51b5) when checked.
+  // The Material Design radio button look, with the default colors: #212121
+  // for the circle, label and focus circle, and #3f51b5 when checked.
   static styles = css`
     :host {
       display: inline-block;
@@ -82,10 +81,10 @@ class WptRadioButton extends LitElement {
     :host([checked]) #onRadio {
       transform: scale(0.5);
     }
-    /* The circle that paper-radio-button's ink ripple shows around the button
+    /* The circle that a Material ink ripple shows around the button
        when fully grown: 48px wide, #212121 at 0.6 * 0.25 opacity. It is built
        like the ripple (layers, clipping and transforms included), so that it
-       looks exactly the same. paper-radio-button's ripple is usually this
+       looks exactly the same. The ripple is usually this
        color next to checked buttons too. */
     #ink {
       display: none;
@@ -172,8 +171,7 @@ class WptRadioButton extends LitElement {
       return;
     }
     if (e.key === ' ') {
-      // Don't scroll the page; check it when the key is released, like
-      // paper-radio-button.
+      // Don't scroll the page; check it when the key is released.
       e.preventDefault();
       this._spaceDown = true;
     } else if (e.key === 'Enter') {

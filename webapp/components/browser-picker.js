@@ -84,7 +84,7 @@ class BrowserMultiPicker extends ProductInfo(LitElement) {
     },
     products: {
       type: Array,
-      // Its setter selects every product right away, like Polymer's observer.
+      // Its setter selects every product right away.
       noAccessor: true,
     },
     selected: {
@@ -107,7 +107,7 @@ class BrowserMultiPicker extends ProductInfo(LitElement) {
 
   // Selects every product when they change, before the setter returns, so a
   // parent that sets the products and then the selection in the same tick
-  // keeps its selection, as with Polymer.
+  // keeps its selection.
   set products(products) {
     const old = this.#products;
     if (products === old) {

@@ -6,19 +6,19 @@
 
 import { LitElement, css } from 'lit';
 
-// How long to wait after a scroll before checking the scroll position, like
-// iron-scroll-threshold (scrolls in the meantime don't postpone the check).
+// How long to wait after a scroll before checking the scroll position
+// (scrolls in the meantime don't postpone the check).
 const THROTTLE_MS = 200;
 
 /**
  * `<wpt-scroll-threshold>` fires `lower-threshold` when the page has been
  * scrolled to within `lower-threshold` pixels (100 by default) of its end,
- * which replaces `iron-scroll-threshold` with `scroll-target="document"`:
+ * for example:
  *
- *     <wpt-scroll-threshold lower-threshold="0" on-lower-threshold="loadNextPage">
+ *     <wpt-scroll-threshold lower-threshold="0" @lower-threshold=${this.loadNextPage}>
  *     </wpt-scroll-threshold>
  *
- * Like iron-scroll-threshold, it checks right after it is added to the page
+ * It checks right after it is added to the page
  * (in a microtask, so it fires straight away if the page is too short to
  * scroll at that point), then 200 ms after each scroll. It fires once until
  * `clearTriggers()` is called, e.g. when more content has been loaded; it then
@@ -55,8 +55,8 @@ class WptScrollThreshold extends LitElement {
   connectedCallback() {
     super.connectedCallback();
     window.addEventListener('scroll', this._onScroll);
-    // In a microtask, like iron-scroll-threshold: in a Polymer template, this
-    // can be before the content stamped with it (e.g. a dom-repeat) renders.
+    // Check in a microtask right after connecting (before any later microtask
+    // inserts more content).
     this._initPending = true;
     Promise.resolve().then(() => {
       if (!this._initPending) {

@@ -8,17 +8,17 @@ import { LitElement, css, html } from 'lit';
 
 /**
  * `<wpt-progress>` is an indeterminate progress bar: a thin gray bar with a
- * colored stripe that keeps moving across it. It replaces
- * `<paper-progress indeterminate>` with the same look and animation:
+ * colored stripe that keeps moving across it, with the Material Design look
+ * and animation:
  *
  *     <wpt-progress ?hidden=${!this.isLoading}></wpt-progress>
  *
- * Like paper-progress, it is 200px wide by default and 4px high, and has
+ * It is 200px wide by default and 4px high, and has
  * `role="progressbar"`. The stripe is green unless
  * `--wpt-progress-active-color` sets another color.
  */
 class WptProgress extends LitElement {
-  // paper-progress's styles, for an indeterminate bar.
+  // Material Design progress bar styles, for an indeterminate bar.
   static styles = css`
     :host {
       display: block;

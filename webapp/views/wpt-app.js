@@ -87,8 +87,7 @@ class WPTApp extends PathInfo(WPTFlags(TestRunsUIBase)) {
     const query = this.query ?? '';
     const path = this.path ?? '';
     // Keep <wpt-bsf> (which fetches in its constructor) and <wpt-permalinks>
-    // (which holds dialog options) alive while hidden with cache(), as
-    // Polymer's dom-if did.
+    // (which holds dialog options) alive while hidden with cache().
     return html`
       <wpt-header .path=${this.encodedPath ?? ''}
                   .query=${query}
@@ -160,7 +159,7 @@ class WPTApp extends PathInfo(WPTFlags(TestRunsUIBase)) {
       </wpt-collapse>
 
       <!-- <wpt-results>.isLoading is read-only and not notified (see LoadingState),
-           so resultsLoading intentionally stays unset, matching the Polymer version. -->
+           so resultsLoading intentionally stays unset. -->
       <div class="pages" role="main">
         <wpt-results name="results"
                      ?visible=${this.isShownPage(this.shownPage, 'results')}
@@ -310,7 +309,7 @@ class WPTApp extends PathInfo(WPTFlags(TestRunsUIBase)) {
       this.#initialized = true;
       this.isBSFCollapsed = this.computeIsBSFCollapsed();
       // The initial query comes from server-rendered attributes, not the URL
-      // (Polymer observed app-location.__query only on later changes).
+      // (only later changes of the URL's query are applied).
       this.#lastQuery = this.location.query;
     }
     this._syncLocation();

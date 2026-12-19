@@ -347,7 +347,7 @@ suite('TestRunsQueryBuilder', () => {
   });
 
   suite('look', () => {
-    // Each option is a row with paper-item's look, but not a focusable list
+    // Each option is a row with a list item's look, but not a focusable list
     // option: the control in it is what takes focus.
     function assertRowLook(row, name) {
       const style = getComputedStyle(row);

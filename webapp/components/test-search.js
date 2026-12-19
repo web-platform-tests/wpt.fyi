@@ -389,8 +389,8 @@ const QUERY_SEMANTICS = QUERY_GRAMMAR.createSemantics().addOperation('eval', {
 
 const QUERY_DEBOUNCE_ID = Symbol('query_debounce_timeout');
 
-// Polymer's change check: a property changes unless set to the same value (NaN
-// doesn't change to NaN).
+// A property changes unless set to the same value (NaN doesn't change to
+// NaN).
 function changed(value, old) {
   return value !== old && (value === value || old === old);
 }
@@ -445,9 +445,9 @@ class TestSearch extends WPTFlags(LitElement) {
     return 'test-search';
   }
   // queryInput and query have their own accessors, which call their observers
-  // (queryInputChanged() and queryUpdated()) as soon as they change, as Polymer
-  // did, so that e.g. structuredQuery follows query at once. The -changed
-  // events (see NOTIFIED) are fired after each update.
+  // (queryInputChanged() and queryUpdated()) as soon as they change, so that
+  // e.g. structuredQuery follows query at once. The -changed events (see
+  // NOTIFIED) are fired after each update.
   static properties = {
     placeholder: {
       type: String,
@@ -478,9 +478,8 @@ class TestSearch extends WPTFlags(LitElement) {
   #queryInput;
   #query;
   #ready = false;
-  // query and testPaths when the element was first connected (Polymer's
-  // ready()), until the first update: the datalist follows the changes made
-  // after that, as Polymer's observer created in ready() did.
+  // query and testPaths when the element was first connected, until the
+  // first update: the datalist follows the changes made after that.
   #atReady = null;
 
   constructor() {

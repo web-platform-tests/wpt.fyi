@@ -21,7 +21,7 @@ import {
 const testRunsQueryComputer =
   'computeTestRunQueryParams(shas, aligned, master, labels, productSpecs, to, from, maxCount, offset, view)';
 
-// Reads a Date attribute as Polymer did: a number is a time in milliseconds,
+// Reads a Date attribute: a number is a time in milliseconds,
 // anything else a date string.
 const dateAttribute = {
   fromAttribute: value => new Date(isNaN(value) ? String(value) : Number(value)),

@@ -7,8 +7,7 @@
 import { LitElement, css, html } from 'lit';
 
 /**
- * `<wpt-toggle-button>` is an on/off switch that replaces
- * `paper-toggle-button` with the same look and API:
+ * `<wpt-toggle-button>` is an on/off switch with the Material Design look:
  *
  *     <wpt-toggle-button .checked=${this.verbose} @checked-changed=${this.verboseChanged}>Show Details</wpt-toggle-button>
  *
@@ -17,16 +16,15 @@ import { LitElement, css, html } from 'lit';
  * before any click listeners that the page added run, so they see the new
  * value.
  *
- * Like paper-toggle-button, the element itself is the control: it has
+ * The element itself is the control: it has
  * `role="button"`, `aria-pressed` and `tabindex="0"`, so an `aria-label` on it
  * labels it. With keyboard focus, and while it's pressed, a faint circle shows
- * around the knob, which is what paper-toggle-button's ink ripple looks like
+ * around the knob, which is what a Material ink ripple looks like
  * once it has grown.
  *
  * The checked colors can be set with `--wpt-toggle-button-checked-bar-color`,
  * `--wpt-toggle-button-checked-button-color` and
- * `--wpt-toggle-button-checked-ink-color` (paper-toggle-button's
- * `--paper-toggle-button-checked-*` properties).
+ * `--wpt-toggle-button-checked-ink-color`.
  */
 class WptToggleButton extends LitElement {
   static properties = {
@@ -35,7 +33,7 @@ class WptToggleButton extends LitElement {
 
   static styles = css`
     :host {
-      /* The same look as paper-toggle-button. */
+      /* The Material Design switch look. */
       display: flex;
       flex-direction: row;
       align-items: center;
@@ -85,9 +83,9 @@ class WptToggleButton extends LitElement {
       transform: translate(16px, 0);
       background-color: var(--wpt-toggle-button-checked-button-color, #3f51b5);
     }
-    /* paper-toggle-button's ink ripple once it has grown: a 48px circle
+    /* A Material ink ripple once it has grown: a 48px circle
        around the knob in the ink color, at a quarter of half opacity. The
-       layers and transforms are paper-ripple's, so that it looks exactly the
+       layers and transforms are the ripple's, so that it looks exactly the
        same. */
     .ink {
       display: none;

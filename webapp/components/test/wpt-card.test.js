@@ -7,7 +7,7 @@
 import { assert, fixture, html } from '@open-wc/testing';
 import '../wpt-card.js';
 
-// paper-card's shadow at its default elevation (--shadow-elevation-2dp).
+// The card's shadow at its default elevation (--wpt-shadow-2dp).
 const SHADOW_2DP = 'rgba(0, 0, 0, 0.14) 0px 2px 2px 0px, rgba(0, 0, 0, 0.12) 0px 1px 5px 0px, '
   + 'rgba(0, 0, 0, 0.2) 0px 3px 1px -2px';
 
@@ -19,7 +19,7 @@ suite('<wpt-card>', () => {
     assert.isTrue(el.getBoundingClientRect().height > 0);
   });
 
-  test('looks like paper-card', async() => {
+  test('has the Material Design card look', async() => {
     const el = await fixture(html`<wpt-card><div class="card-content">Flakes</div></wpt-card>`);
     const style = getComputedStyle(el);
     assert.equal(style.display, 'inline-block');
@@ -45,7 +45,7 @@ suite('<wpt-card>', () => {
     assert.equal(other.position, 'static');
   });
 
-  test('can be styled from outside like paper-card', async() => {
+  test('can be styled from outside', async() => {
     const el = await fixture(html`
       <div style="width: 500px">
         <style>wpt-card { display: block; margin-top: 10px; width: 100%; }</style>
