@@ -7,9 +7,9 @@
 import { LitElement, css, html } from 'lit';
 import './github-login.js';
 import './info-banner.js';
-import { LitWPTFlags } from './wpt-flags.js';
+import { WPTFlags } from './wpt-flags.js';
 
-class WPTHeader extends LitWPTFlags(LitElement) {
+class WPTHeader extends WPTFlags(LitElement) {
   static styles = css`
     :host {
       display: block;

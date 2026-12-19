@@ -6,8 +6,8 @@
 
 import './wpt-button.js';
 import { LitElement, css, html, nothing } from 'lit';
-import { LitLoadingState } from './loading-state.js';
-import { LitPathInfo } from './path.js';
+import { LoadingState } from './loading-state.js';
+import { PathInfo } from './path.js';
 import { ProductInfo } from './product-info.js';
 import './wpt-collapse.js';
 import './wpt-icon.js';
@@ -76,7 +76,7 @@ class WPTMetadataNode extends ProductInfo(LitElement) {
 }
 window.customElements.define(WPTMetadataNode.is, WPTMetadataNode);
 
-class WPTMetadata extends LitPathInfo(LitLoadingState(LitElement)) {
+class WPTMetadata extends PathInfo(LoadingState(LitElement)) {
   static styles = css`
     h4 {
       margin-bottom: 0.5em;
@@ -84,7 +84,7 @@ class WPTMetadata extends LitPathInfo(LitLoadingState(LitElement)) {
   `;
 
   render() {
-    // Like Polymer's [[!pathIsRootDir]], nothing is shown until path is set.
+    // Nothing is shown until path is set (pathIsRootDir is undefined).
     if (this.pathIsRootDir === undefined || this.pathIsRootDir) {
       return nothing;
     }

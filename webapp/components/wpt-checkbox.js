@@ -7,14 +7,14 @@
 import { LitElement, css, html } from 'lit';
 
 /**
- * `<wpt-checkbox>` is a checkbox with a label, which replaces `paper-checkbox`
- * with the same look and API:
+ * `<wpt-checkbox>` is a checkbox with a label, with the Material Design
+ * look:
  *
  *     <wpt-checkbox .checked=${this.aligned} @checked-changed=${this.alignedChanged}>Aligned runs only</wpt-checkbox>
  *     <wpt-checkbox value="chrome" @change=${this.checkboxChanged}>Chrome</wpt-checkbox>
  *     <wpt-checkbox disabled>Show diff</wpt-checkbox>
  *
- * Like paper-checkbox, the element itself is the checkbox: it has
+ * The element itself is the checkbox: it has
  * role="checkbox" and aria-checked, and is in the tab order. Clicking it
  * anywhere, or pressing Space or Enter while it has focus, toggles `checked`
  * and fires a `change` event. Every change of `checked`, also from script,
@@ -23,9 +23,9 @@ import { LitElement, css, html } from 'lit';
  * `value` is a string that components can read back, e.g. to know which
  * checkbox changed.
  *
- * Like paper-checkbox, a translucent gray circle shows around the box while it
- * has keyboard focus. Instead of paper-checkbox's ink ripple, the same circle
- * shows while the box is pressed.
+ * A translucent gray circle shows around the box while it has keyboard
+ * focus. Instead of an ink ripple, the same circle shows while the box is
+ * pressed.
  */
 class WptCheckbox extends LitElement {
   static properties = {
@@ -34,9 +34,8 @@ class WptCheckbox extends LitElement {
     value: { type: String },
   };
 
-  // paper-checkbox's look, with its default colors: --primary-text-color
-  // (#212121) for the border, label and focus circle, and --primary-color
-  // (#3f51b5) when checked.
+  // The Material Design checkbox look, with the default colors: #212121
+  // for the border, label and focus circle, and #3f51b5 when checked.
   static styles = css`
     :host {
       display: inline-block;
@@ -105,11 +104,10 @@ class WptCheckbox extends LitElement {
       transform-origin: 97% 86%;
       box-sizing: content-box;
     }
-    /* The circle that paper-checkbox's ink ripple shows around the box when
-       fully grown: 48px wide, #212121 at 0.6 * 0.25 opacity. It is built like
-       the ripple (layers, clipping and transforms included), so that it looks
-       exactly the same. paper-checkbox's ripple is this color next to checked
-       boxes too. */
+    /* The circle that an ink ripple shows around the box when fully grown:
+       48px wide, #212121 at 0.6 * 0.25 opacity. It is built like the ripple
+       (layers, clipping and transforms included), so that it looks the same.
+       It is this color next to checked boxes too. */
     #ink {
       display: none;
       position: absolute;
@@ -190,7 +188,7 @@ class WptCheckbox extends LitElement {
     }
     this._checked = value;
     this.requestUpdate('checked', old);
-    // Like a Polymer property with notify: true.
+    // Every change, also from script, fires checked-changed.
     this.dispatchEvent(new CustomEvent('checked-changed', { detail: { value } }));
   }
 
@@ -225,8 +223,8 @@ class WptCheckbox extends LitElement {
       return;
     }
     if (e.key === ' ') {
-      // Don't scroll the page; toggle when the key is released, like
-      // paper-checkbox and native checkboxes.
+      // Don't scroll the page; toggle when the key is released, like native
+      // checkboxes.
       e.preventDefault();
       this._spaceDown = true;
     } else if (e.key === 'Enter') {

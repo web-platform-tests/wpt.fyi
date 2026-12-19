@@ -4,7 +4,7 @@
  * found in the LICENSE file.
  */
 import { ProductInfo } from './product-info.js';
-import { LitQueryBuilder } from './results-navigation.js';
+import { QueryBuilder } from './results-navigation.js';
 import {
   emptyRunsState,
   isDefaultProductSpecs,
@@ -21,21 +21,21 @@ import {
 const testRunsQueryComputer =
   'computeTestRunQueryParams(shas, aligned, master, labels, productSpecs, to, from, maxCount, offset, view)';
 
-// Reads a Date attribute as Polymer did: a number is a time in milliseconds,
+// Reads a Date attribute: a number is a time in milliseconds,
 // anything else a date string.
 const dateAttribute = {
   fromAttribute: value => new Date(isNaN(value) ? String(value) : Number(value)),
 };
 
 /**
- * LitTestRunsQuery holds the state of a query for test runs, on
- * LitQueryBuilder: its properties have their effects at once, and they are
+ * TestRunsQuery holds the state of a query for test runs, on
+ * QueryBuilder: its properties have their effects at once, and they are
  * read from attributes such as product-specs and max-count. The computed
  * properties (isDefaultProducts, isLatest and resultsRangeMessage) are
  * getters. Change productSpecs, products, labels, shas and runIds by setting a
  * new array: in-place changes aren't followed.
  */
-const LitTestRunsQuery = (superClass, opt_queryCompute) => class extends TestRunsQueryMethods(LitQueryBuilder(
+const TestRunsQuery = (superClass, opt_queryCompute) => class extends TestRunsQueryMethods(QueryBuilder(
   ProductInfo(superClass),
   opt_queryCompute || testRunsQueryComputer)) {
 
@@ -216,10 +216,10 @@ const testRunsUIQueryComputer =
   'computeTestRunUIQueryParams(shas, aligned, master, labels, productSpecs, to, from, maxCount, offset, diff, search, pr, view, runIds)';
 
 /**
- * LitTestRunsUIQuery is LitTestRunsQuery with the state of the results pages'
+ * TestRunsUIQuery is TestRunsQuery with the state of the results pages'
  * query too: search, diff, diffFilter, pr and runIds.
  */
-const LitTestRunsUIQuery = (superClass, opt_queryCompute) => class extends TestRunsUIQueryMethods(LitTestRunsQuery(
+const TestRunsUIQuery = (superClass, opt_queryCompute) => class extends TestRunsUIQueryMethods(TestRunsQuery(
   superClass,
   opt_queryCompute || testRunsUIQueryComputer)) {
 
@@ -252,7 +252,7 @@ const LitTestRunsUIQuery = (superClass, opt_queryCompute) => class extends TestR
 const TestRunsUIQueryMethods = (superClass) => class extends superClass {
   computeTestRunUIQueryParams(shas, aligned, master, labels, productSpecs, to, from, maxCount, offset, diff, search, pr, view, runIds) {
     // diff and runIds are read from the properties as well as the arguments,
-    // as this method always has. LitQueryBuilder passes the current property
+    // as this method always has. QueryBuilder passes the current property
     // values, so the two agree. diffFilter isn't an argument, so a change to it alone
     // doesn't recompute the params.
     return runsUIStateToParams({
@@ -270,4 +270,4 @@ const TestRunsUIQueryMethods = (superClass) => class extends superClass {
   }
 };
 
-export { LitTestRunsQuery, LitTestRunsUIQuery };
+export { TestRunsQuery, TestRunsUIQuery };

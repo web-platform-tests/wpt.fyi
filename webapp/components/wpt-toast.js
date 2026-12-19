@@ -6,12 +6,12 @@
 
 import { LitElement, css, html } from 'lit';
 
-// The toast that is open, if any: like paper-toast, opening one closes the
+// The toast that is open, if any: opening one closes the
 // others.
 let currentToast = null;
 
-// A visually hidden live region for announcing toasts, like paper-toast's
-// iron-a11y-announcer: it's always in the page, so that screen readers notice
+// A visually hidden live region for announcing toasts: it's always in the
+// page, so that screen readers notice
 // when its text changes.
 let announcer = null;
 
@@ -38,9 +38,9 @@ function announce(text) {
 }
 
 /**
- * `<wpt-toast>` is a short message at the bottom left of the window, which
- * replaces `paper-toast` with the same look and almost the same API (`show()`
- * takes the text and duration as separate arguments, not an object):
+ * `<wpt-toast>` is a short message at the bottom left of the window, with the
+ * Material Design snackbar look (`show()` takes the text and duration as
+ * separate arguments):
  *
  *     <wpt-toast text="Saved"></wpt-toast>
  *     <wpt-toast duration="0">Any content, such as <button>Undo</button></wpt-toast>
@@ -64,7 +64,7 @@ class WptToast extends LitElement {
 
   static styles = css`
     :host {
-      /* The same look and position as paper-toast. */
+      /* The Material Design snackbar look and position. */
       position: fixed;
       inset: auto auto 0 0;
       margin: 12px;
@@ -80,7 +80,7 @@ class WptToast extends LitElement {
       border-radius: 2px;
       font-family: 'Roboto', 'Noto', sans-serif;
       font-size: 14px;
-      /* No line-height: like paper-toast, it uses the page's. */
+      /* No line-height: it uses the page's. */
       cursor: default;
       /* Slides up and fades in when it opens, and back when it closes. */
       opacity: 0;
@@ -116,7 +116,7 @@ class WptToast extends LitElement {
     super.connectedCallback();
     this.setAttribute('popover', 'manual');
     document.addEventListener('keydown', this._onKeyDown);
-    // Removing an open popover hides it. Like paper-toast, a toast that is
+    // Removing an open popover hides it. A toast that is
     // still open when it's put back in the page opens again (and starts the
     // time to close again).
     if (this.hasUpdated && this.opened) {
@@ -127,7 +127,7 @@ class WptToast extends LitElement {
   disconnectedCallback() {
     document.removeEventListener('keydown', this._onKeyDown);
     this._cancelAutoClose();
-    // Like paper-toast, an open toast that is removed is still the open one:
+    // An open toast that is removed is still the open one:
     // another toast that opens closes it, and it stays closed when it's put
     // back in the page.
     super.disconnectedCallback();

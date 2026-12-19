@@ -6,29 +6,29 @@
 
 import { assert } from '@open-wc/testing';
 import { html, LitElement } from 'lit';
-import { LitQueryBuilder } from '../results-navigation.js';
+import { QueryBuilder } from '../results-navigation.js';
 
-class LitQueryBuilderTest extends LitQueryBuilder(LitElement) {
+class QueryBuilderTest extends QueryBuilder(LitElement) {
   render() {
     return html`<span id="out">${this.query}</span>`;
   }
 }
-window.customElements.define('lit-query-builder-test', LitQueryBuilderTest);
+window.customElements.define('query-builder-test', QueryBuilderTest);
 
-// LitQueryBuilder's second argument replaces how the query is parsed into
-// params, as LitTestRunsQuery does.
-class LitCustomQueryBuilderTest extends LitQueryBuilder(LitElement, 'parseWithDefaultLabel(query)') {
+// QueryBuilder's second argument replaces how the query is parsed into
+// params, as TestRunsQuery does.
+class CustomQueryBuilderTest extends QueryBuilder(LitElement, 'parseWithDefaultLabel(query)') {
   parseWithDefaultLabel(query) {
     return { label: 'master', ...this.parseQuery(query) };
   }
 }
-window.customElements.define('lit-custom-query-builder-test', LitCustomQueryBuilderTest);
+window.customElements.define('custom-query-builder-test', CustomQueryBuilderTest);
 
-suite('LitQueryBuilder', () => {
+suite('QueryBuilder', () => {
   let el;
 
   setup(() => {
-    el = document.createElement('lit-query-builder-test');
+    el = document.createElement('query-builder-test');
     document.body.appendChild(el);
   });
 
@@ -105,7 +105,7 @@ suite('LitQueryBuilder', () => {
 
     test('reads the params from the query-params attribute', () => {
       const other = document.createElement('div');
-      other.innerHTML = '<lit-query-builder-test query-params=\'{"q":"x","label":["a","b"]}\'></lit-query-builder-test>';
+      other.innerHTML = '<query-builder-test query-params=\'{"q":"x","label":["a","b"]}\'></query-builder-test>';
       document.body.appendChild(other);
       try {
         assert.equal(other.firstElementChild.query, 'q=x&label=a&label=b');
@@ -115,7 +115,7 @@ suite('LitQueryBuilder', () => {
     });
 
     test('reacts to a query set before it is connected once it is', () => {
-      const other = document.createElement('lit-query-builder-test');
+      const other = document.createElement('query-builder-test');
       other.query = 'q=y';
       assert.isUndefined(other.queryParams);
       document.body.appendChild(other);
@@ -128,7 +128,7 @@ suite('LitQueryBuilder', () => {
     });
 
     test('the second argument replaces how the query is parsed', () => {
-      const custom = document.createElement('lit-custom-query-builder-test');
+      const custom = document.createElement('custom-query-builder-test');
       document.body.appendChild(custom);
       try {
         custom.query = 'q=x';

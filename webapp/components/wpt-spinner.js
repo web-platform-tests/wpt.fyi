@@ -8,14 +8,14 @@ import { LitElement, css, html } from 'lit';
 import { classMap } from 'lit/directives/class-map.js';
 
 /**
- * `<wpt-spinner>` is a blue circular spinner, which replaces
- * `paper-spinner-lite` with the same look and animations:
+ * `<wpt-spinner>` is a blue circular spinner, with the Material Design look
+ * and animations:
  *
  *     <wpt-spinner ?active=${this.isLoading}></wpt-spinner>
  *
  * It spins while `active` is set. When `active` is unset, it fades out over
- * 400ms, still spinning, as paper-spinner-lite does. Like paper-spinner-lite,
- * it is 28px square, and `aria-hidden` while it isn't active.
+ * 400ms, still spinning. It is 28px square, and `aria-hidden` while it
+ * isn't active.
  */
 class WptSpinner extends LitElement {
   static properties = {
@@ -23,8 +23,7 @@ class WptSpinner extends LitElement {
     _coolingDown: { state: true },
   };
 
-  // paper-spinner-lite's styles (paper-spinner-styles.js), for its single
-  // color.
+  // Material Design spinner styles, for a single color.
   //   ARCSIZE = 270 degrees (the amount of the circle that the arc takes up)
   //   ARCTIME = 1333ms (the time it takes to expand and contract the arc)
   //   ARCSTARTROT = 216 degrees (how much the start of the arc rotates each

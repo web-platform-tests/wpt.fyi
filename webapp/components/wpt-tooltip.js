@@ -9,8 +9,8 @@ import { LitElement, css, html } from 'lit';
 let nextId = 0;
 
 /**
- * `<wpt-tooltip>` is a small label shown next to another element, which
- * replaces `paper-tooltip` with the same API and look:
+ * `<wpt-tooltip>` is a small label shown next to another element, with the
+ * Material Design tooltip look:
  *
  *     <button id="diff">Diff</button>
  *     <wpt-tooltip for="diff">Highlight the differences</wpt-tooltip>
@@ -24,7 +24,7 @@ let nextId = 0;
  *
  * `position` (top, bottom, left or right; bottom by default) and `offset`
  * (14px by default) place it next to the target. It's a popover, so it shows
- * above everything else, and it stays inside the window: like paper-tooltip,
+ * above everything else, and it stays inside the window:
  * one that would go past the right edge wraps its text instead of moving. The target is
  * described by the tooltip for screen readers.
  */
@@ -50,7 +50,7 @@ class WptTooltip extends LitElement {
       cursor: default;
     }
     #tooltip {
-      /* The same look as paper-tooltip. */
+      /* The Material Design tooltip look. */
       display: block;
       font-family: 'Roboto', 'Noto', sans-serif;
       font-size: 10px;
@@ -59,7 +59,7 @@ class WptTooltip extends LitElement {
       color: white;
       padding: 8px;
       border-radius: 2px;
-      /* Fades in after half a second, like paper-tooltip. */
+      /* Fades in after half a second. */
       opacity: 0;
       animation: fade-in 500ms ease-in 500ms forwards;
     }
@@ -240,7 +240,7 @@ class WptTooltip extends LitElement {
     };
     let { left, top } = place(tip);
     left = Math.max(0, left);
-    // Like paper-tooltip, a tooltip that would go past the right edge of the
+    // A tooltip that would go past the right edge of the
     // window keeps its place and wraps its text to the space that is left,
     // rather than moving away from its target.
     const windowWidth = document.documentElement.clientWidth;

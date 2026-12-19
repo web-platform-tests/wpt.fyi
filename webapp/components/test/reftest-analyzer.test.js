@@ -90,8 +90,7 @@ suite('ReftestAnalyzer with screenshots', () => {
 
   const $ = selector => el.shadowRoot.querySelector(selector);
   const text = selector => $(selector).textContent.replace(/\s+/g, ' ').trim();
-  // Waits until a Lit element has no update pending (a Polymer element updates
-  // synchronously, apart from its dom-if, which renders in a microtask).
+  // Waits until a Lit element has no update pending.
   const updated = async(element = el) => {
     if (element.updateComplete) {
       while (!await element.updateComplete) { /* Another update is pending. */ }

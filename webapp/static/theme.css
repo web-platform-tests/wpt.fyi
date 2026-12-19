@@ -6,12 +6,11 @@
 
 /*
  * Theme tokens shared by every page and component. Custom properties are
- * inherited into shadow roots, so both Polymer and Lit components can use
+ * inherited into shadow roots, so components can use
  * them.
  *
- * The colors are the Material Design palette values that wpt.fyi used through
- * @polymer/paper-styles/color.js (--paper-<color>-<shade>), with the same
- * names under a --wpt- prefix. Only the shades in use are defined; add others
+ * The colors are Material Design palette values, named --wpt-<color>-<shade>.
+ * Only the shades in use are defined; add others
  * from the same palette as needed.
  */
 :root {
@@ -48,7 +47,7 @@
   --wpt-yellow-300: #fff176;
   --wpt-yellow-500: #ffeb3b;
 
-  /* The 2dp elevation shadow of paper-styles/shadow.js (--shadow-elevation-2dp). */
+  /* The Material Design 2dp elevation shadow. */
   --wpt-shadow-2dp: 0 2px 2px 0 rgba(0, 0, 0, 0.14),
                     0 1px 5px 0 rgba(0, 0, 0, 0.12),
                     0 3px 1px -2px rgba(0, 0, 0, 0.2);

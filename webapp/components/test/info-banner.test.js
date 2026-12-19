@@ -8,8 +8,8 @@ import { assert, fixture, html, nextFrame } from '@open-wc/testing';
 import { InfoBanner } from '../info-banner.js';
 
 // Material palette values of the colors the banner uses, written out as the
-// browser reports them (paper-blue-100 #bbdefb, paper-blue-300 #64b5f6,
-// paper-red-100 #ffcdd2, paper-red-300 #e57373).
+// browser reports them (--wpt-blue-100 #bbdefb, --wpt-blue-300 #64b5f6,
+// --wpt-red-100 #ffcdd2, --wpt-red-300 #e57373).
 const BLUE_100 = 'rgb(187, 222, 251)';
 const BLUE_300 = 'rgb(100, 181, 246)';
 const RED_100 = 'rgb(255, 205, 210)';

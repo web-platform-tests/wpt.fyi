@@ -116,22 +116,22 @@ suite('isLatestSha', () => {
 // ProductInfo on a Lit element that passes allProducts to a child in
 // render(), as product-builder and wpt-insights do, and on one without a
 // template.
-class LitProductInfoHost extends ProductInfo(LitElement) {
+class ProductInfoHost extends ProductInfo(LitElement) {
   render() {
     return html`<div id="child" .products=${this.allProducts}></div>`;
   }
 }
-window.customElements.define('lit-product-info-host', LitProductInfoHost);
+window.customElements.define('product-info-host', ProductInfoHost);
 
 const productInfoHosts = [
   {
-    name: 'ProductInfo (Lit host, no template)',
+    name: 'ProductInfo (host, no template)',
     create: () => fixture(html`<product-info-concrete></product-info-concrete>`),
   },
   {
-    name: 'ProductInfo (Lit host)',
+    name: 'ProductInfo (host)',
     create: async() => {
-      const el = await fixture(html`<lit-product-info-host></lit-product-info-host>`);
+      const el = await fixture(html`<product-info-host></product-info-host>`);
       await el.updateComplete;
       return el;
     },

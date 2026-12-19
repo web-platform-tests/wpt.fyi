@@ -618,8 +618,7 @@ suite('<wpt-metadata-node>', () => {
     const el = fixtureSync(html`<wpt-metadata-node></wpt-metadata-node>`);
     const page = window.location.href;
     const path = window.location.pathname;
-    // As <wpt-metadata> does, set metadataNode first. (Polymer computed the link
-    // as soon as either was set, and threw without metadataNode.)
+    // As <wpt-metadata> does, set metadataNode first.
     el.metadataNode = { test: '/x/y.html', url: 'https://bugs.example/3', product: 'firefox' };
     el.path = path;
     await el.updateComplete;

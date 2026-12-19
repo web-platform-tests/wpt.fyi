@@ -1,27 +1,27 @@
 import { assert, expect, fixture, fixtureSync, html } from '@open-wc/testing';
 import { LitElement } from 'lit';
-import { LitTestRunsQuery, LitTestRunsUIQuery } from '../test-runs-query.js';
+import { TestRunsQuery, TestRunsUIQuery } from '../test-runs-query.js';
 import { DefaultProducts, Channels } from '../product-info.js';
 
-class LitConcreteType extends LitTestRunsQuery(LitElement) {}
-window.customElements.define('lit-test-runs-query-concrete', LitConcreteType);
+class ConcreteType extends TestRunsQuery(LitElement) {}
+window.customElements.define('test-runs-query-concrete', ConcreteType);
 
-class LitConcreteUIType extends LitTestRunsUIQuery(LitElement) {}
-window.customElements.define('lit-test-runs-ui-query-concrete', LitConcreteUIType);
+class ConcreteUIType extends TestRunsUIQuery(LitElement) {}
+window.customElements.define('test-runs-ui-query-concrete', ConcreteUIType);
 
-const tagName = 'lit-test-runs-query-concrete';
+const tagName = 'test-runs-query-concrete';
 
-suite('LitTestRunsQuery', () => {
+suite('TestRunsQuery', () => {
   let testRunsQuery, testRunsUIQuery;
 
   setup(() => {
-    testRunsQuery = fixtureSync(html`<lit-test-runs-query-concrete></lit-test-runs-query-concrete>`);
-    testRunsUIQuery = fixtureSync(html`<lit-test-runs-ui-query-concrete></lit-test-runs-ui-query-concrete>`);
+    testRunsQuery = fixtureSync(html`<test-runs-query-concrete></test-runs-query-concrete>`);
+    testRunsUIQuery = fixtureSync(html`<test-runs-ui-query-concrete></test-runs-ui-query-concrete>`);
   });
 
   test('is a registered custom element', () => {
-    assert.isTrue(new LitConcreteType() instanceof HTMLElement);
-    assert.isTrue(document.createElement(tagName) instanceof LitConcreteType);
+    assert.isTrue(new ConcreteType() instanceof HTMLElement);
+    assert.isTrue(document.createElement(tagName) instanceof ConcreteType);
   });
 
   test('isDefaultProducts', () => {
@@ -54,7 +54,7 @@ suite('LitTestRunsQuery', () => {
     }
   });
 
-  suite('LitTestRunsQuery.prototype.*', () => {
+  suite('TestRunsQuery.prototype.*', () => {
 
     const revision = '1234512345';
     const chrome = 'chrome';
@@ -139,7 +139,7 @@ suite('LitTestRunsQuery', () => {
     });
   });
 
-  suite('LitTestRunsUIQuery.prototype.*', () => {
+  suite('TestRunsUIQuery.prototype.*', () => {
     test('diff', () => {
       testRunsUIQuery.diff = true;
       expect(testRunsUIQuery.query).to.contain('diff');
@@ -154,13 +154,13 @@ suite('LitTestRunsQuery', () => {
 // Behavior of the query state shared by the results pages: how the UI
 // properties become the URL query string, and how a query string becomes the
 // UI properties.
-suite('LitTestRunsQuery query state', () => {
+suite('TestRunsQuery query state', () => {
   async function createQuery() {
-    return fixture(html`<lit-test-runs-query-concrete></lit-test-runs-query-concrete>`);
+    return fixture(html`<test-runs-query-concrete></test-runs-query-concrete>`);
   }
 
   async function createUIQuery() {
-    return fixture(html`<lit-test-runs-ui-query-concrete></lit-test-runs-ui-query-concrete>`);
+    return fixture(html`<test-runs-ui-query-concrete></test-runs-ui-query-concrete>`);
   }
 
   function browserNames(el) {
@@ -489,8 +489,8 @@ suite('LitTestRunsQuery query state', () => {
 
     test('starts from product specs given before it is ready', async() => {
       const el = await fixture(html`
-        <lit-test-runs-query-concrete .productSpecs=${['chrome[beta]', 'firefox']}>
-        </lit-test-runs-query-concrete>`);
+        <test-runs-query-concrete .productSpecs=${['chrome[beta]', 'firefox']}>
+        </test-runs-query-concrete>`);
       assert.deepEqual(browserNames(el), ['chrome', 'firefox']);
       assert.deepEqual(el.products[0].labels, ['beta']);
     });
@@ -515,9 +515,9 @@ suite('LitTestRunsQuery query state', () => {
 
     test('reads its properties from attributes', async() => {
       const el = await fixture(html`
-        <lit-test-runs-query-concrete product-specs='["chrome[beta]","firefox"]' labels='["foo","master"]' max-count="3"
+        <test-runs-query-concrete product-specs='["chrome[beta]","firefox"]' labels='["foo","master"]' max-count="3"
                      offset="2" from="2024-01-02T03:04:00Z" to="1700000000000" aligned view="subtest">
-        </lit-test-runs-query-concrete>`);
+        </test-runs-query-concrete>`);
       assert.deepEqual(el.productSpecs, ['chrome[beta]', 'firefox']);
       assert.deepEqual(el.labels, ['foo']);
       assert.isTrue(el.master);
@@ -584,9 +584,9 @@ suite('LitTestRunsQuery query state', () => {
   });
 });
 
-suite('LitTestRunsUIQuery query state', () => {
+suite('TestRunsUIQuery query state', () => {
   async function createUIQuery() {
-    return fixture(html`<lit-test-runs-ui-query-concrete></lit-test-runs-ui-query-concrete>`);
+    return fixture(html`<test-runs-ui-query-concrete></test-runs-ui-query-concrete>`);
   }
 
   test('starts with no search, diff, PR or runs', async() => {
@@ -659,7 +659,7 @@ suite('LitTestRunsUIQuery query state', () => {
 
   test('reads its properties from attributes', async() => {
     const el = await fixture(html`
-      <lit-test-runs-ui-query-concrete diff diff-filter="AD" pr="12" search="a b" run-ids='["5","6"]'></lit-test-runs-ui-query-concrete>`);
+      <test-runs-ui-query-concrete diff diff-filter="AD" pr="12" search="a b" run-ids='["5","6"]'></test-runs-ui-query-concrete>`);
     assert.isTrue(el.diff);
     assert.equal(el.diffFilter, 'AD');
     // Read back from the query, as a string.

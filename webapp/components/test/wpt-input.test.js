@@ -72,7 +72,7 @@ suite('<wpt-input>', () => {
       assert.deepEqual(values, ['2026-01-15']);
     });
 
-    test('value-changed doesn\'t bubble, like Polymer\'s', async() => {
+    test('value-changed doesn\'t bubble', async() => {
       const el = await fixture(html`<div><wpt-input></wpt-input></div>`);
       let bubbled = 0;
       el.addEventListener('value-changed', () => bubbled++);
@@ -80,7 +80,7 @@ suite('<wpt-input>', () => {
       assert.equal(bubbled, 0);
     });
 
-    test('turns off autocomplete, autocapitalize and autocorrect, as paper-input does', async() => {
+    test('turns off autocomplete, autocapitalize and autocorrect', async() => {
       const el = await fixture(html`<wpt-input></wpt-input>`);
       assert.equal(native(el).getAttribute('autocomplete'), 'off');
       assert.equal(native(el).getAttribute('autocapitalize'), 'none');
@@ -138,7 +138,7 @@ suite('<wpt-input>', () => {
   });
 
   suite('look', () => {
-    test('looks like paper-input', async() => {
+    test('has the Material Design text field look', async() => {
       const el = await fixture(html`<wpt-input label="Bug URL"></wpt-input>`);
       assert.equal(getComputedStyle(el).display, 'block');
       assert.equal(getComputedStyle(part(el, '.container')).paddingTop, '8px');
@@ -263,7 +263,7 @@ suite('<wpt-input>', () => {
       assert.isFalse(native(el).hasAttribute('type'));
     });
 
-    test('floats the label for types with their own placeholder, as paper-input does', async() => {
+    test('floats the label for types with their own placeholder', async() => {
       for (const type of ['date', 'datetime-local', 'month', 'time', 'week', 'file']) {
         const el = await fixture(html`<wpt-input type=${type} label="When"></wpt-input>`);
         assert.equal(getComputedStyle(part(el, 'label')).transform, FLOATING, type);

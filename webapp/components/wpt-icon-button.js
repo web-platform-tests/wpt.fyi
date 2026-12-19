@@ -8,21 +8,20 @@ import { LitElement, css, html } from 'lit';
 import './wpt-icon.js';
 
 /**
- * `<wpt-icon-button>` is a round button showing an icon, which replaces
- * `paper-icon-button` with the same look and attributes:
+ * `<wpt-icon-button>` is a round button showing an icon, with the Material
+ * Design icon button look:
  *
  *     <wpt-icon-button icon="delete" title="Delete" onclick="..."></wpt-icon-button>
  *     <wpt-icon-button src="/static/expand_less.svg" aria-label="Collapse"></wpt-icon-button>
  *
- * `icon` is a `<wpt-icon>` name; `src` is an image URL, shown instead. Like
- * paper-icon-button, the element itself is the button: it has role="button"
+ * `icon` is a `<wpt-icon>` name; `src` is an image URL, shown instead. The
+ * element itself is the button: it has role="button"
  * and is in the tab order, and pressing Enter or Space while it has focus
  * clicks it. Name it with `title` or `aria-label`. `disabled` grays it out,
  * ignores clicks and takes it out of the tab order.
  *
- * Like paper-icon-button, a translucent gray circle fills it while it has
- * keyboard focus. Instead of paper-icon-button's ink ripple, the same circle
- * shows while it is pressed.
+ * A translucent gray circle fills it while it has keyboard focus. Instead of
+ * an ink ripple, the same circle shows while it is pressed.
  */
 class WptIconButton extends LitElement {
   static properties = {
@@ -31,9 +30,8 @@ class WptIconButton extends LitElement {
     disabled: { type: Boolean, reflect: true },
   };
 
-  // paper-icon-button's look, with its default colors: the icon takes the
-  // text color (--disabled-text-color, #9b9b9b, when disabled), and the
-  // circle is --primary-text-color (#212121).
+  // The Material Design icon button look: the icon takes the text color
+  // (#9b9b9b when disabled), and the circle is #212121.
   static styles = css`
     :host {
       display: inline-block;
@@ -74,7 +72,7 @@ class WptIconButton extends LitElement {
       width: 100%;
       height: 100%;
     }
-    /* The circle that paper-icon-button's ink ripple shows when fully grown:
+    /* The circle that an ink ripple shows when fully grown:
        the size of the button, #212121 at 0.6 * 0.25 opacity. It is built like
        the ripple (layers, clipping and transforms included), so that it looks
        exactly the same. */
@@ -152,8 +150,8 @@ class WptIconButton extends LitElement {
 
   _onKeyDown(e) {
     if (e.key === ' ') {
-      // Don't scroll the page; click when the key is released, like
-      // paper-icon-button and native buttons.
+      // Don't scroll the page; click when the key is released, like native
+      // buttons.
       e.preventDefault();
       this._spaceDown = true;
     } else if (e.key === 'Enter') {

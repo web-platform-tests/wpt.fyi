@@ -51,18 +51,15 @@ const cardStyle = css`
 `;
 
 // Each text with expressions is a single expression, so that it renders as a
-// single text node, as in Polymer, and is laid out the same.
+// single text node.
 //
 // The cards' computed properties (browserDisplayName, query, url, ...) are
-// getters, so they follow the properties they depend on right away, as
-// Polymer's computed properties did.
+// getters, so they follow the properties they depend on right away.
 //
 // The pickers announce their changes with *-changed events after their own
-// (asynchronous) update. Polymer passed the cards' changes down to the pickers
-// right away, so those events always carried the latest value. A Lit card
-// passes its changes down when it renders, so an event that a picker fired
-// before then is stale: the cards ignore it while a newer value of their own
-// waits to be rendered.
+// (asynchronous) update. A card passes its changes down when it renders, so
+// an event that a picker fired before then is stale: the cards ignore it
+// while a newer value of their own waits to be rendered.
 
 class Flakes extends ProductInfo(LitElement) {
   static get is() {
@@ -97,8 +94,7 @@ class Flakes extends ProductInfo(LitElement) {
 
   constructor() {
     super();
-    // The default of the <browser-picker>, which Polymer's two-way binding
-    // took on.
+    // The same default as the <browser-picker>.
     this.browser = DefaultBrowserNames[0];
   }
 
@@ -203,23 +199,20 @@ class Anomalies extends ProductInfo(LitElement) {
   #browser;
   #others;
   // Whether `others` changed after `browser` did, so that the multi-picker
-  // gets `others` only then. Polymer passed each change down as it was made,
-  // so the last one won: a new browser gives the multi-picker new products,
-  // which it all selects (and `others` follows), and new `others` replace that
-  // selection. Before the first render the browser won, since the multi-picker
-  // got its products after `others`.
+  // gets `others` only then: the last change wins. A new browser gives the
+  // multi-picker new products, which it all selects (and `others` follows),
+  // and new `others` replace that selection. Before the first render the
+  // browser wins, since the multi-picker gets its products after `others`.
   #othersChangedLast = false;
   // Whether this render passes `others` down: when it was set since the last
-  // render, after the browser. Like Polymer, this also passes it down when it
-  // was set to something else and back, in case the multi-picker changed its
-  // selection in between.
+  // render, after the browser, even if it was set to something else and back,
+  // in case the multi-picker changed its selection in between.
   #passOthers = false;
 
   constructor() {
     super();
     this.others = DefaultBrowserNames.filter(b => b !== 'chrome');
-    // The default of the <browser-picker>, which Polymer's two-way binding
-    // took on.
+    // The same default as the <browser-picker>.
     this.browser = DefaultBrowserNames[0];
     this.anomalyType = 'failing';
   }
@@ -387,8 +380,7 @@ class ReleaseRegressions extends ProductInfo(LitElement) {
 
   constructor() {
     super();
-    // The default of the <browser-picker>, which Polymer's two-way binding
-    // took on.
+    // The same default as the <browser-picker>.
     this.browser = DefaultBrowserNames[0];
     this.channel = 'beta';
   }

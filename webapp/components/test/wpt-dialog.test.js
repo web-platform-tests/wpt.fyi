@@ -192,7 +192,7 @@ suite('<wpt-dialog>', () => {
   });
 
   suite('with-backdrop', () => {
-    test('is modal, with paper-dialog\'s backdrop, and the page is inert', async() => {
+    test('is modal, with a 60% black backdrop, and the page is inert', async() => {
       const container = await basicDialog('with-backdrop');
       const dialog = container.querySelector('wpt-dialog');
       await opened(dialog);
@@ -314,7 +314,7 @@ suite('<wpt-dialog>', () => {
   });
 
   suite('look and layout', () => {
-    test('looks like paper-dialog', async() => {
+    test('has the Material Design dialog look', async() => {
       const container = await basicDialog();
       const dialog = container.querySelector('wpt-dialog');
       await opened(dialog);

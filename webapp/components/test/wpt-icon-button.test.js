@@ -38,7 +38,7 @@ suite('<wpt-icon-button>', () => {
       assert.equal(img.getAttribute('src'), '/static/expand_more.svg');
     });
 
-    test('looks like paper-icon-button: a 40px square with a 24px icon in the middle', async() => {
+    test('is a 40px square with a 24px icon in the middle', async() => {
       const el = await fixture(html`<wpt-icon-button icon="delete"></wpt-icon-button>`);
       const box = el.getBoundingClientRect();
       assert.equal(box.width, 40);
@@ -117,7 +117,7 @@ suite('<wpt-icon-button>', () => {
       assert.equal(clicks, 0);
     });
 
-    test('calls an onclick handler, as Polymer bindings set it', async() => {
+    test('calls an onclick handler set as a property', async() => {
       let clicks = 0;
       const el = await fixture(html`<wpt-icon-button icon="delete"></wpt-icon-button>`);
       el.onclick = () => clicks++;

@@ -7,7 +7,7 @@
 import { browserIcon, browserIconName, isChromeEdgeCombo } from './interop-browser-info.js';
 import { interopData } from './interop-data.js';
 import { InteropDataManager } from './interop-data-manager.js';
-import { LitWPTFlags } from './wpt-flags.js';
+import { WPTFlags } from './wpt-flags.js';
 import { calculateColor } from './utils.js';
 import './wpt-button.js';
 import { LitElement, css, html, nothing } from 'lit';
@@ -17,7 +17,7 @@ import { ifDefined } from 'lit/directives/if-defined.js';
 // InteropDashboard is a custom element that holds the overall interop dashboard.
 // The dashboard breaks down into top-level summary scores, a small description,
 // graphs per feature, and a table of currently tracked tests.
-class InteropDashboard extends LitWPTFlags(LitElement) {
+class InteropDashboard extends WPTFlags(LitElement) {
   static styles = css`
         :host {
           display: block;
@@ -661,8 +661,7 @@ class InteropDashboard extends LitWPTFlags(LitElement) {
 
   connectedCallback() {
     super.connectedCallback();
-    // Load the dashboard the first time it's connected, as Polymer's ready()
-    // did.
+    // Load the dashboard the first time it's connected.
     if (!this.#loadStarted) {
       this.#loadStarted = true;
       this.load();

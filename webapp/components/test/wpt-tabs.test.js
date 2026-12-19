@@ -96,7 +96,7 @@ suite('<wpt-tabs>', () => {
     assert.deepEqual(values, [1]);
   });
 
-  test('selected-changed does not bubble, like Polymer notifications', async() => {
+  test('selected-changed does not bubble', async() => {
     const el = await threeTabs(0);
     let bubbled = false;
     el.parentNode.addEventListener('selected-changed', () => bubbled = true);
@@ -151,7 +151,7 @@ suite('<wpt-tabs>', () => {
     assert.closeTo(barTransform(el).scale, width / 100, 1e-6);
   });
 
-  test('takes selected before it is in the document, as Polymer templates set it', async() => {
+  test('takes selected before it is in the document', async() => {
     const el = document.createElement('wpt-tabs');
     el.innerHTML = '<wpt-tab>One</wpt-tab><wpt-tab>Two</wpt-tab>';
     el.selected = 1;
@@ -325,7 +325,7 @@ suite('<wpt-tabs>', () => {
     });
   });
 
-  test('looks like paper-tabs', async() => {
+  test('looks like Material Design tabs', async() => {
     const el = await threeTabs(0);
     const style = getComputedStyle(el);
     assert.equal(style.display, 'flex');

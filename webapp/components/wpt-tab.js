@@ -7,20 +7,19 @@
 import { LitElement, css, html } from 'lit';
 
 /**
- * `<wpt-tab>` is a tab in a `<wpt-tabs>`, which replaces `paper-tab` with the
- * same look:
+ * `<wpt-tab>` is a tab in a `<wpt-tabs>`, with the Material Design look:
  *
  *     <wpt-tabs .selected=${this.selectedTab} @selected-changed=${this.selectedTabChanged}>
  *       <wpt-tab>Pending runs</wpt-tab>
  *       <wpt-tab>Invalid runs</wpt-tab>
  *     </wpt-tabs>
  *
- * Like paper-tab, it has role="tab", its text is dimmed unless it is selected,
+ * It has role="tab", its text is dimmed unless it is selected,
  * and it is bold while it has the focus. Clicking it, or pressing Enter or
  * Space while it has focus, selects it (the `<wpt-tabs>` listens for the
  * click). The `<wpt-tabs>` sets `selected`, `aria-selected` and the tab index.
  *
- * Instead of paper-tab's ink ripple, the tab is shaded with the ripple's color
+ * Instead of a Material ink ripple, the tab is shaded with the ripple's color
  * while it is pressed, as much as a fully grown ripple.
  */
 class WptTab extends LitElement {
@@ -28,8 +27,7 @@ class WptTab extends LitElement {
     selected: { type: Boolean, reflect: true },
   };
 
-  // paper-tab's look, with the ink color that wpt.fyi gives it
-  // (--paper-tab-ink: var(--wpt-blue-300)).
+  // Material Design tab look, with var(--wpt-blue-300) as the ink color.
   static styles = css`
     :host {
       display: inline-flex;
@@ -67,7 +65,7 @@ class WptTab extends LitElement {
       opacity: 1;
       font-weight: 700;
     }
-    /* A fully grown paper-ripple: the ink color at 0.25 opacity over the whole
+    /* A fully grown ink ripple: the ink color at 0.25 opacity over the whole
        tab, built like the ripple so that it looks the same. */
     #ink {
       display: none;
@@ -125,7 +123,7 @@ class WptTab extends LitElement {
       return;
     }
     if (e.key === ' ') {
-      // Don't scroll the page; click when the key is released, like paper-tab.
+      // Don't scroll the page; click when the key is released.
       e.preventDefault();
       this._spaceDown = true;
     } else if (e.key === 'Enter') {

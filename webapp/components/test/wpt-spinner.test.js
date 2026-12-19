@@ -43,7 +43,7 @@ suite('<wpt-spinner>', () => {
     assert.deepEqual(animations(el), {});
   });
 
-  test('spins while active, like paper-spinner-lite', async() => {
+  test('spins while active', async() => {
     const el = await fixture(html`<wpt-spinner active></wpt-spinner>`);
     assert.isTrue(el.active);
     assert.isFalse(el.hasAttribute('aria-hidden'));
@@ -61,7 +61,7 @@ suite('<wpt-spinner>', () => {
     assert.equal(circle.borderTopLeftRadius, '50%');
   });
 
-  test('takes active as a property, as Polymer bindings set it', async() => {
+  test('takes active as a property and reflects it', async() => {
     const el = await fixture(html`<wpt-spinner></wpt-spinner>`);
     el.active = true;
     await el.updateComplete;

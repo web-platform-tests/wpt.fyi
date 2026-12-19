@@ -8,20 +8,19 @@ import { LitElement, css, html } from 'lit';
 import { ifDefined } from 'lit/directives/if-defined.js';
 
 /**
- * `<wpt-button>` is a button that replaces `paper-button` with the same look
- * and attributes:
+ * `<wpt-button>` is a button with the Material Design look:
  *
  *     <wpt-button raised onclick="...">Submit</wpt-button>
  *     <wpt-button disabled>Triage</wpt-button>
  *
  * It contains a native `<button>`, so it works with the keyboard and screen
  * readers, and focusing the element focuses that button. `raised` gives it a
- * shadow; `disabled` grays it out and stops clicks. Like paper-button, a raised
- * button's shadow grows while it is pressed or has keyboard focus, and the text
- * is bold while it has keyboard focus. Instead of paper-button's ink ripple, it
- * darkens while it is pressed.
+ * shadow; `disabled` grays it out and stops clicks. A raised button's shadow
+ * grows while it is pressed or has keyboard focus, and the text is bold while
+ * it has keyboard focus. Instead of an ink ripple, it darkens while it is
+ * pressed.
  *
- * Style it from outside like paper-button: margin, background, color,
+ * Style it from outside: margin, background, color,
  * border-radius, text-transform and so on apply to the element itself. An
  * `aria-pressed` attribute on the element is passed on to the button, for
  * toggle buttons.
@@ -37,7 +36,7 @@ class WptButton extends LitElement {
 
   static styles = css`
     :host {
-      /* The same look as paper-button. */
+      /* The Material Design button look. */
       display: inline-flex;
       align-items: center;
       justify-content: center;
@@ -87,11 +86,11 @@ class WptButton extends LitElement {
     }
     /* Keyboard focus and pressing are styled on the inner button, which fills
        the element: only the inner button matches :focus-visible, so focus from
-       the mouse doesn't change the look, as with paper-button. */
+       the mouse doesn't change the look. */
     button:focus-visible {
       font-weight: bold;
     }
-    /* paper-button's shadows: 2dp at rest, 6dp with keyboard focus, 8dp while
+    /* Material Design shadows: 2dp at rest, 6dp with keyboard focus, 8dp while
        pressed. */
     :host([raised]) button {
       box-shadow: var(--wpt-shadow-2dp, 0 2px 2px 0 rgba(0, 0, 0, 0.14),
@@ -108,12 +107,12 @@ class WptButton extends LitElement {
     :host([disabled]) button {
       box-shadow: none;
     }
-    /* The unset above removes the browser's focus ring; bring it back, as
-       paper-button shows it with keyboard focus. */
+    /* The unset above removes the browser's focus ring; bring it back for
+       keyboard focus. */
     button:focus-visible {
       outline: revert;
     }
-    /* Instead of paper-button's ink ripple, it darkens while pressed, about as
+    /* Instead of an ink ripple, it darkens while pressed, about as
        much as a fully grown ripple. */
     button::after {
       content: '';

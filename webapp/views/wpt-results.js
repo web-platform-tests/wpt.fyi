@@ -8,21 +8,21 @@ import { css, html, nothing } from 'lit';
 import { cache } from 'lit/directives/cache.js';
 import { guard } from 'lit/directives/guard.js';
 import '../components/info-banner.js';
-import { LitLoadingState } from '../components/loading-state.js';
+import { LoadingState } from '../components/loading-state.js';
 import '../components/path.js';
 import '../components/test-file-results.js';
 import '../components/test-results-history-timeline.js';
 import '../components/test-run.js';
-import { LitTestRunsUIBase } from '../components/test-runs.js';
+import { TestRunsUIBase } from '../components/test-runs.js';
 import '../components/test-search.js';
 import { WPTColors, wptColorsStyles } from '../components/wpt-colors.js';
-import { LitWPTFlags } from '../components/wpt-flags.js';
+import { WPTFlags } from '../components/wpt-flags.js';
 import '../components/wpt-permalinks.js';
 import '../components/wpt-metadata.js';
-import { LitAmendMetadataMixin } from '../components/wpt-amend-metadata.js';
+import { AmendMetadataMixin } from '../components/wpt-amend-metadata.js';
 import '../components/wpt-button.js';
 import '../components/wpt-toast.js';
-import { LitPathInfo } from '../components/path.js';
+import { PathInfo } from '../components/path.js';
 import { Pluralizer } from '../components/pluralize.js';
 import { isViewOnlyQuery } from '../components/query-state.js';
 import {
@@ -78,7 +78,7 @@ const NOTIFIED = [
   ['testPaths', 'test-paths-changed'],
 ];
 
-class WPTResults extends LitAmendMetadataMixin(Pluralizer(WPTColors(LitWPTFlags(LitPathInfo(LitLoadingState(LitTestRunsUIBase)))))) {
+class WPTResults extends AmendMetadataMixin(Pluralizer(WPTColors(WPTFlags(PathInfo(LoadingState(TestRunsUIBase)))))) {
   static styles = [
     wptColorsStyles,
     css`
@@ -90,10 +90,8 @@ class WPTResults extends LitAmendMetadataMixin(Pluralizer(WPTColors(LitWPTFlags(
         width: 100%;
         border-collapse: collapse;
       }
-      /* Every other row of results is grey, from the second one, as it was
-         when the rows were stamped by Polymer templates (which counted as
-         children of the table body: one between the row of sort buttons and
-         the first row of results, and one before the totals row). */
+      /* Every other row of results is grey, from the second one, and the
+         totals row when it is an even child of the table body. */
       tbody tr:nth-child(2n+1):not(.sort-col):not(.totals-row), tr.totals-row:nth-child(2n), tr.spec {
         background-color: var(--wpt-grey-200);
       }
@@ -243,10 +241,9 @@ class WPTResults extends LitAmendMetadataMixin(Pluralizer(WPTColors(LitWPTFlags(
     `,
   ];
 
-  // The parts that were shown by a Polymer dom-if keep their elements (with
-  // their state, e.g. the test file's "Show Details" toggle) while they're
-  // hidden, with cache(), as dom-if did; they get the new values when they're
-  // shown again.
+  // The conditional parts keep their elements (with their state, e.g. the
+  // test file's "Show Details" toggle) while they're hidden, with cache();
+  // they get the new values when they're shown again.
   render() {
     return html`
     <wpt-toast id="selected-toast" duration="0">
@@ -459,8 +456,7 @@ class WPTResults extends LitAmendMetadataMixin(Pluralizer(WPTColors(LitWPTFlags(
 
   // path, searchResults, subtestRowCount and testPaths fire -changed events
   // after each update (see NOTIFIED). path, searchResults, view and
-  // isTriageMode are observed as soon as they change, as Polymer observed
-  // them (see LitQueryBuilder).
+  // isTriageMode are observed as soon as they change (see QueryBuilder).
   // testPaths is computed from searchResults then; displayedTests, diffURL
   // and pathIsASubfolderOrFile are computed when they're read.
   static properties = {
@@ -485,7 +481,7 @@ class WPTResults extends LitAmendMetadataMixin(Pluralizer(WPTColors(LitWPTFlags(
     displayedTotals: { type: Array, attribute: 'displayed-totals' },
     metadataMap: { type: Object, attribute: 'metadata-map' },
     labelMap: { type: Object, attribute: 'label-map' },
-    // Users request to show a diff column with diff (see LitTestRunsUIQuery).
+    // Users request to show a diff column with diff (see TestRunsUIQuery).
     diffRun: { type: Object, attribute: 'diff-run' },
     showHistory: { type: Boolean, attribute: 'show-history' },
     subtestNames: { type: Array, attribute: 'subtest-names' },
@@ -1111,8 +1107,8 @@ class WPTResults extends LitAmendMetadataMixin(Pluralizer(WPTColors(LitWPTFlags(
     return getSortIcon(isSorted);
   }
 
-  // Polymer called handleTriageMode as soon as isTriageMode changed, from
-  // when the element was first rendered.
+  // Calls handleTriageMode as soon as isTriageMode changes, once the element
+  // has rendered (firstUpdated() handles the value set before then).
   _isTriageModeChanged(isTriageMode) {
     if (this.hasUpdated) {
       this.handleTriageMode(isTriageMode);

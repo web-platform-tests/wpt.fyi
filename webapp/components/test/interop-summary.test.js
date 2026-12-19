@@ -230,7 +230,6 @@ suite('<interop-summary>', () => {
 
     test('shows the browser names of the chosen scores when stable changes', async() => {
       const el = await createSummary('2023');
-      // (Polymer hid what it had shown before; Lit removes it.)
       const rendered = node => node.getClientRects().length > 0;
       const shown = () => [...el.shadowRoot.querySelectorAll('#browserSummaryRow figure')]
         .filter(rendered)

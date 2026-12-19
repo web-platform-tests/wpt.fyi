@@ -87,7 +87,7 @@ suite('<wpt-tab>', () => {
   });
 
   suite('look', () => {
-    test('looks like paper-tab', async() => {
+    test('looks like a Material Design tab', async() => {
       const el = await fixture(html`<wpt-tab>Go</wpt-tab>`);
       const style = getComputedStyle(el);
       assert.equal(style.display, 'inline-flex');

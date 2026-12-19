@@ -82,14 +82,13 @@ function makeRows() {
   ];
 }
 
-// Waits until the table (and its dom-repeat/dom-if templates, in Polymer)
-// has rendered.
+// Waits until the table has rendered.
 async function rendered(el) {
   await el.updateComplete;
   await aTimeout(0);
 }
 
-// Whether the element is rendered (not removed or hidden, e.g. by a dom-if).
+// Whether the element is rendered (not removed or hidden).
 function isShown(el) {
   return !!el && el.getClientRects().length > 0;
 }

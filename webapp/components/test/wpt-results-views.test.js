@@ -757,9 +757,8 @@ suite('<wpt-results> views', () => {
     });
   });
 
-  // How the results page behaved as a Polymer element, kept as a Lit element:
-  // what it gives the elements in it, what its parts keep while they're
-  // hidden, and what changes at once.
+  // What the results page gives the elements in it, what its parts keep while
+  // they're hidden, and what changes at once.
   suite('test file results', () => {
     function fileResults(el) {
       return el.shadowRoot.querySelector('test-file-results');
@@ -976,7 +975,7 @@ suite('<wpt-results> views', () => {
       el.diffRun = { revision: 'diff', browser_name: 'diff' };
       await nextFrame();
       const tr = row(el, '/dom/nodes/Node-cloneNode.html');
-      // (Polymer hid the cells' text for no diff run, rather than remove it.)
+      // (The diff cell is empty when the row has no diff.)
       assert.deepEqual([...tr.querySelectorAll('td.numbers')].map(td => td.innerText.replace(/\s+/g, ' ').trim()),
         ['3 / 4', '4 / 4', '2 / 4', '0 / 4', '']);
       assert.equal(tr.querySelectorAll('td.numbers')[4].className.trim(), 'numbers none');

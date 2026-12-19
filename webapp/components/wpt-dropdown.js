@@ -8,7 +8,7 @@ import { LitElement, css, html, nothing } from 'lit';
 import { classMap } from 'lit/directives/class-map.js';
 import './wpt-icon.js';
 
-// The fonts of paper-styles/typography.js that paper-dropdown-menu uses.
+// The Material Design type styles that the dropdown uses.
 const subhead = css`
   font-family: 'Roboto', 'Noto', sans-serif;
   -webkit-font-smoothing: antialiased;
@@ -37,8 +37,8 @@ const caption = css`
  *       Chrome
  *     </wpt-dropdown-item>
  *
- * It looks like `paper-item`, or like `paper-icon-item` when it has an icon:
- * a row at least 48px high, with the icon in a 56px column. The chosen item is
+ * It looks like a Material Design list item: a row at least 48px high, with
+ * the icon, if it has one, in a 56px column. The chosen item is
  * bold, and the focused one is shaded.
  */
 class WptDropdownItem extends LitElement {
@@ -48,7 +48,7 @@ class WptDropdownItem extends LitElement {
     _hasIcon: { state: true },
   };
 
-  // paper-item's and paper-icon-item's styles.
+  // Material Design list item styles, with and without an icon.
   static styles = css`
     :host {
       display: flex;
@@ -133,9 +133,8 @@ window.customElements.define('wpt-dropdown-item', WptDropdownItem);
 
 /**
  * `<wpt-dropdown>` lets the user pick one of its `<wpt-dropdown-item>`s, like
- * a `<select>` whose options can have icons. It replaces `paper-dropdown-menu`
- * with a `paper-listbox` of `paper-item`s or `paper-icon-item`s, with the same
- * look:
+ * a `<select>` whose options can have icons, with the Material Design
+ * dropdown menu look:
  *
  *     <wpt-dropdown label="Browser" .value=${this.browser} @change=${this.browserChanged}>
  *       <wpt-dropdown-item value="chrome">...</wpt-dropdown-item>
@@ -146,11 +145,11 @@ window.customElements.define('wpt-dropdown-item', WptDropdownItem);
  * `change`. After each update in which `value` changed, it fires
  * `value-changed` with `detail: {value}`.
  *
- * Closed, it looks like paper-dropdown-menu's read-only text field: the label
+ * Closed, it looks like a read-only Material Design text field: the label
  * floats above the chosen item's text, with an arrow at the end, and the
  * underline is blue while it has focus. It is a button, which opens a popover
- * list over the field, like paper-dropdown-menu's: its top 8px below the
- * field's top, its right edge at the field's right edge. The list moves with
+ * list over the field: its top 8px below the field's top, its right edge at
+ * the field's right edge. The list moves with
  * the field when the page scrolls or the window is resized.
  *
  * The list follows the WAI-ARIA listbox pattern: the arrow keys move between
@@ -170,9 +169,8 @@ class WptDropdown extends LitElement {
   // Focusing the element focuses the button.
   static shadowRootOptions = { ...LitElement.shadowRootOptions, delegatesFocus: true };
 
-  // paper-dropdown-menu's styles: those of its paper-input (with
-  // paper-input-container and iron-input), and of the paper-menu-button
-  // dropdown and paper-listbox for the list.
+  // Material Design dropdown menu styles: those of a text field for the
+  // closed dropdown, and of a menu for the list.
   static styles = css`
     :host {
       display: inline-block;
@@ -229,7 +227,7 @@ class WptDropdown extends LitElement {
       color: #3f51b5;
     }
     /* The read-only input that shows the chosen item's text, and its
-       wrapper. The input sizes the field like paper-dropdown-menu's. */
+       wrapper. The input sets the size of the field. */
     .input-element,
     input {
       position: relative;
@@ -317,11 +315,10 @@ class WptDropdown extends LitElement {
       cursor: pointer;
       outline: none;
     }
-    /* The popover is iron-dropdown, #wrapper its content wrapper, #content
-       paper-menu-button's dropdown content, with the same offsets, and #items
-       the paper-listbox in it. The same boxes give the list the same
-       compositing layer as paper-dropdown-menu's, so that the browser logos
-       and source icons in it are drawn exactly the same. */
+    /* #listbox is the popover, #wrapper and #content hold the list with the
+       menu's offsets, and #items is the list itself. Keep these boxes: they
+       give the list its own compositing layer, which affects how the browser
+       logos and source icons in it are drawn. */
     #listbox {
       position: fixed;
       inset: auto;
@@ -332,8 +329,8 @@ class WptDropdown extends LitElement {
       overflow: visible;
       outline: none;
     }
-    /* Without a backdrop, the list gets its own layer, as iron-dropdown did,
-       rather than being drawn in the backdrop's full-window one. */
+    /* Without a backdrop, the list gets its own layer rather than being
+       drawn in the backdrop's full-window one. */
     #listbox::backdrop {
       display: none;
     }
@@ -413,7 +410,7 @@ class WptDropdown extends LitElement {
       'focused': this._focused,
     };
     // The field comes last, with nothing after it, so that the element's
-    // baseline is that of the field's text, as with paper-dropdown-menu.
+    // baseline is that of the field's text.
     return html`
       <button id="button" type="button" aria-haspopup="listbox" aria-expanded=${this.opened ? 'true' : 'false'}
               aria-labelledby="label-text value-text" @click=${this._onButtonClick} @keydown=${this._onButtonKeyDown}
@@ -428,7 +425,7 @@ class WptDropdown extends LitElement {
       <div class="container" aria-hidden="true">
         <div class="floated-label-placeholder">&nbsp;</div>
         <div class="input-wrapper">
-          <!-- paper-input's empty prefix: as the first flex item, it sets the
+          <!-- An empty prefix: as the first flex item, it sets the
                baseline of the field, and of this element, in the middle. -->
           <span class="prefix"></span>
           <div class=${classMap(content)}>
@@ -553,7 +550,7 @@ class WptDropdown extends LitElement {
     let next = null;
     switch (e.key) {
     case 'ArrowDown':
-      // Like paper-listbox, wrap around at the ends.
+      // Wrap around at the ends.
       next = items[(current + 1) % count];
       break;
     case 'ArrowUp':
@@ -586,8 +583,8 @@ class WptDropdown extends LitElement {
     }
   }
 
-  // Like paper-listbox: finds the first item whose text starts with what the
-  // user has typed, adding keys typed less than a second apart.
+  // Finds the first item whose text starts with what the user has typed,
+  // adding keys typed less than a second apart.
   _findTyped(key, items) {
     const now = Date.now();
     this._typed = (now - this._typedAt < 1000 ? this._typed : '') + key.toLocaleLowerCase();
@@ -614,11 +611,10 @@ class WptDropdown extends LitElement {
     window.removeEventListener('resize', this._reposition);
   }
 
-  // Places the list like paper-dropdown-menu's: its top 8px below the top of
-  // the field, below the floating label, and its right edge at the field's
-  // right edge. Like iron-fit-behavior, it narrows the list rather than move
-  // it past the window's left edge, and limits its height so that it ends at
-  // the bottom of the window (window.innerHeight, as iron-fit-behavior uses).
+  // Places the list with its top 8px below the top of the field, below the
+  // floating label, and its right edge at the field's right edge. It narrows
+  // the list rather than move it past the window's left edge, and limits its
+  // height so that it ends at the bottom of the window (window.innerHeight).
   _position() {
     const listbox = this._listbox;
     if (!listbox.matches(':popover-open')) {

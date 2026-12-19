@@ -213,7 +213,7 @@ suite('<wpt-runs>', () => {
         window.scrollTo(0, end());
         if (window.pageYOffset < end()) {
           // Firefox can stop a fraction of a pixel short of the end here, which
-          // a threshold of 0 never reaches (iron-scroll-threshold neither).
+          // a threshold of 0 never reaches.
           // Let the check that the scroll scheduled run first.
           await new Promise(resolve => setTimeout(resolve, 300));
           this.skip();

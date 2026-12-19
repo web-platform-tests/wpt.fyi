@@ -8,7 +8,7 @@ import { assert, fixture, html } from '@open-wc/testing';
 import sinon from 'sinon';
 import { WptIcon } from '../wpt-icon.js';
 
-// Every icon that wpt.fyi uses with iron-icon or paper-icon-button, and the
+// Every icon that wpt.fyi uses with wpt-icon or wpt-icon-button, and the
 // arrow that wpt-dropdown draws.
 const USED_ICONS = [
   'add', 'arrow-drop-down', 'bug-report', 'compare', 'delete', 'done', 'error',
@@ -40,7 +40,7 @@ suite('<wpt-icon>', () => {
     assert.equal(paths.size, USED_ICONS.length, 'each icon is different');
   });
 
-  test('accepts iron-icon names with an icon set prefix', async() => {
+  test('accepts names with an icon set prefix, like icons:menu', async() => {
     const prefixed = await fixture(html`<wpt-icon icon="icons:menu"></wpt-icon>`);
     const plain = await fixture(html`<wpt-icon icon="menu"></wpt-icon>`);
     assert.equal(pathOf(prefixed), pathOf(plain));
@@ -80,7 +80,7 @@ suite('<wpt-icon>', () => {
     }
   });
 
-  test('is 24px square by default, like iron-icon', async() => {
+  test('is 24px square by default', async() => {
     const el = await fixture(html`<wpt-icon icon="add"></wpt-icon>`);
     const box = el.getBoundingClientRect();
     assert.equal(box.width, 24);

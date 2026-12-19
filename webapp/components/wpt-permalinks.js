@@ -15,7 +15,7 @@ import './wpt-checkbox.js';
 import './wpt-dialog.js';
 
 // The permalinks only turn the query params they're given into URLs. They
-// don't use the LitQueryBuilder mixin, whose round trip through the query
+// don't use the QueryBuilder mixin, whose round trip through the query
 // string would replace those params with their string forms (true becomes '').
 class Permalinks extends LitElement {
   static get is() {

@@ -3,11 +3,11 @@ import { cache } from 'lit/directives/cache.js';
 import { guard } from 'lit/directives/guard.js';
 import '../components/info-banner.js';
 import { LocationController } from '../components/location.js';
-import { LitPathInfo } from '../components/path.js';
+import { PathInfo } from '../components/path.js';
 import '../components/test-runs-query-builder.js';
-import { LitTestRunsUIBase } from '../components/test-runs.js';
+import { TestRunsUIBase } from '../components/test-runs.js';
 import '../components/test-search.js';
-import { LitWPTFlags } from '../components/wpt-flags.js';
+import { WPTFlags } from '../components/wpt-flags.js';
 import '../components/wpt-header.js';
 import '../components/wpt-spinner.js';
 import '../components/wpt-permalinks.js';
@@ -27,7 +27,7 @@ const DEFAULT_QUERY_PARAMS = Object.freeze({
   aligned: true,
 });
 
-class WPTApp extends LitPathInfo(LitWPTFlags(LitTestRunsUIBase)) {
+class WPTApp extends PathInfo(WPTFlags(TestRunsUIBase)) {
   static get is() {
     return 'wpt-app';
   }
@@ -87,8 +87,7 @@ class WPTApp extends LitPathInfo(LitWPTFlags(LitTestRunsUIBase)) {
     const query = this.query ?? '';
     const path = this.path ?? '';
     // Keep <wpt-bsf> (which fetches in its constructor) and <wpt-permalinks>
-    // (which holds dialog options) alive while hidden with cache(), as
-    // Polymer's dom-if did.
+    // (which holds dialog options) alive while hidden with cache().
     return html`
       <wpt-header .path=${this.encodedPath ?? ''}
                   .query=${query}
@@ -159,8 +158,8 @@ class WPTApp extends LitPathInfo(LitWPTFlags(LitTestRunsUIBase)) {
         <test-runs-query-builder .queryParams=${guard([this.queryParams], () => this.queryParams)} .onSubmit=${this.submitQuery}></test-runs-query-builder>
       </wpt-collapse>
 
-      <!-- <wpt-results>.isLoading is read-only and not notified (see LitLoadingState),
-           so resultsLoading intentionally stays unset, matching the Polymer version. -->
+      <!-- <wpt-results>.isLoading is read-only and not notified (see LoadingState),
+           so resultsLoading intentionally stays unset. -->
       <div class="pages" role="main">
         <wpt-results name="results"
                      ?visible=${this.isShownPage(this.shownPage, 'results')}
@@ -310,7 +309,7 @@ class WPTApp extends LitPathInfo(LitWPTFlags(LitTestRunsUIBase)) {
       this.#initialized = true;
       this.isBSFCollapsed = this.computeIsBSFCollapsed();
       // The initial query comes from server-rendered attributes, not the URL
-      // (Polymer observed app-location.__query only on later changes).
+      // (only later changes of the URL's query are applied).
       this.#lastQuery = this.location.query;
     }
     this._syncLocation();
@@ -446,7 +445,7 @@ class WPTApp extends LitPathInfo(LitWPTFlags(LitTestRunsUIBase)) {
     }
     e.preventDefault();
     // With LocationController, clearing location.search becomes a same-document
-    // navigation to an empty query, which LitQueryBuilder's _queryChanged ignores.
+    // navigation to an empty query, which QueryBuilder's _queryChanged ignores.
     // Apply the server's default query directly instead (also works without
     // the Navigation API), and clear any uncommitted <test-search> input too.
     this.structuredSearch = null;

@@ -1,15 +1,15 @@
 import { assert, expect, fixtureSync, html, waitUntil } from '@open-wc/testing';
 import sinon from 'sinon';
-import { LitWPTFlags, WPTEnvironmentFlagsEditor, WPTFlagsEditor } from '../wpt-flags.js';
+import { WPTFlags, WPTEnvironmentFlagsEditor, WPTFlagsEditor } from '../wpt-flags.js';
 import { LitElement } from 'lit';
 
 suite('wpt-flags', () => {
-  suite('LitWPTFlags', () => {
+  suite('WPTFlags', () => {
     let flags;
 
     setup(() => {
       if (!window.customElements.get('wpt-flags')) {
-        class ConcreteClass extends LitWPTFlags(LitElement) {}
+        class ConcreteClass extends WPTFlags(LitElement) {}
         window.customElements.define('wpt-flags', ConcreteClass);
       }
       flags = document.createElement('wpt-flags');
@@ -89,7 +89,7 @@ suite('wpt-flags', () => {
   });
 
   suite('look', () => {
-    // Each option is a row with paper-item's look, but not a focusable list
+    // Each option is a row with a list item's look, but not a focusable list
     // option: the checkbox in it is what takes focus.
     function assertRowLook(row, name) {
       const style = getComputedStyle(row);
@@ -117,18 +117,18 @@ suite('wpt-flags', () => {
   });
 });
 
-// LitWPTFlags on Lit elements. Each test defines its own element, because the
+// WPTFlags on Lit elements. Each test defines its own element, because the
 // flags are read when the element is defined. Each element shows the two
 // client-side flags in its shadow DOM.
 let hostCount = 0;
-const makeClass = () => class extends LitWPTFlags(LitElement) {
+const makeClass = () => class extends WPTFlags(LitElement) {
   static properties = { name: { type: String } };
   render() {
     return html`<span id="out">${this.colorHomepage} ${this.showMobileScoresView}</span><span id="name">${this.name}</span>`;
   }
 };
 
-suite('LitWPTFlags (Lit host)', () => {
+suite('WPTFlags', () => {
   function define(Class = makeClass()) {
     const tag = `flags-host-${++hostCount}`;
     window.customElements.define(tag, Class);

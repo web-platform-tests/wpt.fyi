@@ -45,7 +45,7 @@ suite('<wpt-checkbox>', () => {
       assert.equal(el.getAttribute('aria-checked'), 'true');
     });
 
-    test('reflects checked and disabled set as properties, as Polymer bindings set them', async() => {
+    test('reflects checked and disabled set as properties', async() => {
       const el = await fixture(html`<wpt-checkbox>Go</wpt-checkbox>`);
       el.checked = true;
       el.disabled = true;
@@ -123,7 +123,7 @@ suite('<wpt-checkbox>', () => {
       assert.deepEqual(events, [['checked-changed', true], ['checked-changed', false]]);
     });
 
-    test('checked-changed does not bubble, like Polymer notifications', async() => {
+    test('checked-changed does not bubble', async() => {
       const el = await fixture(html`<div><wpt-checkbox>Go</wpt-checkbox></div>`);
       let bubbled = false;
       el.addEventListener('checked-changed', () => bubbled = true);
@@ -247,7 +247,7 @@ suite('<wpt-checkbox>', () => {
   });
 
   suite('look', () => {
-    test('looks like paper-checkbox', async() => {
+    test('has the Material Design checkbox look', async() => {
       const el = await fixture(html`<div style="font-size: 16px"><wpt-checkbox>Go</wpt-checkbox></div>`);
       const box = el.querySelector('wpt-checkbox');
       const style = getComputedStyle(box);
@@ -280,7 +280,7 @@ suite('<wpt-checkbox>', () => {
       const checkmark = getComputedStyle(part(el, 'checkmark'));
       assert.equal(checkmark.display, 'block');
       assert.equal(checkmark.borderRightColor, 'rgb(255, 255, 255)');
-      // The focus circle stays gray, like paper-checkbox's.
+      // The focus circle stays gray.
       assert.equal(getComputedStyle(part(el, 'ink')).color, 'rgb(33, 33, 33)');
     });
 
