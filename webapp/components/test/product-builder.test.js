@@ -6,18 +6,15 @@ import { AllProducts, Channels, Sources } from '../product-info.js';
 // The Version field and its native input, which suggests versions from a
 // datalist.
 function versionField(el) {
-  return el.shadowRoot.querySelector('wpt-input')
-    || el.shadowRoot.querySelector('paper-input-container');
+  return el.shadowRoot.querySelector('wpt-input');
 }
 
 function versionInput(el) {
-  const field = el.shadowRoot.querySelector('wpt-input');
-  return field ? field.shadowRoot.querySelector('input') : el.shadowRoot.querySelector('input[list]');
+  return versionField(el).shadowRoot.querySelector('input');
 }
 
 function versionLabel(el) {
-  const field = el.shadowRoot.querySelector('wpt-input');
-  return field ? field.shadowRoot.querySelector('label') : el.shadowRoot.querySelector('label[slot="label"]');
+  return versionField(el).shadowRoot.querySelector('label');
 }
 
 function suggestions(el) {

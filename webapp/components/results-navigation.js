@@ -17,10 +17,8 @@ import { paramsToQuery, queryToParams } from './query-state.js';
  * mixins built on this one) have their effects at once, in this order:
  * - when a property changes, `_computedQueryParams` is computed again if the
  *   property is an argument of the computing expression (in-place changes
- *   aren't followed); then
- *   the `observer` method of each changed property runs, with the new and
- *   old values; then each changed property marked `notify` fires
- *   `<property-name>-changed` (detail: {value});
+ *   aren't followed); then the `observer` method of each changed property
+ *   runs, with the new and old values;
  * - an observer that sets a property runs that property's effects at once;
  * - setProperties() sets several properties, then runs their effects once;
  * - until the element is first connected, the effects wait; then they run
@@ -31,16 +29,16 @@ import { paramsToQuery, queryToParams } from './query-state.js';
 const QueryBuilder = (superClass, opts_queryParamsComputer) => {
   const computer = parseComputer(opts_queryParamsComputer || 'parseQuery(query)');
 
-  return class extends QueryBuilderMethods(superClass) {
+  return class extends superClass {
     static properties = {
       query: {
         type: String,
-        sync: { notify: true, observer: '_queryChanged' },
+        sync: { observer: '_queryChanged' },
       },
       queryParams: {
         type: Object,
         attribute: 'query-params',
-        sync: { notify: true, observer: 'queryParamsChanged' },
+        sync: { observer: 'queryParamsChanged' },
       },
     };
 
@@ -122,73 +120,63 @@ const QueryBuilder = (superClass, opts_queryParamsComputer) => {
           changed.set('_computedQueryParams', old);
         }
       }
-      const notify = [];
       for (const [name, old] of changed) {
         const sync = this.constructor.getPropertyOptions(name).sync || {};
         const observer = name === '_computedQueryParams' ? 'computedQueryChanged' : sync.observer;
-        if (sync.notify) {
-          notify.push(name);
-        }
         if (observer) {
           this[observer](this[name], old);
         }
       }
-      for (const name of notify) {
-        const type = `${name.replace(/[A-Z]/g, c => `-${c.toLowerCase()}`)}-changed`;
-        this.dispatchEvent(new CustomEvent(type, { detail: { value: this[name] } }));
-      }
     }
-  };
-};
 
-const QueryBuilderMethods = (superClass) => class extends superClass {
-  computedQueryChanged(computedQueryParams) {
-    if (!computedQueryParams) {
-      return;
-    }
-    this.queryParams = computedQueryParams;
-  }
-
-  queryParamsChanged(queryParams, queryParamsBefore) {
-    if (this._dontReact) {
-      return;
-    }
-    const query = this.computeQuery(queryParams);
-    if (queryParamsBefore) {
-      const queryBefore = this.computeQuery(queryParamsBefore);
-      if (query === queryBefore) {
+    computedQueryChanged(computedQueryParams) {
+      if (!computedQueryParams) {
         return;
       }
+      this.queryParams = computedQueryParams;
     }
-    this.query = query;
-  }
 
-  computeQuery(params) {
-    return paramsToQuery(params);
-  }
-
-  _queryChanged(query, queryBefore) {
-    if (!query || this._dontReact) {
-      return;
+    queryParamsChanged(queryParams, queryParamsBefore) {
+      if (this._dontReact) {
+        return;
+      }
+      const query = this.computeQuery(queryParams);
+      if (queryParamsBefore) {
+        const queryBefore = this.computeQuery(queryParamsBefore);
+        if (query === queryBefore) {
+          return;
+        }
+      }
+      this.query = query;
     }
-    this.queryChanged(query, queryBefore);
-  }
 
-  queryChanged(query) {
-    if (this._dontReact) {
-      return;
+    computeQuery(params) {
+      return paramsToQuery(params);
     }
-    this._dontReact = true;
-    try {
-      this.queryParams = this.parseQuery(query);
-    } finally {
-      this._dontReact = false;
-    }
-  }
 
-  parseQuery(query) {
-    return queryToParams(query);
-  }
+    _queryChanged(query, queryBefore) {
+      if (!query || this._dontReact) {
+        return;
+      }
+      this.queryChanged(query, queryBefore);
+    }
+
+    queryChanged(query) {
+      if (this._dontReact) {
+        return;
+      }
+      this._dontReact = true;
+      try {
+        this.queryParams = this.parseQuery(query);
+      } finally {
+        this._dontReact = false;
+      }
+    }
+
+    parseQuery(query) {
+      return queryToParams(query);
+    }
+  };
 };
 
 // A property changes unless it's set to the same value (NaN doesn't change

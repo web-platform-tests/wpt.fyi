@@ -35,20 +35,20 @@ const dateAttribute = {
  * getters. Change productSpecs, products, labels, shas and runIds by setting a
  * new array: in-place changes aren't followed.
  */
-const TestRunsQuery = (superClass, opt_queryCompute) => class extends TestRunsQueryMethods(QueryBuilder(
+const TestRunsQuery = (superClass, opt_queryCompute) => class extends QueryBuilder(
   ProductInfo(superClass),
-  opt_queryCompute || testRunsQueryComputer)) {
+  opt_queryCompute || testRunsQueryComputer) {
 
   static properties = {
     /* Parsed product objects, computed from the spec strings */
     products: {
       type: Array,
-      sync: { notify: true, observer: '_productsObserver' },
+      sync: { observer: '_productsObserver' },
     },
     productSpecs: {
       type: Array,
       attribute: 'product-specs',
-      sync: { notify: true, observer: '_productSpecsObserver' },
+      sync: { observer: '_productSpecsObserver' },
     },
     labels: { type: Array, sync: true },
     maxCount: { type: Number, attribute: 'max-count', sync: true },
@@ -58,10 +58,7 @@ const TestRunsQuery = (superClass, opt_queryCompute) => class extends TestRunsQu
     master: { type: Boolean, sync: true },
     from: { converter: dateAttribute, sync: true },
     to: { converter: dateAttribute, sync: true },
-    view: {
-      type: String,
-      sync: { notify: true },
-    },
+    view: { type: String, sync: true },
     canViewInteropScores: { type: Boolean, attribute: 'can-view-interop-scores', sync: true },
   };
 
@@ -110,9 +107,7 @@ const TestRunsQuery = (superClass, opt_queryCompute) => class extends TestRunsQu
     return this.computeResultsRangeMessage(
       this.shas, this.productSpecs, this.from, this.to, this.maxCount, this.labels, this.master, this.runIds);
   }
-};
 
-const TestRunsQueryMethods = (superClass) => class extends superClass {
   queryChanged(query, queryBefore) {
     if (!query || query === queryBefore || this._dontReact) {
       return;
@@ -219,24 +214,15 @@ const testRunsUIQueryComputer =
  * TestRunsUIQuery is TestRunsQuery with the state of the results pages'
  * query too: search, diff, diffFilter, pr and runIds.
  */
-const TestRunsUIQuery = (superClass, opt_queryCompute) => class extends TestRunsUIQueryMethods(TestRunsQuery(
+const TestRunsUIQuery = (superClass, opt_queryCompute) => class extends TestRunsQuery(
   superClass,
-  opt_queryCompute || testRunsUIQueryComputer)) {
+  opt_queryCompute || testRunsUIQueryComputer) {
 
   static properties = {
-    search: {
-      type: String,
-      sync: { notify: true },
-    },
-    diff: {
-      type: Boolean,
-      sync: { notify: true },
-    },
+    search: { type: String, sync: true },
+    diff: { type: Boolean, sync: true },
     diffFilter: { type: String, attribute: 'diff-filter', sync: true },
-    pr: {
-      type: Number,
-      sync: { notify: true },
-    },
+    pr: { type: Number, sync: true },
     // Specific runs, listed by their IDs.
     runIds: { type: Array, attribute: 'run-ids', sync: true },
   };
@@ -247,9 +233,7 @@ const TestRunsUIQuery = (superClass, opt_queryCompute) => class extends TestRuns
     this.diff = false;
     this.diffFilter = 'ADC'; // Added, Deleted, Changed
   }
-};
 
-const TestRunsUIQueryMethods = (superClass) => class extends superClass {
   computeTestRunUIQueryParams(shas, aligned, master, labels, productSpecs, to, from, maxCount, offset, diff, search, pr, view, runIds) {
     // diff and runIds are read from the properties as well as the arguments,
     // as this method always has. QueryBuilder passes the current property

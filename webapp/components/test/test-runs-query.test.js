@@ -335,34 +335,51 @@ suite('TestRunsQuery query state', () => {
       assert.deepEqual(el.queryParams.product, ['chrome', 'firefox']);
     });
 
-    test('notifies when the query changes', async() => {
+    test('updates and observes the query when properties change', async() => {
       const el = await createQuery();
       const changes = [];
-      el.addEventListener('query-changed', e => changes.push(e.detail.value));
+      const onQueryChanged = el._queryChanged.bind(el);
+      el._queryChanged = (query, before) => {
+        changes.push(query);
+        return onQueryChanged(query, before);
+      };
       el.labels = ['foo'];
       el.maxCount = 2;
       assert.deepEqual(changes, ['label=foo', 'label=foo&max-count=2']);
+      assert.equal(el.query, 'label=foo&max-count=2');
     });
 
     test('changes the query once for a batch of changes', async() => {
       const el = await createQuery();
       const changes = [];
-      el.addEventListener('query-changed', e => changes.push(e.detail.value));
+      const onQueryChanged = el._queryChanged.bind(el);
+      el._queryChanged = (query, before) => {
+        changes.push(query);
+        return onQueryChanged(query, before);
+      };
       el.updateQueryParams({ product: ['chrome'], aligned: true, label: ['dev'] });
       assert.deepEqual(changes, ['label=dev&product=chrome&aligned']);
+      assert.equal(el.query, 'label=dev&product=chrome&aligned');
     });
 
-    test('notifies changes to the products, the product specs and the view', async() => {
+    test('observes changes to products and product specs, and updates the view', async() => {
       const el = await createQuery();
-      const changes = [];
-      for (const name of ['products', 'product-specs', 'view']) {
-        el.addEventListener(`${name}-changed`, e => changes.push([name, e.detail.value]));
+      const observed = [];
+      for (const [name, method] of [['products', '_productsObserver'], ['productSpecs', '_productSpecsObserver']]) {
+        const orig = el[method].bind(el);
+        el[method] = (value, before) => {
+          observed.push([name, value]);
+          return orig(value, before);
+        };
       }
       el.productSpecs = ['chrome'];
       el.view = 'subtest';
-      assert.deepInclude(changes, ['product-specs', ['chrome']]);
-      assert.include(changes.filter(([name]) => name === 'products').map(([, products]) => products), el.products);
-      assert.deepInclude(changes, ['view', 'subtest']);
+      assert.deepEqual(el.productSpecs, ['chrome']);
+      assert.deepEqual(browserNames(el), ['chrome']);
+      assert.equal(el.view, 'subtest');
+      assert.equal(el.query, 'product=chrome&view=subtest');
+      assert.deepInclude(observed, ['productSpecs', ['chrome']]);
+      assert.include(observed.filter(([name]) => name === 'products').map(([, products]) => products), el.products);
     });
   });
 
@@ -669,16 +686,19 @@ suite('TestRunsUIQuery query state', () => {
     assert.equal(el.query, 'diff&filter=AD&q=a%20b&pr=12&run_id=5&run_id=6');
   });
 
-  test('notifies changes to the search, the diff and the PR', async() => {
+  test('applies search, diff and PR in one batch, reading PR back as a string', async() => {
     const el = await createUIQuery();
-    const changes = [];
-    for (const name of ['search', 'diff', 'pr']) {
-      el.addEventListener(`${name}-changed`, e => changes.push([name, e.detail.value]));
-    }
+    const queries = [];
+    const onQueryChanged = el._queryChanged.bind(el);
+    el._queryChanged = (query, before) => {
+      queries.push(query);
+      return onQueryChanged(query, before);
+    };
     el.setProperties({ search: 'foo', diff: true, pr: 5 });
-    // The PR is read back from the query as a string, before the events
-    // of the batch are fired.
-    assert.sameDeepMembers(changes, [['search', 'foo'], ['diff', true], ['pr', '5'], ['pr', '5']]);
+    assert.equal(el.search, 'foo');
+    assert.isTrue(el.diff);
+    // The PR is read back from the query as a string during the batch.
     assert.strictEqual(el.pr, '5');
+    assert.deepEqual(queries, ['diff&filter=ADC&q=foo&pr=5']);
   });
 });

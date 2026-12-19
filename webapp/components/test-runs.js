@@ -13,17 +13,14 @@ import { productFromRun } from './product-info.js';
  * between multi-item (wpt-results) and single-test (test-file-results) views.
  */
 const TestRunsQueryLoader = (superClass) =>
-  class extends TestRunsQueryLoaderMethods(superClass) {
+  class extends superClass {
     static properties = {
       // Fetched + parsed JSON blobs for the runs
       testRuns: { type: Array, attribute: 'test-runs' },
       nextPageToken: { type: String, attribute: 'next-page-token' },
       displayedProducts: { type: Array, attribute: 'displayed-products' },
     };
-  };
 
-const TestRunsQueryLoaderMethods = (superClass) =>
-  class extends superClass {
     _fireTestRunsLoadEvent() {
       // Dispatch testrunsload event. Components that consume the event:
       // - wpt-permalinks

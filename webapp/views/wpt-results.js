@@ -495,7 +495,7 @@ class WPTResults extends AmendMetadataMixin(Pluralizer(WPTColors(WPTFlags(PathIn
     triageNotifier: { type: Boolean, attribute: 'triage-notifier' },
     view: {
       type: String,
-      sync: { notify: true, observer: 'changeView' },
+      sync: { observer: 'changeView' },
     },
     isTriageMode: {
       type: Boolean,

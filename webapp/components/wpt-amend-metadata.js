@@ -16,9 +16,45 @@ import './wpt-button.js';
 import './wpt-dialog.js';
 
 /**
- * The triage selection logic of AmendMetadataMixin.
+ * AmendMetadataMixin keeps track of the test results that the user selects
+ * to triage, for Lit elements that show results.
  */
-const AmendMetadataMixinMethods = (superClass) => class extends superClass {
+const AmendMetadataMixin = (superClass) => class extends superClass {
+  static properties = {
+    path: {
+      type: String,
+    },
+    selectedMetadata: {
+      type: Array,
+      attribute: 'selected-metadata',
+    },
+    selectedCells: {
+      type: Array,
+      attribute: 'selected-cells',
+    },
+    isTriageMode: {
+      type: Boolean,
+      attribute: 'is-triage-mode',
+    },
+  };
+
+  constructor() {
+    super();
+    this.selectedMetadata = [];
+    this.selectedCells = [];
+  }
+
+  get hasSelections() {
+    return this.selectedMetadata === undefined ? undefined : this.computeHasSelections(this.selectedMetadata);
+  }
+
+  willUpdate(changed) {
+    super.willUpdate(changed);
+    if (changed.has('path') && (this.path !== undefined || changed.get('path') !== undefined)) {
+      this.pathChanged();
+    }
+  }
+
   pathChanged() {
     this.selectedMetadata = [];
   }
@@ -93,47 +129,6 @@ const AmendMetadataMixinMethods = (superClass) => class extends superClass {
       return arrayLen + ' ' + this.pluralize('test', arrayLen) + ' selected';
     } else {
       return 'Select some cells to triage';
-    }
-  }
-};
-
-/**
- * AmendMetadataMixin keeps track of the test results that the user selects
- * to triage, for Lit elements that show results.
- */
-const AmendMetadataMixin = (superClass) => class extends AmendMetadataMixinMethods(superClass) {
-  static properties = {
-    path: {
-      type: String,
-    },
-    selectedMetadata: {
-      type: Array,
-      attribute: 'selected-metadata',
-    },
-    selectedCells: {
-      type: Array,
-      attribute: 'selected-cells',
-    },
-    isTriageMode: {
-      type: Boolean,
-      attribute: 'is-triage-mode',
-    },
-  };
-
-  constructor() {
-    super();
-    this.selectedMetadata = [];
-    this.selectedCells = [];
-  }
-
-  get hasSelections() {
-    return this.selectedMetadata === undefined ? undefined : this.computeHasSelections(this.selectedMetadata);
-  }
-
-  willUpdate(changed) {
-    super.willUpdate(changed);
-    if (changed.has('path') && (this.path !== undefined || changed.get('path') !== undefined)) {
-      this.pathChanged();
     }
   }
 };
@@ -453,7 +448,7 @@ class AmendMetadata extends LoadingState(PathInfo(ProductInfo(LitElement))) {
     this.fieldsFilled.numEmpty = this.displayedMetadata.length;
   }
 
-  handleFieldInput(event, index = event.model?.__data?.index) {
+  handleFieldInput(event, index) {
     // Detect which input was filled.
     const isLabel = event.target.label === 'Label';
 

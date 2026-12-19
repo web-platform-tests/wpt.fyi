@@ -92,11 +92,7 @@ suite('ReftestAnalyzer with screenshots', () => {
   const text = selector => $(selector).textContent.replace(/\s+/g, ' ').trim();
   // Waits until a Lit element has no update pending.
   const updated = async(element = el) => {
-    if (element.updateComplete) {
-      while (!await element.updateComplete) { /* Another update is pending. */ }
-    } else {
-      await Promise.resolve();
-    }
+    while (!await element.updateComplete) { /* Another update is pending. */ }
   };
   const settle = async() => {
     await updated();
