@@ -7,14 +7,16 @@ import logging
 import os
 import posixpath
 import shutil
+import subprocess
 import sys
 import tempfile
 import time
 import traceback
 import zipfile
+from http import HTTPStatus
 from types import TracebackType
 from typing import Callable, List, Optional, Tuple, Type
-from urllib.parse import urlparse, urlsplit
+from urllib.parse import urlparse, urlsplit, urlunsplit
 
 import requests
 from google.cloud import datastore
@@ -29,6 +31,59 @@ import wptreport
 from wptscreenshot import WPTScreenshot
 
 _log = logging.getLogger(__name__)
+
+# HTTP status codes indicating the requested artifact is absent (missing or
+# gone). Required downloads failing with these are given fewer retries than
+# transient failures such as 5xx, timeouts, or rate limits.
+MISSING_HTTP_STATUSES = frozenset({HTTPStatus.NOT_FOUND, HTTPStatus.GONE})
+
+
+def sanitize_uri(uri: str) -> str:
+    """Strips credentials, query parameters, and fragments from a URI."""
+    parts = urlsplit(uri)
+    hostname = parts.hostname or ''
+    if ':' in hostname:
+        hostname = f'[{hostname}]'
+    try:
+        port = parts.port
+    except ValueError:
+        port = None
+    netloc = f'{hostname}:{port}' if port is not None else hostname
+    return urlunsplit((parts.scheme, netloc, parts.path, '', ''))
+
+
+class ArtifactDownloadError(Exception):
+    """An artifact could not be downloaded."""
+
+    def __init__(
+        self,
+        uri: str,
+        reason: str,
+        status_code: Optional[int] = None,
+    ) -> None:
+        self.uri = sanitize_uri(uri)
+        self.status_code = status_code
+        super().__init__(f'Failed to download {self.uri}: {reason}')
+
+    @property
+    def is_missing(self) -> bool:
+        """Whether the error indicates the artifact is absent (404/410)."""
+        return self.status_code in MISSING_HTTP_STATUSES
+
+
+class ArtifactNotFoundError(ArtifactDownloadError):
+    """An artifact does not exist (HTTP 404)."""
+
+    def __init__(self, uri: str, reason: str = 'HTTP 404') -> None:
+        super().__init__(uri, reason, status_code=HTTPStatus.NOT_FOUND)
+
+
+def _is_attempt_exhausted(
+    error: ArtifactDownloadError,
+    last_attempt: bool,
+    last_missing_attempt: bool,
+) -> bool:
+    return last_attempt or (error.is_missing and last_missing_attempt)
 
 
 class Processor(object):
@@ -163,43 +218,14 @@ class Processor(object):
         fd, path = self._make_temp_file(name, self.known_extension(gcs))
         os.close(fd)
         # gsutil will log itself.
-        gsutil.copy(gcs, path)
+        try:
+            gsutil.copy(gcs, path)
+        except subprocess.CalledProcessError as error:
+            reason = f'gsutil exited with status {error.returncode}'
+            raise ArtifactDownloadError(gcs, reason) from error
         return path
 
-    def _download_http(self, url: str) -> Optional[str]:
-        assert url.startswith('http://') or url.startswith('https://')
-        _log.debug('Downloading %s', url)
-        extra_headers = None
-        if urlsplit(url).hostname == self.GITHUB_API_HOSTNAME:
-            extra_headers = {
-                'Authorization': 'Bearer ' + self._github_token,
-                'X-GitHub-Api-Version': self.GITHUB_API_VERSION,
-            }
-        try:
-            r = requests.get(
-                url,
-                headers=extra_headers,
-                stream=True,
-                timeout=self.TIMEOUT_WAIT,
-            )
-            r.raise_for_status()
-        except requests.RequestException:
-            # Sleep 1 second and retry.
-            time.sleep(1)
-            try:
-                r = requests.get(
-                    url,
-                    headers=extra_headers,
-                    stream=True,
-                    timeout=self.TIMEOUT_WAIT,
-                )
-                r.raise_for_status()
-            except requests.Timeout:
-                _log.error("Timed out fetching: %s", url)
-                return None
-            except requests.HTTPError:
-                _log.error("Failed to fetch (%d): %s", r.status_code, url)
-                return None
+    def _write_http_response(self, url: str, r: requests.Response) -> str:
         disposition = r.headers.get('Content-Disposition', '')
         filename = posixpath.basename(
             parse_options_header(disposition)[1].get('filename')
@@ -207,22 +233,74 @@ class Processor(object):
         fd, path = self._make_temp_file(
             filename,
             self.known_extension(filename) or self.known_extension(url))
-        with os.fdopen(fd, mode='wb') as f:
-            for chunk in r.iter_content(chunk_size=512*1024):
-                f.write(chunk)
-        # Closing f will automatically close the underlying fd.
-        _log.info('Downloaded %s to %s', url, path)
+        try:
+            with os.fdopen(fd, mode='wb') as f:
+                for chunk in r.iter_content(chunk_size=512*1024):
+                    f.write(chunk)
+        except BaseException:
+            temp_root = os.path.realpath(self._temp_dir) + os.sep
+            real_path = os.path.realpath(path)
+            if not real_path.startswith(temp_root):
+                raise ValueError(f'Path escapes temp dir: {real_path!r}')
+            try:
+                os.remove(real_path)
+            except FileNotFoundError:
+                pass
+            raise
         return path
 
-    def _download_single(self, uri: str) -> Optional[str]:
+    def _download_http(self, url: str) -> str:
+        assert url.startswith('http://') or url.startswith('https://')
+        safe_url = sanitize_uri(url)
+        _log.debug('Downloading %s', safe_url)
+        extra_headers = None
+        if urlsplit(url).hostname == self.GITHUB_API_HOSTNAME:
+            extra_headers = {
+                'Authorization': 'Bearer ' + self._github_token,
+                'X-GitHub-Api-Version': self.GITHUB_API_VERSION,
+            }
+        for attempt in range(2):
+            try:
+                r = requests.get(
+                    url,
+                    headers=extra_headers,
+                    stream=True,
+                    timeout=self.TIMEOUT_WAIT,
+                )
+                with r:
+                    r.raise_for_status()
+                    path = self._write_http_response(url, r)
+                _log.info('Downloaded %s to %s', safe_url, path)
+                return path
+            except requests.HTTPError as error:
+                if attempt == 0:
+                    time.sleep(1)
+                    continue
+                status_code = (
+                    error.response.status_code
+                    if error.response is not None else None)
+                if status_code == HTTPStatus.NOT_FOUND:
+                    raise ArtifactNotFoundError(url) from error
+                reason = (f'HTTP {status_code}'
+                          if status_code is not None
+                          else type(error).__name__)
+                raise ArtifactDownloadError(
+                    url, reason, status_code=status_code) from error
+            except requests.RequestException as error:
+                if attempt == 0:
+                    time.sleep(1)
+                    continue
+                raise ArtifactDownloadError(
+                    url, type(error).__name__) from error
+        raise AssertionError('unreachable')
+
+    def _download_single(self, uri: str) -> str:
         if uri.startswith('gs://'):
             return self._download_gcs(uri)
         return self._download_http(uri)
 
     def _download_archive(self, archive_url: str) -> None:
         artifact = self._download_http(archive_url)
-        if artifact is None:
-            return
         name = os.path.basename(artifact)
         ext = self.known_extension(name)
         if ext:
@@ -233,7 +311,7 @@ class Processor(object):
         except FileExistsError:
             dest = tempfile.mkdtemp(prefix=name + '-' if name else None,
                                     dir=self._temp_dir)
-        _log.info('Extracting %s into %s', archive_url, dest)
+        _log.info('Extracting %s into %s', sanitize_uri(archive_url), dest)
         with zipfile.ZipFile(artifact, mode='r') as z:
             for f in z.infolist():
                 if f.is_dir():
@@ -247,7 +325,13 @@ class Processor(object):
                     self.screenshots.append(path)
 
     def download(
-        self, results: List[str], screenshots: List[str], archives: List[str]
+        self,
+        results: List[str],
+        screenshots: List[str],
+        archives: List[str],
+        *,
+        last_attempt: bool = False,
+        last_missing_attempt: bool = False,
     ) -> None:
         """Downloads all necessary inputs.
 
@@ -255,6 +339,18 @@ class Processor(object):
             results: A list of results URIs (gs:// or https?://).
             screenshots: A list of screenshots URIs (gs:// or https?://).
             archives: A list of archive URIs (https?://).
+            last_attempt: Whether this is the final attempt for transient
+                download failures. Failing screenshots are skipped instead of
+                raising so valid results can still be published.
+            last_missing_attempt: Whether this is the final attempt for missing
+                artifacts (HTTP 404/410). Screenshots failing with HTTP 410 are
+                skipped instead of raising.
+
+        Raises:
+            ArtifactDownloadError: If any required artifact cannot be
+                downloaded, or if a screenshot fails with an error that is
+                neither HTTP 404 nor exhausted by the attempt flags above.
+                Downloading stops at the first raised failure.
         """
         if archives:
             assert not results
@@ -262,12 +358,19 @@ class Processor(object):
             for archive_url in archives:
                 self._download_archive(archive_url)
             return
-        self.results = [
-            p for p in (self._download_single(i) for i in results)
-            if p is not None]
-        self.screenshots = [
-            p for p in (self._download_single(i) for i in screenshots)
-            if p is not None]
+        self.results = [self._download_single(i) for i in results]
+        self.screenshots = []
+        for uri in screenshots:
+            try:
+                self.screenshots.append(self._download_single(uri))
+            except ArtifactNotFoundError as e:
+                # Some runners send screenshot URLs that do not exist.
+                _log.error('%s', e)
+            except ArtifactDownloadError as e:
+                if not _is_attempt_exhausted(
+                        e, last_attempt, last_missing_attempt):
+                    raise
+                _log.error('Skipping screenshot on final attempt: %s', e)
 
     def load_report(self) -> None:
         """Loads and merges all downloaded results."""
@@ -400,7 +503,12 @@ def _upload_screenshots(processor: Processor) -> None:
 # ==== End of tasks ====
 
 
-def process_report(task_id: Optional[str], params: MultiDict[str, str]) -> str:
+def process_report(
+    task_id: Optional[str],
+    params: MultiDict[str, str],
+    last_attempt: bool = False,
+    last_missing_attempt: bool = False,
+) -> str:
     # Mandatory fields (will throw if key does not exist):
     uploader = params['uploader']
     # Repeatable fields
@@ -422,9 +530,23 @@ def process_report(task_id: Optional[str], params: MultiDict[str, str]) -> str:
         else:
             _log.info("Downloading %d results & %d screenshots",
                       len(results), len(screenshots))
-        p.download(results, screenshots, archives)
+        try:
+            p.download(
+                results,
+                screenshots,
+                archives,
+                last_attempt=last_attempt,
+                last_missing_attempt=last_missing_attempt,
+            )
+        except ArtifactDownloadError as e:
+            if not _is_attempt_exhausted(
+                    e, last_attempt, last_missing_attempt):
+                raise
+            _log.error('Giving up on task %s: %s', task_id, e)
+            p.update_status(run_id, 'INVALID', str(e), callback_url)
+            return ''
         if len(p.results) == 0:
-            _log.error("No results successfully downloaded")
+            _log.error("No results found")
             p.update_status(run_id, 'EMPTY', None, callback_url)
             return ''
         try:

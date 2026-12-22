@@ -23,6 +23,18 @@ TIMESTAMP_FILE = '/tmp/results-processor.last'
 # considered unhealthy and will be restarted by AppEngine. We set it to be
 # smaller than the 60-minute timeout of AppEngine to give a safe margin.
 TIMEOUT = 3500
+# The number of attempts before missing artifacts (HTTP 404/410) are treated
+# as permanently unavailable. With the results-arrival queue's backoff in
+# queue.yaml (min_backoff_seconds: 15, max_doublings: 2, default
+# max_backoff_seconds: 3600), the 10th attempt runs roughly 30 minutes after
+# the first one.
+MAX_MISSING_ATTEMPTS = 10
+# The number of attempts before other download failures (e.g. 5xx, timeouts,
+# 403/429 rate limits, or GCS errors) are treated as permanently unavailable.
+# With the same queue.yaml backoff, the 56th attempt runs roughly 24 hours
+# after the first one. Note that X-AppEngine-TaskExecutionCount counts every
+# prior handler response, including _serial_task 503s and unrelated failures.
+MAX_ATTEMPTS = 56
 
 # Hack to work around the bad logging setup of google.cloud.*:
 # https://github.com/googleapis/google-cloud-python/issues/6742
@@ -114,8 +126,21 @@ def task_handler() -> ResponseReturnValue:
     _atomic_write(TIMESTAMP_FILE, str(time.time()))
 
     task_id = flask.request.headers.get('X-AppEngine-TaskName')
-    app.logger.info('Processing task %s', task_id)
-    resp = processor.process_report(task_id, flask.request.form)
+    # The number of earlier responses to this task, all of which were failures.
+    execution_count = flask.request.headers.get(
+        'X-AppEngine-TaskExecutionCount', 0, type=int)
+    attempt = execution_count + 1
+    app.logger.info('Processing task %s (attempt %d)', task_id, attempt)
+    try:
+        resp = processor.process_report(
+            task_id,
+            flask.request.form,
+            last_attempt=attempt >= MAX_ATTEMPTS,
+            last_missing_attempt=attempt >= MAX_MISSING_ATTEMPTS)
+    except processor.ArtifactDownloadError as error:
+        app.logger.error('%s', error)
+        return ('Failed to download an artifact.',
+                HTTPStatus.INTERNAL_SERVER_ERROR)
     status = HTTPStatus.CREATED if resp else HTTPStatus.NO_CONTENT
     if resp:
         app.logger.info(resp)
