@@ -1,12 +1,12 @@
 import { assert, expect, fixture, fixtureSync, html } from '@open-wc/testing';
 import sinon from 'sinon';
 import { waitingOn, TEST_RUNS_DATA } from './util/helpers.js';
-import { LitTestRunsBase, LitTestRunsUIBase } from '../test-runs.js';
+import { TestRunsBase, TestRunsUIBase } from '../test-runs.js';
 
-window.customElements.define('lit-results-base', LitTestRunsBase);
-window.customElements.define('lit-test-runs-ui-base-concrete', LitTestRunsUIBase);
+window.customElements.define('results-base', TestRunsBase);
+window.customElements.define('test-runs-ui-base-concrete', TestRunsUIBase);
 
-suite('LitTestRunsBase', () => {
+suite('TestRunsBase', () => {
   let sandbox;
 
   setup(() => {
@@ -19,24 +19,24 @@ suite('LitTestRunsBase', () => {
   });
 
   test('is a registered custom element', () => {
-    assert.isTrue(new LitTestRunsBase() instanceof HTMLElement);
-    assert.isTrue(document.createElement('lit-results-base') instanceof LitTestRunsBase);
+    assert.isTrue(new TestRunsBase() instanceof HTMLElement);
+    assert.isTrue(document.createElement('results-base') instanceof TestRunsBase);
   });
 
   suite('static get properties()', () => {
     test('testRuns', () => {
-      assert.property(LitTestRunsBase.properties, 'testRuns');
-      assert.property(LitTestRunsBase.properties.testRuns, 'type');
-      assert.equal(LitTestRunsBase.properties.testRuns.type, Array);
+      assert.property(TestRunsBase.properties, 'testRuns');
+      assert.property(TestRunsBase.properties.testRuns, 'type');
+      assert.equal(TestRunsBase.properties.testRuns.type, Array);
     });
   });
 
-  suite('LitTestRunsBase.prototype.*', () => {
+  suite('TestRunsBase.prototype.*', () => {
     suite('async loadRuns()', () => {
       let wrbf;
 
       setup(() => {
-        wrbf = fixtureSync(html`<lit-results-base aligned></lit-results-base>`);
+        wrbf = fixtureSync(html`<results-base aligned></results-base>`);
         wrbf.loadRuns();
       });
 
@@ -53,7 +53,7 @@ suite('LitTestRunsBase', () => {
       });
 
       test('keeps the runs of the latest call when an earlier call finishes later', async() => {
-        const el = fixtureSync(html`<lit-results-base></lit-results-base>`);
+        const el = fixtureSync(html`<results-base></results-base>`);
         let releaseFirst;
         window.fetch.onCall(window.fetch.callCount).callsFake(() => new Promise(resolve => {
           releaseFirst = () => resolve(new Response(JSON.stringify(TEST_RUNS_DATA.slice(0, 1)),
@@ -82,7 +82,7 @@ suite('LitTestRunsBase', () => {
 });
 
 // How the results pages load the runs that match their query.
-suite('LitTestRunsQueryLoader', () => {
+suite('TestRunsQueryLoader', () => {
   let sandbox;
   // The responses of /api/runs, in order: { runs, status, nextPage }.
   let responses;
@@ -126,7 +126,7 @@ suite('LitTestRunsQueryLoader', () => {
 
   suite('loadRuns', () => {
     test('loads the runs that match the query', async() => {
-      const el = await fixture(html`<lit-results-base></lit-results-base>`);
+      const el = await fixture(html`<results-base></results-base>`);
       el.setProperties({ productSpecs: ['chrome', 'firefox'], master: true });
       const runs = await el.loadRuns();
       assert.equal(window.fetch.callCount, 1);
@@ -136,20 +136,20 @@ suite('LitTestRunsQueryLoader', () => {
     });
 
     test('sets the runs and the query in one batch', async() => {
-      const el = await fixture(html`<lit-results-base></lit-results-base>`);
+      const el = await fixture(html`<results-base></results-base>`);
       el.setProperties({ productSpecs: ['chrome'], testRuns: [EXTRA_RUN] });
       assert.deepEqual(el.testRuns, [EXTRA_RUN]);
       assert.equal(el.query, 'product=chrome');
     });
 
     test('loads the default products with an empty query', async() => {
-      const el = await fixture(html`<lit-results-base></lit-results-base>`);
+      const el = await fixture(html`<results-base></results-base>`);
       await el.loadRuns();
       assert.equal(window.fetch.firstCall.args[0], '/api/runs?');
     });
 
     test('lists the product of each loaded run', async() => {
-      const el = await fixture(html`<lit-results-base></lit-results-base>`);
+      const el = await fixture(html`<results-base></results-base>`);
       await el.loadRuns();
       assert.deepEqual(el.displayedProducts, TEST_RUNS_DATA.map(run => ({
         browser_name: run.browser_name,
@@ -160,7 +160,7 @@ suite('LitTestRunsQueryLoader', () => {
     });
 
     test('announces the loaded runs', async() => {
-      const el = await fixture(html`<lit-results-base></lit-results-base>`);
+      const el = await fixture(html`<results-base></results-base>`);
       const events = loadEvents(el);
       await el.loadRuns();
       assert.lengthOf(events, 1);
@@ -168,7 +168,7 @@ suite('LitTestRunsQueryLoader', () => {
     });
 
     test('keeps runs it already has, before the loaded ones', async() => {
-      const el = await fixture(html`<lit-results-base></lit-results-base>`);
+      const el = await fixture(html`<results-base></results-base>`);
       el.testRuns = [EXTRA_RUN];
       await el.loadRuns();
       assert.deepEqual(el.testRuns, [EXTRA_RUN, ...TEST_RUNS_DATA]);
@@ -176,7 +176,7 @@ suite('LitTestRunsQueryLoader', () => {
     });
 
     test('loads nothing without products or run IDs', async() => {
-      const el = await fixture(html`<lit-results-base></lit-results-base>`);
+      const el = await fixture(html`<results-base></results-base>`);
       el.productSpecs = [];
       el.testRuns = [EXTRA_RUN];
       const events = loadEvents(el);
@@ -188,7 +188,7 @@ suite('LitTestRunsQueryLoader', () => {
     });
 
     test('loads runs by ID without products', async() => {
-      const el = await fixture(html`<lit-test-runs-ui-base-concrete></lit-test-runs-ui-base-concrete>`);
+      const el = await fixture(html`<test-runs-ui-base-concrete></test-runs-ui-base-concrete>`);
       el.runIds = ['5', '6'];
       el.productSpecs = [];
       assert.deepEqual(el.productSpecs, []);
@@ -199,7 +199,7 @@ suite('LitTestRunsQueryLoader', () => {
 
     test('shows no runs when the request fails', async() => {
       responses = [{ status: 500, runs: { error: 'Internal Server Error' } }];
-      const el = await fixture(html`<lit-results-base></lit-results-base>`);
+      const el = await fixture(html`<results-base></results-base>`);
       const events = loadEvents(el);
       const runs = await el.loadRuns();
       assert.deepEqual(runs, []);
@@ -210,7 +210,7 @@ suite('LitTestRunsQueryLoader', () => {
 
     test('keeps the token for the next page of runs', async() => {
       responses = [{ nextPage: 'page-2' }];
-      const el = await fixture(html`<lit-results-base></lit-results-base>`);
+      const el = await fixture(html`<results-base></results-base>`);
       await el.loadRuns();
       assert.equal(el.nextPageToken, 'page-2');
 
@@ -221,7 +221,7 @@ suite('LitTestRunsQueryLoader', () => {
 
   suite('loadMoreRuns', () => {
     test('loads nothing without a next page', async() => {
-      const el = await fixture(html`<lit-results-base></lit-results-base>`);
+      const el = await fixture(html`<results-base></results-base>`);
       await el.loadRuns();
       const events = loadEvents(el);
       assert.isUndefined(await el.loadMoreRuns());
@@ -231,7 +231,7 @@ suite('LitTestRunsQueryLoader', () => {
 
     test('loads the next page and adds its runs', async() => {
       responses = [{ nextPage: 'page-2' }, { runs: MORE_RUNS, nextPage: 'page-3' }];
-      const el = await fixture(html`<lit-results-base></lit-results-base>`);
+      const el = await fixture(html`<results-base></results-base>`);
       el.setProperties({ productSpecs: ['chrome', 'firefox'] });
       await el.loadRuns();
       const events = loadEvents(el);
@@ -250,7 +250,7 @@ suite('LitTestRunsQueryLoader', () => {
 
     test('replaces the runs array instead of changing it', async() => {
       responses = [{ nextPage: 'page-2' }, { runs: MORE_RUNS }];
-      const el = await fixture(html`<lit-results-base></lit-results-base>`);
+      const el = await fixture(html`<results-base></results-base>`);
       el.setProperties({ productSpecs: ['chrome', 'firefox'] });
       await el.loadRuns();
       const before = el.testRuns;
@@ -263,7 +263,7 @@ suite('LitTestRunsQueryLoader', () => {
 
     test('stops paging after the last page', async() => {
       responses = [{ nextPage: 'page-2' }, { runs: MORE_RUNS }];
-      const el = await fixture(html`<lit-results-base></lit-results-base>`);
+      const el = await fixture(html`<results-base></results-base>`);
       await el.loadRuns();
       await el.loadMoreRuns();
       assert.notOk(el.nextPageToken);
@@ -273,7 +273,7 @@ suite('LitTestRunsQueryLoader', () => {
 
     test('loads a page once when asked again while it loads', async() => {
       responses = [{ nextPage: 'page-2' }, { runs: MORE_RUNS, nextPage: 'page-3' }];
-      const el = await fixture(html`<lit-results-base></lit-results-base>`);
+      const el = await fixture(html`<results-base></results-base>`);
       await el.loadRuns();
       await Promise.all([el.loadMoreRuns(), el.loadMoreRuns()]);
       assert.equal(window.fetch.callCount, 2);
@@ -282,7 +282,7 @@ suite('LitTestRunsQueryLoader', () => {
 
     test('keeps the runs it has when a page fails to load', async() => {
       responses = [{ nextPage: 'page-2' }, { status: 500, runs: { error: 'Internal Server Error' } }];
-      const el = await fixture(html`<lit-results-base></lit-results-base>`);
+      const el = await fixture(html`<results-base></results-base>`);
       await el.loadRuns();
       const events = loadEvents(el);
       assert.isUndefined(await el.loadMoreRuns());

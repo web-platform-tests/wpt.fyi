@@ -7,22 +7,22 @@
 import { LitElement, css, html } from 'lit';
 
 /**
- * `<wpt-card>` is a white box with a shadow, which replaces `paper-card` with
- * the same look:
+ * `<wpt-card>` is a white box with a shadow, with the Material Design card
+ * look:
  *
  *     <wpt-card>
  *       <div class="card-content">Some content</div>
  *     </wpt-card>
  *
- * Like paper-card (at its default elevation), it's an inline-block with
+ * At the default elevation of 1, it's an inline-block with
  * rounded corners, the 2dp shadow and the Roboto font, and a child with the
  * class `card-content` gets 16px of padding. Set its display, width and
- * margins from outside, as with paper-card.
+ * margins from outside.
  */
 class WptCard extends LitElement {
   static styles = css`
     :host {
-      /* The same look as paper-card with its default elevation of 1. */
+      /* The Material Design card look, at its default elevation of 1. */
       display: inline-block;
       position: relative;
       box-sizing: border-box;

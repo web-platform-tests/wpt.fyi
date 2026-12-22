@@ -7,7 +7,7 @@
 import { LitElement, css, html, nothing } from 'lit';
 import { live } from 'lit/directives/live.js';
 import './wpt-spinner.js';
-import { LitLoadingState } from './loading-state.js';
+import { LoadingState } from './loading-state.js';
 import { ProductInfo } from './product-info.js';
 import './wpt-icon.js';
 import './wpt-tabs.js';
@@ -17,7 +17,7 @@ const TIMESTAMP_FORMAT = new Intl.DateTimeFormat('en-US', {
   timeStyle: 'medium',
 });
 
-class WPTProcessor extends ProductInfo(LitLoadingState(LitElement)) {
+class WPTProcessor extends ProductInfo(LoadingState(LitElement)) {
   static styles = css`
     :host {
       display: flex;
@@ -41,8 +41,7 @@ class WPTProcessor extends ProductInfo(LitLoadingState(LitElement)) {
       margin-bottom: 20px;
     }
     /* The runs table scrolls inside the rest of the page's height, with its
-       header row kept in view. Its look follows the Vaadin grid it
-       replaces (Lumo theme). */
+       header row kept in view, with the look of a Lumo-themed data grid. */
     #runs {
       flex-grow: 1;
       height: 400px;
@@ -129,8 +128,7 @@ class WPTProcessor extends ProductInfo(LitLoadingState(LitElement)) {
       padding: 4px 12px 4px 4px;
       white-space: nowrap;
     }
-    /* The look of the <vaadin-button theme="icon"> this button replaces,
-       with the values of Vaadin's Lumo theme. */
+    /* The look of an icon button, with the Lumo theme's values. */
     #select-columns {
       all: unset;
       display: inline-block;
@@ -433,8 +431,7 @@ class WPTProcessor extends ProductInfo(LitLoadingState(LitElement)) {
     menu.style.maxHeight = `${Math.max(viewport.clientHeight - box.bottom - 8, 100)}px`;
   }
 
-  // Like the Vaadin context menu this replaces, moves the focus to the first
-  // checkbox when the menu opens.
+  // Moves the focus to the first checkbox when the menu opens.
   _columnMenuToggled(e) {
     if (e.newState === 'open') {
       e.target.querySelector('input').focus();

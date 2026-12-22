@@ -7,8 +7,7 @@
 import { LitElement, css, html } from 'lit';
 
 /**
- * `<wpt-dialog>` is a dialog box, which replaces `paper-dialog` with the same
- * look and API:
+ * `<wpt-dialog>` is a dialog box with the Material Design look:
  *
  *     <wpt-dialog id="dialog">
  *       <h2>Title</h2>
@@ -20,7 +19,7 @@ import { LitElement, css, html } from 'lit';
  *     </wpt-dialog>
  *
  * `open()` and `close()` show and hide it, and `opened` tells whether it is
- * shown. Like paper-dialog, it closes when an element with the
+ * shown. It closes when an element with the
  * `dialog-dismiss` or `dialog-confirm` attribute inside it is clicked, when
  * Escape is pressed, and when the page outside it is clicked. When it opens,
  * it focuses its first child with the `autofocus` attribute, or else itself.
@@ -28,10 +27,10 @@ import { LitElement, css, html } from 'lit';
  * from its sides, where a `<wpt-dialog-scrollable>` child scrolls when it
  * doesn't fit.
  *
- * Like paper-dialog, it doesn't block the rest of the page: the page can still
+ * By default, it doesn't block the rest of the page: the page can still
  * be focused and clicked (a click outside closes the dialog and goes through
  * to what is clicked). With `with-backdrop`, it is a modal dialog instead: the
- * page behind it is dimmed and inert, as paper-dialog's backdrop made it.
+ * page behind it is dimmed and inert.
  *
  * It uses a native `<dialog>`, which can be styled with `::part(dialog)`, e.g.
  * to give it a `max-width`.
@@ -42,10 +41,8 @@ class WptDialog extends LitElement {
     withBackdrop: { type: Boolean, attribute: 'with-backdrop', reflect: true },
   };
 
-  // paper-dialog's look (paper-dialog-shared-styles), with its default theme:
-  // --primary-background-color (white), --primary-text-color (#212121),
-  // --paper-font-body1, --shadow-elevation-16dp and, for the buttons,
-  // --primary-color (#3f51b5).
+  // The Material Design dialog look: a white background, #212121 text, the
+  // body1 font, the 16dp shadow and, for the buttons, #3f51b5.
   static styles = css`
     :host {
       display: contents;
@@ -79,7 +76,7 @@ class WptDialog extends LitElement {
     dialog::backdrop {
       background: transparent;
     }
-    /* iron-overlay-backdrop's look. */
+    /* The Material Design modal backdrop. */
     :host([with-backdrop]) dialog::backdrop {
       background-color: #000;
       opacity: 0.6;
@@ -167,7 +164,7 @@ class WptDialog extends LitElement {
     this.opened = false;
   }
 
-  // Like paper-dialog, an open dialog that is removed from the page and put
+  // An open dialog that is removed from the page and put
   // back shows again.
   connectedCallback() {
     super.connectedCallback();
@@ -195,17 +192,16 @@ class WptDialog extends LitElement {
     }
     const dialog = this._dialog;
     if (this.opened && !dialog.open) {
-      // Like paper-dialog, show it on the next frame, when the content that
+      // Show it on the next frame, when the content that
       // was set before opening it has rendered, so that it fits.
       cancelAnimationFrame(this._openFrame);
       this._openFrame = requestAnimationFrame(() => {
         if (!this.opened || !this.isConnected) {
           return;
         }
-        // Showing a <dialog> focuses its first focusable child. Like
-        // paper-dialog, focus the child with autofocus instead, or else the
-        // dialog itself: show it inert, so that it focuses nothing, and then
-        // focus that.
+        // Showing a <dialog> focuses its first focusable child. Focus the
+        // child with autofocus instead, or else the dialog itself: show it
+        // inert, so that it focuses nothing, and then focus that.
         dialog.inert = true;
         if (this.withBackdrop) {
           dialog.showModal();
@@ -290,9 +286,8 @@ class WptDialog extends LitElement {
   }
 
   // A click outside the dialog closes it, unless the pointer was pressed in
-  // the dialog and released outside (e.g. when selecting text), which
-  // paper-dialog didn't take as a click outside either. Clicks without a
-  // pointer (detail 0), e.g. from the keyboard, close it too.
+  // the dialog and released outside (e.g. when selecting text). Clicks
+  // without a pointer (detail 0), e.g. from the keyboard, close it too.
   _onOutsideClick(e) {
     const downOutside = this._downOutside;
     this._downOutside = false;
@@ -310,8 +305,7 @@ class WptDialog extends LitElement {
     });
   }
 
-  // Sizes and centers the dialog in the window the way paper-dialog's
-  // iron-fit-behavior does: the element that scrolls (a
+  // Sizes and centers the dialog in the window: the element that scrolls (a
   // <wpt-dialog-scrollable>'s, or else the dialog) gets the largest size
   // that keeps the dialog within its margins, unless it has a max-width or
   // max-height of its own.
@@ -359,12 +353,11 @@ class WptDialog extends LitElement {
 
 /**
  * `<wpt-dialog-scrollable>` is the part of a `<wpt-dialog>` that scrolls when
- * the dialog doesn't fit in the window, which replaces
- * `paper-dialog-scrollable`. Like it, it shows a divider at its top when it is
- * scrolled, and at its bottom when there is more to scroll to.
+ * the dialog doesn't fit in the window. It shows a divider at its top when it
+ * is scrolled, and at its bottom when there is more to scroll to.
  */
 class WptDialogScrollable extends LitElement {
-  // paper-dialog-scrollable's look, with --divider-color (#dbdbdb).
+  // Material Design dividers, in #dbdbdb.
   static styles = css`
     :host {
       display: block;

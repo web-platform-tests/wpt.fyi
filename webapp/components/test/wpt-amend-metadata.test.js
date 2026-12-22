@@ -2,19 +2,19 @@ import { assert, expect, fixture, fixtureSync, html, waitUntil } from '@open-wc/
 import { LitElement } from 'lit';
 import sinon from 'sinon';
 import { deepActiveElement, dialogBox, isDialogShown } from './util/dialogs.js';
-import { LitPathInfo } from '../path.js';
+import { PathInfo } from '../path.js';
 import { Pluralizer } from '../pluralize.js';
-import { LitAmendMetadataMixin } from '../wpt-amend-metadata.js';
+import { AmendMetadataMixin } from '../wpt-amend-metadata.js';
 
-class LitAmendHost extends LitAmendMetadataMixin(Pluralizer(LitPathInfo(LitElement))) {
+class AmendHost extends AmendMetadataMixin(Pluralizer(PathInfo(LitElement))) {
   render() {
     return html`<span id="out">${this.selectedMetadata.length} ${this.hasSelections}</span>`;
   }
 }
-window.customElements.define('lit-amend-metadata-host', LitAmendHost);
+window.customElements.define('amend-metadata-host', AmendHost);
 
 suite('wpt-amend-metadata', () => {
-  suite('LitAmendMetadataMixin', () => {
+  suite('AmendMetadataMixin', () => {
     let el;
     let toast;
 
@@ -23,7 +23,7 @@ suite('wpt-amend-metadata', () => {
     }
 
     setup(async() => {
-      el = await fixture(html`<lit-amend-metadata-host></lit-amend-metadata-host>`);
+      el = await fixture(html`<amend-metadata-host></amend-metadata-host>`);
       toast = { show: sinon.spy(), hide: sinon.spy() };
     });
 
@@ -84,7 +84,7 @@ suite('wpt-amend-metadata', () => {
     });
 
     test('clears selectedMetadata when path changes', async() => {
-      el = await fixture(html`<lit-amend-metadata-host path="/initial"></lit-amend-metadata-host>`);
+      el = await fixture(html`<amend-metadata-host path="/initial"></amend-metadata-host>`);
       const td = document.createElement('td');
       el.handleSelect(td, 'chrome', 'testA', toast);
       assert.strictEqual(el.hasSelections, true);

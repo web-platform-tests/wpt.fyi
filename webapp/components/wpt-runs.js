@@ -7,16 +7,16 @@
 import { css, html, nothing } from 'lit';
 import { guard } from 'lit/directives/guard.js';
 import './info-banner.js';
-import { LitLoadingState } from './loading-state.js';
+import { LoadingState } from './loading-state.js';
 import { Pluralizer } from './pluralize.js';
 import { CommitTypes } from './product-info.js';
 import { SelfNavigation } from './self-navigator.js';
 import './test-run.js';
 import './test-runs-query-builder.js';
-import { LitTestRunsUIBase } from './test-runs.js';
+import { TestRunsUIBase } from './test-runs.js';
 import './wpt-button.js';
 import './wpt-collapse.js';
-import { LitWPTFlags } from './wpt-flags.js';
+import { WPTFlags } from './wpt-flags.js';
 import './wpt-progress.js';
 import './wpt-scroll-threshold.js';
 import './wpt-spinner.js';
@@ -36,7 +36,7 @@ function dateTimeFormat(locale, opts) {
   return format;
 }
 
-class WPTRuns extends Pluralizer(LitWPTFlags(SelfNavigation(LitLoadingState(LitTestRunsUIBase)))) {
+class WPTRuns extends Pluralizer(WPTFlags(SelfNavigation(LoadingState(TestRunsUIBase)))) {
   static styles = css`
     a {
       text-decoration: none;

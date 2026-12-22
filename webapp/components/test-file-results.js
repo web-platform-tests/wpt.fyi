@@ -6,18 +6,18 @@
 
 import { LitElement, css, html } from 'lit';
 import { live } from 'lit/directives/live.js';
-import { LitLoadingState } from './loading-state.js';
+import { LoadingState } from './loading-state.js';
 import './test-file-results-table.js';
-import { LitTestRunsUIQuery } from './test-runs-query.js';
-import { LitTestRunsQueryLoader } from './test-runs.js';
+import { TestRunsUIQuery } from './test-runs-query.js';
+import { TestRunsQueryLoader } from './test-runs.js';
 import { wptColorsStyles } from './wpt-colors.js';
 import './wpt-toggle-button.js';
 import { timeTaken } from './utils.js';
-import { LitWPTFlags } from './wpt-flags.js';
-import { LitPathInfo } from './path.js';
+import { WPTFlags } from './wpt-flags.js';
+import { PathInfo } from './path.js';
 
-class TestFileResults extends LitWPTFlags(LitLoadingState(LitPathInfo(
-  LitTestRunsQueryLoader(LitTestRunsUIQuery(LitElement))))) {
+class TestFileResults extends WPTFlags(LoadingState(PathInfo(
+  TestRunsQueryLoader(TestRunsUIQuery(LitElement))))) {
   static styles = [
     wptColorsStyles,
     css`
@@ -70,8 +70,8 @@ class TestFileResults extends LitWPTFlags(LitLoadingState(LitPathInfo(
 
   // resultsTable and onlyShowDifferences have their own accessors, which
   // compute rows (setting subtestRowCount and firing subtestrows) as soon as
-  // they change, as Polymer computed it, from when the element is first
-  // connected. rows is read-only, like Polymer's computed property.
+  // they change, from when the element is first connected. rows is
+  // read-only.
   // subtest-row-count-changed (detail: {value}) is fired after each update in
   // which subtestRowCount changed, for wpt-results.
   static properties = {
@@ -412,8 +412,8 @@ class TestFileResults extends LitWPTFlags(LitLoadingState(LitPathInfo(
   }
 }
 
-// Polymer's change check: a property changes unless it's set to the same
-// value (NaN doesn't change to NaN).
+// A property changes unless it's set to the same value (NaN doesn't change
+// to NaN).
 function changed(value, old) {
   return value !== old && (value === value || old === old);
 }

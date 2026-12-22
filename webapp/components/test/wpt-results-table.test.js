@@ -168,7 +168,7 @@ suite('<wpt-results> directory table', () => {
 
     function invalidSearchBanner(el) {
       const banner = el.shadowRoot.querySelector('info-banner.invalid-search');
-      // dom-if hides its content rather than removing it.
+      // Lit removes the banner rather than hiding it.
       return banner && getComputedStyle(banner).display !== 'none' ? banner : null;
     }
 

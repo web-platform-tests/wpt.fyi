@@ -460,9 +460,8 @@ suite('<interop-dashboard>', () => {
       return shadow(el).querySelector('#featureSelect');
     }
 
-    // The visible links. A focus area without a URL shows plain text instead,
-    // and <dom-if> hides the elements it no longer shows rather than removing
-    // them.
+    // The visible links. A focus area without a URL shows plain text instead;
+    // Lit removes elements it no longer shows rather than hiding them.
     function featureLinks(el) {
       return [...shadow(el).querySelectorAll('#featureReferenceList a, #featureReferenceList span')]
         .filter(isDisplayed)
@@ -753,7 +752,7 @@ suite('<interop-dashboard>', () => {
       return [...table.querySelectorAll('thead th')];
     }
 
-    // The browser icons that are shown (not hidden by <dom-if>).
+    // The browser icons that are shown (Lit removes icons it no longer shows).
     function browserIcons(table) {
       return [...table.querySelectorAll('thead .browser-icons img')]
         .filter(img => img.getClientRects().length > 0)

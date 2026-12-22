@@ -9,8 +9,7 @@ import './wpt-radio-button.js';
 
 /**
  * `<wpt-radio-group>` holds `<wpt-radio-button>`s and checks the one whose
- * `name` is `selected`, which replaces `paper-radio-group` with the same look
- * and API:
+ * `name` is `selected`, with the Material Design look:
  *
  *     <wpt-radio-group .selected=${this.anomalyType} @selected-changed=${this.anomalyTypeChanged}>
  *       <wpt-radio-button name="failing">Failing</wpt-radio-button>
@@ -21,7 +20,7 @@ import './wpt-radio-button.js';
  * `selected`, also from script, fires a `selected-changed` event with the new
  * value in `detail.value`.
  *
- * Like paper-radio-group, it has role="radiogroup" and is one stop in the tab
+ * It has role="radiogroup" and is one stop in the tab
  * order: only the checked button (or the first one, if none is checked) can be
  * reached with Tab. The arrow keys check and focus the previous or next
  * button, going round at the ends.
@@ -59,7 +58,7 @@ class WptRadioGroup extends LitElement {
     this._selected = value;
     this.requestUpdate('selected', old);
     this._updateButtons();
-    // Like a Polymer property with notify: true.
+    // Every change, also from script, fires selected-changed.
     this.dispatchEvent(new CustomEvent('selected-changed', { detail: { value } }));
   }
 

@@ -9,8 +9,7 @@ import { classMap } from 'lit/directives/class-map.js';
 import { live } from 'lit/directives/live.js';
 
 /**
- * `<wpt-input>` is a single-line text field, which replaces `paper-input` with
- * the same look and API:
+ * `<wpt-input>` is a single-line text field with the Material Design look:
  *
  *     <wpt-input label="Labels" placeholder="e.g. stable" .value=${this.labels} @input=${this.labelsInput}></wpt-input>
  *     <wpt-input label="Bug URL" ?invalid=${this.invalid} error-message="Must be a URL"></wpt-input>
@@ -20,7 +19,7 @@ import { live } from 'lit/directives/live.js';
  * field has focus, the label and the underline are blue; while `invalid` is
  * set, they are red and `error-message` shows below the field.
  *
- * `type` sets the native input's type, e.g. `date`. As with paper-input, the
+ * `type` sets the native input's type, e.g. `date`. The
  * label always floats for the types whose native input shows its own
  * placeholder or button (date, time, file and so on). `suggestions` lists
  * values for the browser to suggest as the user types, from a datalist:
@@ -32,7 +31,7 @@ import { live } from 'lit/directives/live.js';
  * `value-changed` with `detail: {value}` whenever `value` changes. Focusing the
  * element focuses the native input inside.
  */
-// The input types for which paper-input always floats the label, because the
+// The input types for which the label always floats, because the
 // native input shows something of its own where the label would sit.
 const NATIVE_PLACEHOLDER_TYPES = ['date', 'datetime', 'datetime-local', 'month', 'time', 'week', 'file'];
 
@@ -51,8 +50,8 @@ class WptInput extends LitElement {
 
   static shadowRootOptions = { ...LitElement.shadowRootOptions, delegatesFocus: true };
 
-  // paper-input's styles, with those of paper-input-container, iron-input and
-  // paper-input-error, which it's made of.
+  // Material Design text field styles: the container, floating label,
+  // underline, input and error message.
   static styles = css`
     :host {
       display: block;
@@ -122,7 +121,7 @@ class WptInput extends LitElement {
     .is-invalid label {
       color: #dd2c00;
     }
-    /* iron-input's wrapper around the native input, and the input, which
+    /* The wrapper around the native input, and the input, which
        inherits from it. */
     .input-element,
     input {
@@ -232,7 +231,7 @@ class WptInput extends LitElement {
     });
   }
 
-  // Like paper-input's, focusing the element puts the caret in the input
+  // Focusing the element puts the caret in the input
   // without selecting the text, which delegatesFocus alone would do.
   focus(options) {
     const input = this.renderRoot.querySelector('input');

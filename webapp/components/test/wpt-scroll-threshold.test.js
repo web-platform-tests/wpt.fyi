@@ -53,9 +53,9 @@ suite('<wpt-scroll-threshold>', () => {
     assert.lengthOf(events, 1, 'only once');
   });
 
-  test('checks in a microtask, like iron-scroll-threshold', async() => {
-    // In a Polymer template, a dom-repeat stamped with the element renders in
-    // a later microtask; iron-scroll-threshold checked before that.
+  test('checks in a microtask after it is added to the page', async() => {
+    // Runs before content added in a later microtask, so it fires while the
+    // page is still too short to scroll.
     const el = document.createElement('wpt-scroll-threshold');
     el.setAttribute('lower-threshold', '0');
     const events = record(el);

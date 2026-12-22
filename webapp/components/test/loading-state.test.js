@@ -1,17 +1,17 @@
 import { assert, fixture, html } from '@open-wc/testing';
 import { LitElement } from 'lit';
 import sinon from 'sinon';
-import { LitLoadingState } from '../loading-state.js';
+import { LoadingState } from '../loading-state.js';
 
 // A host that shows loadingCount and isLoading in its shadow DOM.
-class LitLoadingStateHost extends LitLoadingState(LitElement) {
+class LoadingStateHost extends LoadingState(LitElement) {
   render() {
     return html`<span id="out">${this.loadingCount} ${this.isLoading}</span>`;
   }
 }
-window.customElements.define('lit-loading-state-host', LitLoadingStateHost);
+window.customElements.define('loading-state-host', LoadingStateHost);
 
-suite('LitLoadingState', () => {
+suite('LoadingState', () => {
   let el;
   let completeCallback;
 
@@ -20,7 +20,7 @@ suite('LitLoadingState', () => {
   }
 
   setup(async() => {
-    el = await fixture(html`<lit-loading-state-host></lit-loading-state-host>`);
+    el = await fixture(html`<loading-state-host></loading-state-host>`);
     completeCallback = sinon.spy();
     el.onLoadingComplete = completeCallback;
   });
@@ -36,7 +36,7 @@ suite('LitLoadingState', () => {
   });
 
   test('reads loadingCount from the loading-count attribute', async() => {
-    el = await fixture(html`<lit-loading-state-host loading-count="2"></lit-loading-state-host>`);
+    el = await fixture(html`<loading-state-host loading-count="2"></loading-state-host>`);
     assert.strictEqual(el.loadingCount, 2);
     assert.strictEqual(el.isLoading, true);
     assert.equal(out(), '2 true');
@@ -185,15 +185,15 @@ suite('LitLoadingState', () => {
 
   test('reports loadingCount changes to willUpdate', async() => {
     const changes = [];
-    class Host extends LitLoadingState(LitElement) {
+    class Host extends LoadingState(LitElement) {
       willUpdate(changed) {
         if (changed.has('loadingCount')) {
           changes.push([changed.get('loadingCount'), this.loadingCount]);
         }
       }
     }
-    window.customElements.define('lit-loading-state-will-update', Host);
-    const el = await fixture(html`<lit-loading-state-will-update></lit-loading-state-will-update>`);
+    window.customElements.define('loading-state-will-update', Host);
+    const el = await fixture(html`<loading-state-will-update></loading-state-will-update>`);
     el.loadingCount = 2;
     await el.updateComplete;
     assert.deepEqual(changes, [[undefined, 0], [0, 2]]);

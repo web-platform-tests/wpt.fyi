@@ -14,7 +14,7 @@ import './wpt-dropdown.js';
 import './wpt-input.js';
 import { Channels, DefaultBrowserNames, ProductInfo, SemanticLabels, Sources } from './product-info.js';
 
-// Polymer's dirty check: strict inequality, except that NaN equals NaN.
+// Whether a value changed: strict inequality, except that NaN equals NaN.
 function changed(value, old) {
   return value !== old && (value === value || old === old);
 }
@@ -28,13 +28,13 @@ function changed(value, old) {
  * new product, `{browser_name, browser_version, labels}`, whenever one of
  * them changes. `onDelete` is called when the user clicks the delete button.
  *
- * As with Polymer, these properties, `_channel` and `_source` have their own
+ * These properties, `_channel` and `_source` have their own
  * accessors, which run the effects of a change before they return: the
  * channel and source follow the labels (and the labels follow them),
  * `_product` and `spec` are recomputed, and `onProductChanged` is called. So
  * e.g. the query builder can set `_channel` on its cards and read its
  * products right away. These effects first run when the element is first
- * connected, with the values set until then, as Polymer's did in ready().
+ * connected, with the values set until then.
  */
 class ProductBuilder extends ProductInfo(LitElement) {
   static get is() {
@@ -234,9 +234,9 @@ class ProductBuilder extends ProductInfo(LitElement) {
     super.connectedCallback();
     if (!this.#ready) {
       this.#ready = true;
-      // Every effect runs once, in the order Polymer ran them. (Polymer then
-      // also ran semanticLabelChanged() for the channel and source, but once
-      // labelsChanged() has set them from the labels, that changes nothing.)
+      // Every effect runs once, in this order. (semanticLabelChanged() isn't
+      // run for the channel and source: once labelsChanged() has set them
+      // from the labels, it would change nothing.)
       this.#updateProduct();
       this.versionsUpdated(this.browserVersion, this.versions);
       this.labelsChanged(this.labels);

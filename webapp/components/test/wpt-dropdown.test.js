@@ -100,7 +100,7 @@ const SHADOW_2DP = 'rgba(0, 0, 0, 0.14) 0px 2px 2px 0px, rgba(0, 0, 0, 0.12) 0px
 const FLOATING = 'matrix(0.75, 0, 0, 0.75, 0, -18)';
 
 suite('<wpt-dropdown-item>', () => {
-  test('looks like paper-item', async() => {
+  test('has the Material Design list item look', async() => {
     const el = await createDropdown();
     const style = getComputedStyle(item(el, 'safari'));
     assert.equal(style.display, 'flex');
@@ -114,7 +114,7 @@ suite('<wpt-dropdown-item>', () => {
     assert.equal(style.fontWeight, '400');
   });
 
-  test('puts its icon in a 56px column, like paper-icon-item', async() => {
+  test('puts its icon in a 56px column', async() => {
     const el = await createDropdown();
     await openWithClick(el);
     const withIcon = item(el, 'chrome').shadowRoot.querySelector('.content-icon');
@@ -180,7 +180,7 @@ suite('<wpt-dropdown>', () => {
       assert.equal(getComputedStyle(part(el, 'label')).transform, 'none');
     });
 
-    test('looks like paper-dropdown-menu', async() => {
+    test('has the Material Design dropdown menu look', async() => {
       const el = await createDropdown();
       assert.equal(getComputedStyle(el).display, 'inline-block');
       assert.equal(el.getBoundingClientRect().height, 62);
@@ -200,7 +200,7 @@ suite('<wpt-dropdown>', () => {
       assert.equal(arrow.getBoundingClientRect().width, 24);
     });
 
-    test('is as wide as a 20-character text field and the arrow, like paper-dropdown-menu', async() => {
+    test('is as wide as a 20-character text field and the arrow', async() => {
       const el = await createDropdown();
       const input = document.createElement('input');
       input.style.cssText = 'font: 400 16px/24px Roboto, Noto, sans-serif; padding: 0; border: none';
@@ -212,7 +212,7 @@ suite('<wpt-dropdown>', () => {
       }
     });
 
-    test('puts the baseline in the middle of the field, like paper-dropdown-menu', async() => {
+    test('puts the baseline in the middle of the field', async() => {
       const el = await fixture(html`
         <div><wpt-dropdown label="Browser"><wpt-dropdown-item value="a">A</wpt-dropdown-item></wpt-dropdown><span
           style="display: inline-block; height: 0"></span></div>`);
@@ -423,7 +423,7 @@ suite('<wpt-dropdown>', () => {
       assert.equal(focused(el), 'edge');
     });
 
-    test('typing the same letter again doesn\'t move on, like paper-listbox', async() => {
+    test('typing the same letter again doesn\'t move on', async() => {
       const el = await createDropdown('chrome');
       await openWithKey(el);
       key(document.activeElement, 'f');
@@ -504,7 +504,7 @@ suite('<wpt-dropdown>', () => {
   });
 
   suite('list', () => {
-    test('looks like paper-listbox in paper-menu-button', async() => {
+    test('has the Material Design menu list look', async() => {
       const el = await createDropdown();
       await openWithClick(el);
       const style = getComputedStyle(list(el));
@@ -517,14 +517,14 @@ suite('<wpt-dropdown>', () => {
       assert.equal(items.color, 'rgb(33, 33, 33)');
     });
 
-    test('has no backdrop, and iron-dropdown\'s boxes', async() => {
-      // These give it the same compositing layer as paper-dropdown-menu's
-      // list, which draws its images the same.
+    test('has no backdrop, and a wrapper box that starts 10px above the popover', async() => {
+      // These boxes decide the list's compositing layer, and so how the browser
+      // logos and source icons in it are drawn.
       const el = await createDropdown();
       await openWithClick(el);
       assert.equal(getComputedStyle(listbox(el), '::backdrop').display, 'none');
-      // Like iron-dropdown's content wrapper, the wrapper starts 10px above
-      // the popover: the content's -10px margin goes through it.
+      // The wrapper starts 10px above the popover: the content's -10px
+      // margin goes through it.
       const popover = listbox(el).getBoundingClientRect();
       const wrapper = part(el, '#wrapper').getBoundingClientRect();
       assert.closeTo(wrapper.top, popover.top - 10, 0.01);
@@ -566,7 +566,7 @@ suite('<wpt-dropdown>', () => {
       assert.closeTo(box.right, field.right, 0.01);
     });
 
-    test('limits its height to end at the bottom of the window, like paper-dropdown-menu', async() => {
+    test('limits its height to end at the bottom of the window', async() => {
       const el = await createDropdown();
       el.style.position = 'fixed';
       el.style.top = `${window.innerHeight - 150}px`;

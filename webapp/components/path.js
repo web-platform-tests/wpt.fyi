@@ -11,10 +11,10 @@ import { LitElement, css, html } from 'lit';
 import { ifDefined } from 'lit/directives/if-defined.js';
 
 /**
- * LitPathInfo adds a test `path` property, and getters computed from it, which
+ * PathInfo adds a test `path` property, and getters computed from it, which
  * are undefined until `path` is set.
  */
-const LitPathInfo = (superClass) => class extends PathInfoMethods(superClass) {
+const PathInfo = (superClass) => class extends PathInfoMethods(superClass) {
   static properties = {
     path: {
       type: String,
@@ -120,7 +120,7 @@ const PathInfoMethods = (superClass) => class extends superClass {
   }
 };
 
-class PathPart extends LitPathInfo(LitElement) {
+class PathPart extends PathInfo(LitElement) {
   static styles = css`
     a {
       text-decoration: none;
@@ -174,8 +174,9 @@ class PathPart extends LitPathInfo(LitElement) {
     this.isTriageMode = false;
   }
 
-  // relativePath, href and styleClass are computed when they're read. Like
-  // the Polymer ones, relativePath waits for path, and styleClass for isDir.
+  // relativePath, href and styleClass are computed when they're read:
+  // relativePath is undefined until path is set, and styleClass until
+  // isDir is.
   get relativePath() {
     return this.path === undefined ? undefined : this.computeDisplayableRelativePath(this.path);
   }
@@ -220,4 +221,4 @@ class PathPart extends LitPathInfo(LitElement) {
 
 window.customElements.define(PathPart.is, PathPart);
 
-export { LitPathInfo, PathPart };
+export { PathInfo, PathPart };

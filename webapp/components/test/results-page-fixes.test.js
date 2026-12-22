@@ -14,11 +14,11 @@
 import './util/fake-google-charts.js';
 import { assert, fixture, fixtureCleanup, html, nextFrame, waitUntil } from '@open-wc/testing';
 import sinon from 'sinon';
-import { LitTestRunsUIBase } from '../test-runs.js';
+import { TestRunsUIBase } from '../test-runs.js';
 import '../../views/wpt-app.js';
 import { TEST_RUNS_DATA } from './util/helpers.js';
 
-class TestRunsElement extends LitTestRunsUIBase {}
+class TestRunsElement extends TestRunsUIBase {}
 window.customElements.define('results-page-fixes-test-runs', TestRunsElement);
 
 // Each test's subtest passes, total and harness status in each run of

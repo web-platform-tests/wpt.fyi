@@ -33,7 +33,7 @@ suite('<wpt-toggle-button>', () => {
       assert.equal(el.getAttribute('aria-label'), 'Toggle Triage Mode');
     });
 
-    test('takes checked as a property, as Polymer bindings set it, without firing checked-changed', async() => {
+    test('takes checked as a property without firing checked-changed', async() => {
       const el = await fixture(html`<wpt-toggle-button></wpt-toggle-button>`);
       let events = 0;
       el.addEventListener('checked-changed', () => events++);
@@ -71,7 +71,7 @@ suite('<wpt-toggle-button>', () => {
       assert.isTrue(el.hasAttribute('checked'));
     });
 
-    test('checked-changed doesn\'t bubble, like Polymer\'s', async() => {
+    test('checked-changed doesn\'t bubble', async() => {
       const el = await fixture(html`<div><wpt-toggle-button></wpt-toggle-button></div>`);
       let bubbled = 0;
       el.addEventListener('checked-changed', () => bubbled++);
@@ -124,7 +124,7 @@ suite('<wpt-toggle-button>', () => {
   });
 
   suite('look', () => {
-    test('looks like an unchecked paper-toggle-button', async() => {
+    test('looks like an unchecked Material Design switch', async() => {
       // In an inline-flex row, as in github-login.
       const row = await fixture(html`<div style="display: inline-flex"><wpt-toggle-button></wpt-toggle-button></div>`);
       const el = row.querySelector('wpt-toggle-button');
@@ -147,11 +147,11 @@ suite('<wpt-toggle-button>', () => {
       assert.equal(getComputedStyle(knob).backgroundColor, 'rgb(250, 250, 250)');
       assert.equal(getComputedStyle(knob).boxShadow, 'rgba(0, 0, 0, 0.6) 0px 1px 5px 0px');
       assert.equal(getComputedStyle(knob).transform, 'none');
-      // An empty label still takes its 8px of spacing, as with paper-toggle-button.
+      // An empty label still takes its 8px of spacing.
       assert.equal(el.getBoundingClientRect().width, 46);
     });
 
-    test('looks like a checked paper-toggle-button', async() => {
+    test('looks like a checked Material Design switch', async() => {
       const el = await fixture(html`<wpt-toggle-button checked></wpt-toggle-button>`);
       const bar = getComputedStyle(part(el, '.bar'));
       assert.equal(bar.backgroundColor, 'rgb(63, 81, 181)');

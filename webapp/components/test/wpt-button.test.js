@@ -56,7 +56,7 @@ suite('<wpt-button>', () => {
       assert.isFalse(innerButton(el).hasAttribute('aria-pressed'));
     });
 
-    test('takes raised and disabled as properties, as Polymer bindings set them', async() => {
+    test('takes raised and disabled set as properties', async() => {
       const el = await fixture(html`<wpt-button>Go</wpt-button>`);
       el.raised = true;
       el.disabled = true;
@@ -91,7 +91,7 @@ suite('<wpt-button>', () => {
   });
 
   suite('look', () => {
-    test('looks like paper-button', async() => {
+    test('has the Material Design button look', async() => {
       const el = await fixture(html`<div style="font-size: 16px"><wpt-button>Go</wpt-button></div>`);
       const button = el.querySelector('wpt-button');
       const style = getComputedStyle(button);
@@ -109,7 +109,7 @@ suite('<wpt-button>', () => {
       assert.closeTo(parseFloat(inner.paddingLeft), 0.57 * 16, 0.01);
     });
 
-    test('a raised one has paper-button\'s 2dp shadow', async() => {
+    test('a raised one has the 2dp shadow', async() => {
       const el = await fixture(html`<wpt-button raised>Go</wpt-button>`);
       assert.include(getComputedStyle(innerButton(el)).boxShadow, 'rgba(0, 0, 0, 0.14) 0px 2px 2px 0px');
     });
@@ -129,7 +129,7 @@ suite('<wpt-button>', () => {
       assert.include(getComputedStyle(inner).boxShadow, 'rgba(0, 0, 0, 0.14) 0px 2px 2px 0px');
     });
 
-    test('can be styled from outside like paper-button', async() => {
+    test('can be styled from outside', async() => {
       const el = await fixture(html`
         <div>
           <style>.selected { background-color: rgb(25, 118, 210); color: white; text-transform: none; margin: 0; }</style>

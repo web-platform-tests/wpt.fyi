@@ -5,7 +5,7 @@
  */
 
 /**
- * The loading logic of LitLoadingState.
+ * The loading logic of LoadingState.
  */
 const LoadingStateMethods = (superClass) => class extends superClass {
   /**
@@ -77,14 +77,14 @@ const LoadingStateMethods = (superClass) => class extends superClass {
 };
 
 /**
- * LitLoadingState is a behaviour component for indicating when information is
+ * LoadingState is a behaviour component for indicating when information is
  * still being loaded (generally, fetched).
  *
  * `onLoadingComplete` is called synchronously, from the `loadingCount` setter,
  * when the count goes from a positive number back to 0. `isLoading` is
  * read-only and derived from `loadingCount`.
  */
-const LitLoadingState = (superClass) => class extends LoadingStateMethods(superClass) {
+const LoadingState = (superClass) => class extends LoadingStateMethods(superClass) {
   static properties = {
     /**
      * The number of active loading operations.
@@ -132,4 +132,4 @@ const LitLoadingState = (superClass) => class extends LoadingStateMethods(superC
   }
 };
 
-export { LitLoadingState };
+export { LoadingState };

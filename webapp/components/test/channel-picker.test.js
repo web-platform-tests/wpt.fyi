@@ -212,7 +212,6 @@ suite('<channel-picker>', () => {
       el.channel = 'beta';
       const event = await changed;
       assert.equal(event.detail.value, 'beta');
-      // Like Polymer's notifications, it doesn't bubble.
       assert.isFalse(event.bubbles);
     });
 

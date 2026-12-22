@@ -12,8 +12,8 @@ const MODIFIER_KEYS = ['Alt', 'AltGraph', 'CapsLock', 'Control', 'Fn', 'FnLock',
   'NumLock', 'OS', 'ScrollLock', 'Shift', 'Super', 'Symbol', 'SymbolLock'];
 
 /**
- * `<wpt-tabs>` holds `<wpt-tab>`s and selects one of them by index, which
- * replaces `paper-tabs` with the same look and API:
+ * `<wpt-tabs>` holds `<wpt-tab>`s and selects one of them by index, with the
+ * Material Design look:
  *
  *     <wpt-tabs .selected=${this.selectedTab} @selected-changed=${this.selectedTabChanged}>
  *       <wpt-tab>Pending runs</wpt-tab>
@@ -23,9 +23,9 @@ const MODIFIER_KEYS = ['Alt', 'AltGraph', 'CapsLock', 'Control', 'Fn', 'FnLock',
  * Clicking a tab selects and focuses it. Every change of `selected`, also from
  * script, fires a `selected-changed` event with the new index in
  * `detail.value`. A bar under the selected tab slides to the newly selected
- * one, like paper-tabs'.
+ * one.
  *
- * Keyboard, like paper-tabs: role="tablist", and only one tab can be reached
+ * Keyboard: role="tablist", and only one tab can be reached
  * with Tab (the selected one). Left and Right move the focus to the previous
  * or next tab, going round at the ends; Up, Down, Enter and Space select the
  * focused tab; Escape blurs it; typing the start of a tab's name focuses it.
@@ -36,8 +36,8 @@ class WptTabs extends LitElement {
     selected: { type: Number, noAccessor: true },
   };
 
-  // paper-tabs' look, with the selection bar color that wpt.fyi gives it
-  // (--paper-tabs-selection-bar-color: var(--wpt-blue-500)).
+  // Material Design tabs look, with var(--wpt-blue-500) as the selection
+  // bar color.
   static styles = css`
     :host {
       display: flex;
@@ -115,7 +115,7 @@ class WptTabs extends LitElement {
     this._selected = value;
     this.requestUpdate('selected', old);
     this._updateTabs();
-    // Like a Polymer property with notify: true.
+    // Every change, also from script, fires selected-changed.
     this.dispatchEvent(new CustomEvent('selected-changed', { detail: { value } }));
   }
 
@@ -134,7 +134,7 @@ class WptTabs extends LitElement {
     }
     this._updateTabs();
     // The bar is positioned in percent of the tabs' width, which is 0 while
-    // the tabs are hidden (e.g. in a closed dialog). Like paper-tabs, move it
+    // the tabs are hidden (e.g. in a closed dialog). So move it
     // again when the tabs' width changes, but not when a tab's does (e.g.
     // when its text turns bold with the focus).
     this._resizeObserver = new ResizeObserver(() => {
@@ -163,7 +163,7 @@ class WptTabs extends LitElement {
     }
   }
 
-  // Like paper-tabs when its tabs change.
+  // When the tabs change, marks the selected one and moves the bar to it.
   _onSlotChange() {
     this._updateTabs();
     this._moveBar(this.selectedTab, null);
@@ -184,8 +184,7 @@ class WptTabs extends LitElement {
     }
   }
 
-  // Moves the selection bar to |tab|, sliding from |old| if given, like
-  // paper-tabs.
+  // Moves the selection bar to |tab|, sliding from |old| if given.
   _moveBar(tab, old) {
     // Until the first render, there's no bar; the first resize places it.
     if (!this.hasUpdated) {
@@ -253,7 +252,7 @@ class WptTabs extends LitElement {
     if (!tab) {
       return;
     }
-    // Focus first, like paper-tabs: the bar goes under the tab as it looks
+    // Focus first, so that the bar goes under the tab as it looks
     // with the focus (bold).
     tab.focus();
     this.selected = this.tabs.indexOf(tab);
@@ -274,7 +273,7 @@ class WptTabs extends LitElement {
   }
 
   _onKeyDown(e) {
-    // Like paper-tabs, keep key presses inside the tabs from the page.
+    // Keep key presses inside the tabs from the page.
     e.stopPropagation();
     const tabs = this.tabs;
     const tab = this._tabOf(e.target);

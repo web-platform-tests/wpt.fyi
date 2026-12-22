@@ -45,7 +45,7 @@ suite('<wpt-progress>', () => {
     assert.equal(getComputedStyle(part(el, '.bar'), '::after').backgroundColor, 'rgb(224, 224, 224)');
   });
 
-  test('has paper-progress\'s keyframes', async() => {
+  test('has the Material Design indeterminate keyframes', async() => {
     const el = await fixture(html`<wpt-progress></wpt-progress>`);
     // A quarter of the way, the stripe has moved halfway in (translateX(-50%)
     // of 200px).

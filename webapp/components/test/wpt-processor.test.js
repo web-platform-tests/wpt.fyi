@@ -94,8 +94,8 @@ function $(el, selector) {
   return el.shadowRoot.querySelector(selector);
 }
 
-// <dom-if> hides its content (rather than removing it) when its condition
-// becomes false, so "shown" means actually laid out.
+// Whether a node is shown: in the DOM (Lit removes conditional content
+// rather than hiding it) and laid out (columns use the hidden attribute).
 function isShown(node) {
   return !!node && node.getClientRects().length > 0;
 }
@@ -532,7 +532,7 @@ suite('<wpt-processor>', () => {
       return Array.from(menu.querySelectorAll('input[type="checkbox"]'));
     }
 
-    test('opens from a native button that looks like a Vaadin icon button', async() => {
+    test('opens from a native icon button', async() => {
       const el = await fixture(html`<wpt-processor></wpt-processor>`);
       await rowsRendered(el, 2);
       const button = $(el, '#select-columns');
@@ -550,7 +550,7 @@ suite('<wpt-processor>', () => {
       assert.equal(style.borderTopWidth, '0px');
       assert.equal(style.boxShadow, 'none');
       // Keyboard focus (focus from a script, with no mouse use, counts as
-      // keyboard focus) shows Vaadin's focus ring. The outline is
+      // keyboard focus) shows a 2px blue focus ring. The outline is
       // transparent, so that it only shows in forced colors mode, which
       // removes box shadows and gives outlines a visible color.
       button.focus();

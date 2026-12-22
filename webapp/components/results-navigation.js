@@ -7,15 +7,14 @@
 import { paramsToQuery, queryToParams } from './query-state.js';
 
 /**
- * LitQueryBuilder keeps a query string (`query`) and its params
+ * QueryBuilder keeps a query string (`query`) and its params
  * (`queryParams`) in step. Its second argument is the expression that
  * computes the params, in the form 'method(arg, ...)', e.g.
  * 'parseQuery(query)'.
  *
  * The results pages read their query state right after changing it, so the
  * properties declared with `sync` in `static properties` (here and in the
- * mixins built on this one) have their effects at once, in the order
- * Polymer's did:
+ * mixins built on this one) have their effects at once, in this order:
  * - when a property changes, `_computedQueryParams` is computed again if the
  *   property is an argument of the computing expression (in-place changes
  *   aren't followed); then
@@ -25,12 +24,11 @@ import { paramsToQuery, queryToParams } from './query-state.js';
  * - an observer that sets a property runs that property's effects at once;
  * - setProperties() sets several properties, then runs their effects once;
  * - until the element is first connected, the effects wait; then they run
- *   once for all the properties set so far, as Polymer's did when the element
- *   was ready, followed by _queryStateReady().
+ *   once for all the properties set so far, followed by _queryStateReady().
  * They are reactive properties too: the element renders again after they
  * change.
  */
-const LitQueryBuilder = (superClass, opts_queryParamsComputer) => {
+const QueryBuilder = (superClass, opts_queryParamsComputer) => {
   const computer = parseComputer(opts_queryParamsComputer || 'parseQuery(query)');
 
   return class extends QueryBuilderMethods(superClass) {
@@ -193,8 +191,8 @@ const QueryBuilderMethods = (superClass) => class extends superClass {
   }
 };
 
-// Polymer's change check: a property changes unless it's set to the same
-// value (NaN doesn't change to NaN).
+// A property changes unless it's set to the same value (NaN doesn't change
+// to NaN).
 function hasChanged(value, old) {
   return old !== value && (old === old || value === value);
 }
@@ -206,4 +204,4 @@ function parseComputer(expression) {
   return { method, args: args.split(',').filter(arg => arg) };
 }
 
-export { LitQueryBuilder };
+export { QueryBuilder };

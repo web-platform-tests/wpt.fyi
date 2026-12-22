@@ -9,9 +9,8 @@ import sinon from 'sinon';
 import '../github-login.js';
 import { deepActiveElement, isDialogShown, pressKey } from './util/dialogs.js';
 
-// Whether the element is rendered and takes up space on the page. Content
-// that a dom-if no longer shows is hidden, not removed, so checking that an
-// element exists is not enough.
+// Whether the element is rendered and takes up space on the page (Lit
+// removes conditional content rather than hiding it).
 function isShown(element) {
   return !!element && element.getClientRects().length > 0;
 }

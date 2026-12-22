@@ -5,7 +5,7 @@
  */
 
 /**
- * Splits a path the way <app-route pattern="/:page"> does: the first segment
+ * Splits a path as a '/:page' route pattern does: the first segment
  * is the page and the rest is the tail (the subroute), e.g.
  * - '/results/dom/nodes/' gives { page: 'results', prefix: '/results', tail: '/dom/nodes/' };
  * - '/results/' gives the tail '/' and '/results' the tail '';
@@ -23,9 +23,9 @@ function matchPageRoute(path) {
 }
 
 /**
- * The path for a new tail (subroute) under a route's prefix, as <app-route>
- * writes it when its tail.path is set: the tail gets a leading '/' if it
- * doesn't have one, and an empty tail gives the prefix alone.
+ * The path for a new tail (subroute) under a route's prefix: the tail gets a
+ * leading '/' if it doesn't have one, and an empty tail gives the prefix
+ * alone.
  */
 function joinPageRoute(prefix, tail) {
   if (!tail) {
@@ -54,7 +54,7 @@ function sameState(a, b) {
   return a.path === b.path && a.query === b.query && a.hash === b.hash;
 }
 
-// The URL for a state, encoded like <iron-location> does: '?' and '#' in the
+// The URL for a state, encoded as follows: '?' and '#' in the
 // path, and '#' and '+' in the query, are escaped (see paramsToQuery in
 // query-state.js for '+').
 function buildUrl({ path, query, hash }) {
@@ -73,8 +73,7 @@ function buildUrl({ path, query, hash }) {
 }
 
 /**
- * LocationController keeps a page in sync with its URL, in place of
- * <app-location> and <app-route>:
+ * LocationController keeps a page in sync with its URL:
  * - path (decoded), query (as in the URL, without '?') and hash (decoded)
  *   follow the URL. With the Navigation API, they follow every same-document
  *   URL change (currententrychange), including history.pushState() by other
@@ -88,7 +87,7 @@ function buildUrl({ path, query, hash }) {
  *   navigations (link clicks, GET forms, but also location.assign() or
  *   setting location.search) to a path that matches urlSpace become
  *   same-document navigations, without a page load.
- *   Like <app-location>, they keep the focus and the scroll position. The
+ *   They keep the focus and the scroll position. The
  *   browser still handles everything else: links that open a new tab or
  *   window, downloads, other pages and origins, reloads. Without the Navigation
  *   API, links load the page as usual.
@@ -257,7 +256,7 @@ class LocationController {
       return;
     }
     // Nothing to load: the state follows the new URL (currententrychange).
-    // Keep the focus and the scroll position, as <app-location> did.
+    // Keep the focus and the scroll position.
     event.intercept({ focusReset: 'manual', scroll: 'manual' });
   }
 }

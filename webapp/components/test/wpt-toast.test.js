@@ -349,7 +349,7 @@ suite('<wpt-toast>', () => {
   });
 
   suite('look and position', () => {
-    test('looks like paper-toast', async() => {
+    test('looks like a Material Design snackbar', async() => {
       const toast = await fixture(html`<wpt-toast duration="0" text="Saved"></wpt-toast>`);
       toast.show();
       await toast.updateComplete;
@@ -361,7 +361,7 @@ suite('<wpt-toast>', () => {
       assert.equal(style.minHeight, '48px');
       assert.equal(style.padding, '16px 24px');
       assert.equal(style.fontSize, '14px');
-      // Like paper-toast, it has no line height of its own.
+      // It has no line height of its own.
       assert.equal(style.lineHeight, getComputedStyle(document.body).lineHeight);
       assert.equal(style.opacity, '1');
     });

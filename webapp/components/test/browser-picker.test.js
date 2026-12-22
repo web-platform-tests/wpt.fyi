@@ -185,7 +185,6 @@ suite('<browser-picker>', () => {
       el.browser = 'firefox';
       const event = await changed;
       assert.equal(event.detail.value, 'firefox');
-      // Like Polymer's notifications, it doesn't bubble.
       assert.isFalse(event.bubbles);
     });
 
@@ -280,7 +279,6 @@ suite('<browser-multi-picker>', () => {
     el.products = [{ browser_name: 'servo' }, { browser_name: 'deno' }];
     const event = await changed;
     assert.deepEqual(event.detail.value, ['servo', 'deno']);
-    // Like Polymer's notifications, it doesn't bubble.
     assert.isFalse(event.bubbles);
   });
 

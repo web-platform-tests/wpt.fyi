@@ -25,14 +25,14 @@ function cells() {
   return PASS_RATE_CLASSES.map(([name]) => html`<div class=${name}></div>`);
 }
 
-class LitColorsHost extends LitElement {
+class ColorsHost extends LitElement {
   static styles = wptColorsStyles;
 
   render() {
     return cells();
   }
 }
-window.customElements.define('lit-wpt-colors-host', LitColorsHost);
+window.customElements.define('wpt-colors-host', ColorsHost);
 
 function backgrounds(el) {
   return PASS_RATE_CLASSES.map(([name]) =>
@@ -41,8 +41,8 @@ function backgrounds(el) {
 
 suite('wpt-colors.js', () => {
   test('wptColorsStyles gives each pass-rate class its color token', async() => {
-    const wrapper = await fixture(html`<div style=${TOKENS}><lit-wpt-colors-host></lit-wpt-colors-host></div>`);
-    const el = wrapper.querySelector('lit-wpt-colors-host');
+    const wrapper = await fixture(html`<div style=${TOKENS}><wpt-colors-host></wpt-colors-host></div>`);
+    const el = wrapper.querySelector('wpt-colors-host');
     await el.updateComplete;
     assert.deepEqual(backgrounds(el), PASS_RATE_CLASSES.map((_, i) => `rgb(${i + 1}, 0, 0)`));
   });
