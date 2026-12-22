@@ -4,25 +4,49 @@
 
 import json
 import os
+import subprocess
 import tempfile
 import unittest
 import zipfile
-from unittest.mock import call, patch
+from unittest.mock import MagicMock, call, patch
 
+import requests
 from werkzeug.datastructures import MultiDict
 
 import test_util
 import wptreport
-from processor import Processor, process_report
+from processor import (
+    ArtifactDownloadError,
+    ArtifactNotFoundError,
+    Processor,
+    process_report,
+    sanitize_uri,
+)
 from test_server import AUTH_CREDENTIALS
+
+
+def _mock_response(headers=None, iter_content=None, status_error=None):
+    response = MagicMock()
+    response.__enter__.return_value = response
+    response.headers = headers or {}
+    if status_error is not None:
+        response.raise_for_status.side_effect = status_error
+    if iter_content is not None:
+        response.iter_content.side_effect = iter_content
+    return response
 
 
 class ProcessorTest(unittest.TestCase):
     def fake_downloads(self, mapping):
+        remaining = dict(mapping)
+
         def _download(path):
-            if path not in mapping:
+            if path not in remaining:
                 self.fail('Unexpected download: ' + path)
-            return mapping[path]
+            response = remaining.pop(path)
+            if isinstance(response, Exception):
+                raise response
+            return response
         return _download
 
     def fake_download(self, expected_path, response):
@@ -121,8 +145,7 @@ class ProcessorTest(unittest.TestCase):
     def test_download_azure_errors(self):
         with Processor() as p:
             p._download_gcs = self.fake_download(None, None)
-            p._download_http = self.fake_download(
-                'https://wpt.fyi/artifact.zip', None)
+            p._download_http = self.fake_download(None, None)
 
             # Incorrect param combinations (both results & azure_url):
             with self.assertRaises(AssertionError):
@@ -130,9 +153,298 @@ class ProcessorTest(unittest.TestCase):
                            [],
                            ['https://wpt.fyi/artifact.zip'])
 
-            # Download failure: no exceptions should be raised.
-            p.download([], [], ['https://wpt.fyi/artifact.zip'])
+            # Download failure: the error should be raised.
+            error = ArtifactDownloadError(
+                'https://wpt.fyi/artifact.zip', 'HTTP 500', status_code=500)
+            p._download_http = self.fake_download(
+                'https://wpt.fyi/artifact.zip', error)
+            with self.assertRaises(ArtifactDownloadError) as cm:
+                p.download([], [], ['https://wpt.fyi/artifact.zip'])
+            self.assertIs(cm.exception, error)
             self.assertEqual(len(p.results), 0)
+
+    def test_sanitize_uri(self):
+        cases = [
+            (
+                'https://example.com/a/b.zip?sv=2024&sig=secret#frag',
+                'https://example.com/a/b.zip',
+            ),
+            (
+                'https://user:pass@example.com:8443/report.json?token=xyz',
+                'https://example.com:8443/report.json',
+            ),
+            (
+                'http://[::1]:8080/test.json?a=1',
+                'http://[::1]:8080/test.json',
+            ),
+            (
+                'gs://wptd-results-buffer/uploader/id/0.json',
+                'gs://wptd-results-buffer/uploader/id/0.json',
+            ),
+            (
+                'https://example.com:99999/bad-port?sig=secret',
+                'https://example.com/bad-port',
+            ),
+        ]
+        for raw, expected in cases:
+            with self.subTest(raw=raw):
+                self.assertEqual(sanitize_uri(raw), expected)
+
+    def test_artifact_download_error_properties(self):
+        not_found = ArtifactNotFoundError(
+            'https://example.com/r.json?sig=secret')
+        self.assertEqual(not_found.uri, 'https://example.com/r.json')
+        self.assertEqual(not_found.status_code, 404)
+        self.assertTrue(not_found.is_missing)
+        self.assertEqual(
+            str(not_found),
+            'Failed to download https://example.com/r.json: HTTP 404',
+        )
+
+        gone = ArtifactDownloadError(
+            'https://example.com/r.json', 'HTTP 410', status_code=410)
+        self.assertTrue(gone.is_missing)
+
+        for code in (401, 403, 429, 500, None):
+            err = ArtifactDownloadError(
+                'https://example.com/r.json', 'err', status_code=code)
+            self.assertFalse(err.is_missing)
+
+    def test_download_azure_partial_failure(self):
+        with Processor() as p:
+            p._download_gcs = self.fake_download(None, None)
+            error = ArtifactDownloadError(
+                'https://wpt.fyi/artifact2.zip', 'HTTP 500', status_code=500)
+            # artifact3.zip is absent from the mapping, so requesting it would
+            # fail the test.
+            p._download_http = self.fake_downloads({
+                'https://wpt.fyi/artifact1.zip': 'artifact_test.zip',
+                'https://wpt.fyi/artifact2.zip': error,
+            })
+            with self.assertRaises(ArtifactDownloadError) as cm:
+                p.download([], [], [
+                    'https://wpt.fyi/artifact1.zip',
+                    'https://wpt.fyi/artifact2.zip',
+                    'https://wpt.fyi/artifact3.zip',
+                ])
+            self.assertIs(cm.exception, error)
+
+    def test_download_result_failure(self):
+        with Processor() as p:
+            error = ArtifactNotFoundError(
+                'https://wpt.fyi/wpt_report_2.json.gz')
+            p._download_gcs = self.fake_download(None, None)
+            p._download_http = self.fake_downloads({
+                'https://wpt.fyi/wpt_report_1.json.gz': '/fake/1.json.gz',
+                'https://wpt.fyi/wpt_report_2.json.gz': error,
+            })
+            with self.assertRaises(ArtifactNotFoundError):
+                p.download(
+                    [
+                        'https://wpt.fyi/wpt_report_1.json.gz',
+                        'https://wpt.fyi/wpt_report_2.json.gz',
+                        'https://wpt.fyi/wpt_report_3.json.gz',
+                    ],
+                    ['https://wpt.fyi/screenshot.txt.gz'],
+                    [],
+                )
+            self.assertEqual(len(p.results), 0)
+
+    def test_download_screenshot_failures(self):
+        with Processor() as p:
+            p._download_gcs = self.fake_download(None, None)
+            # HTTP 404 is skipped immediately on any attempt.
+            p._download_http = self.fake_downloads({
+                'https://wpt.fyi/r.json.gz': '/fake/r.json.gz',
+                'https://wpt.fyi/s1.txt.gz': ArtifactNotFoundError(
+                    'https://wpt.fyi/s1.txt.gz'),
+                'https://wpt.fyi/s2.txt.gz': '/fake/s2.txt.gz',
+            })
+            with self.assertLogs('processor', level='ERROR'):
+                p.download(
+                    ['https://wpt.fyi/r.json.gz'],
+                    ['https://wpt.fyi/s1.txt.gz', 'https://wpt.fyi/s2.txt.gz'],
+                    [],
+                )
+            self.assertListEqual(p.results, ['/fake/r.json.gz'])
+            self.assertListEqual(p.screenshots, ['/fake/s2.txt.gz'])
+
+            # HTTP 410 raises until last_missing_attempt, then is skipped.
+            gone = ArtifactDownloadError(
+                'https://wpt.fyi/s1.txt.gz', 'HTTP 410', status_code=410)
+            p._download_http = self.fake_downloads({
+                'https://wpt.fyi/r.json.gz': '/fake/r.json.gz',
+                'https://wpt.fyi/s1.txt.gz': gone,
+            })
+            with self.assertRaises(ArtifactDownloadError) as cm:
+                p.download(
+                    ['https://wpt.fyi/r.json.gz'],
+                    ['https://wpt.fyi/s1.txt.gz', 'https://wpt.fyi/s2.txt.gz'],
+                    [],
+                )
+            self.assertIs(cm.exception, gone)
+
+            p._download_http = self.fake_downloads({
+                'https://wpt.fyi/r.json.gz': '/fake/r.json.gz',
+                'https://wpt.fyi/s1.txt.gz': gone,
+                'https://wpt.fyi/s2.txt.gz': '/fake/s2.txt.gz',
+            })
+            with self.assertLogs('processor', level='ERROR'):
+                p.download(
+                    ['https://wpt.fyi/r.json.gz'],
+                    ['https://wpt.fyi/s1.txt.gz', 'https://wpt.fyi/s2.txt.gz'],
+                    [],
+                    last_missing_attempt=True,
+                )
+            self.assertListEqual(p.screenshots, ['/fake/s2.txt.gz'])
+
+            # HTTP 500 still raises at last_missing_attempt (even alongside a
+            # skipped 410), and is skipped once last_attempt is True.
+            server_err = ArtifactDownloadError(
+                'https://wpt.fyi/s2.txt.gz', 'HTTP 500', status_code=500)
+            p._download_http = self.fake_downloads({
+                'https://wpt.fyi/r.json.gz': '/fake/r.json.gz',
+                'https://wpt.fyi/s1.txt.gz': gone,
+                'https://wpt.fyi/s2.txt.gz': server_err,
+            })
+            with self.assertLogs('processor', level='ERROR'):
+                with self.assertRaises(ArtifactDownloadError) as cm:
+                    p.download(
+                        ['https://wpt.fyi/r.json.gz'],
+                        [
+                            'https://wpt.fyi/s1.txt.gz',
+                            'https://wpt.fyi/s2.txt.gz',
+                            'https://wpt.fyi/s3.txt.gz',
+                        ],
+                        [],
+                        last_missing_attempt=True,
+                    )
+            self.assertIs(cm.exception, server_err)
+
+            p._download_http = self.fake_downloads({
+                'https://wpt.fyi/r.json.gz': '/fake/r.json.gz',
+                'https://wpt.fyi/s1.txt.gz': server_err,
+                'https://wpt.fyi/s2.txt.gz': '/fake/s2.txt.gz',
+            })
+            p._download_gcs = self.fake_downloads({
+                'gs://wptd/s3.db': ArtifactDownloadError(
+                    'gs://wptd/s3.db', 'gsutil exited with status 1'),
+            })
+            with self.assertLogs('processor', level='ERROR'):
+                p.download(
+                    ['https://wpt.fyi/r.json.gz'],
+                    [
+                        'https://wpt.fyi/s1.txt.gz',
+                        'gs://wptd/s3.db',
+                        'https://wpt.fyi/s2.txt.gz',
+                    ],
+                    [],
+                    last_attempt=True,
+                )
+            self.assertListEqual(p.screenshots, ['/fake/s2.txt.gz'])
+
+    @patch('gsutil.copy')
+    def test_download_gcs_failure(self, copy):
+        copy.side_effect = subprocess.CalledProcessError(
+            1, ['gsutil', '-m', 'cp', 'gs://wptd/foo/bar.json', '/tmp/x'])
+        with Processor() as p:
+            with self.assertRaises(ArtifactDownloadError) as cm:
+                p._download_gcs('gs://wptd/foo/bar.json')
+            self.assertEqual(cm.exception.uri, 'gs://wptd/foo/bar.json')
+            self.assertIsNone(cm.exception.status_code)
+            self.assertFalse(cm.exception.is_missing)
+            self.assertEqual(
+                str(cm.exception),
+                'Failed to download gs://wptd/foo/bar.json: '
+                'gsutil exited with status 1',
+            )
+
+    @patch('processor.time.sleep')
+    @patch('requests.get')
+    def test_download_http_stream_retry_succeeds(self, get, sleep):
+        def flaky_stream(chunk_size):
+            yield b'partial'
+            raise requests.exceptions.ChunkedEncodingError('Connection broken')
+
+        first = _mock_response(iter_content=flaky_stream)
+        second = _mock_response(iter_content=lambda chunk_size: [b'complete'])
+        get.side_effect = [first, second]
+
+        with Processor() as p:
+            path = p._download_http('https://wpt.fyi/wpt_report.json')
+            with open(path, 'rb') as f:
+                self.assertEqual(f.read(), b'complete')
+            # Partial file from the failed first attempt was removed.
+            self.assertEqual(os.listdir(p._temp_dir), [os.path.basename(path)])
+        sleep.assert_called_once_with(1)
+        first.__exit__.assert_called_once()
+        second.__exit__.assert_called_once()
+
+    @patch('processor.time.sleep')
+    @patch('requests.get')
+    def test_download_http_stream_failure(self, get, sleep):
+        def broken_stream(chunk_size):
+            yield b'partial'
+            raise requests.exceptions.ChunkedEncodingError(
+                'https://blob.example/x?sig=secret')
+
+        first = _mock_response(iter_content=broken_stream)
+        second = _mock_response(iter_content=broken_stream)
+        get.side_effect = [first, second]
+
+        with Processor() as p:
+            with self.assertRaises(ArtifactDownloadError) as cm:
+                p._download_http('https://wpt.fyi/wpt_report.json?sig=orig')
+            self.assertEqual(cm.exception.uri,
+                             'https://wpt.fyi/wpt_report.json')
+            self.assertIsNone(cm.exception.status_code)
+            self.assertEqual(
+                str(cm.exception),
+                'Failed to download https://wpt.fyi/wpt_report.json: '
+                'ChunkedEncodingError',
+            )
+            self.assertEqual(os.listdir(p._temp_dir), [])
+        sleep.assert_called_once_with(1)
+        first.__exit__.assert_called_once()
+        second.__exit__.assert_called_once()
+
+    @patch('processor.time.sleep')
+    @patch('requests.get')
+    def test_download_http_closes_response_on_error(self, get, sleep):
+        resp_obj = MagicMock(status_code=500)
+        err = requests.HTTPError(
+            '500 Server Error for url: https://blob.example/x?sig=secret',
+            response=resp_obj,
+        )
+        first = _mock_response(status_error=err)
+        second = _mock_response(status_error=err)
+        get.side_effect = [first, second]
+
+        with Processor() as p:
+            with self.assertRaises(ArtifactDownloadError) as cm:
+                p._download_http('https://wpt.fyi/wpt_report.json')
+            self.assertEqual(cm.exception.status_code, 500)
+            self.assertNotIn('secret', str(cm.exception))
+        sleep.assert_called_once_with(1)
+        first.__exit__.assert_called_once()
+        second.__exit__.assert_called_once()
+
+    @patch('processor.time.sleep')
+    @patch('requests.get')
+    def test_download_http_error_without_response(self, get, _sleep):
+        get.side_effect = [
+            _mock_response(status_error=requests.HTTPError('boom')),
+            _mock_response(status_error=requests.HTTPError('boom')),
+        ]
+        with Processor() as p:
+            with self.assertRaises(ArtifactDownloadError) as cm:
+                p._download_http('https://wpt.fyi/wpt_report.json')
+            self.assertIsNone(cm.exception.status_code)
+            self.assertEqual(
+                str(cm.exception),
+                'Failed to download https://wpt.fyi/wpt_report.json: '
+                'HTTPError',
+            )
 
     def test_download_github(self):
         with Processor() as p:
@@ -269,7 +581,13 @@ class MockProcessorTest(unittest.TestCase):
         mock.assert_has_calls([
             call.update_status('654321', 'WPTFYI_PROCESSING', None,
                                'https://test.wpt.fyi/api'),
-            call.download(['https://wpt.fyi/wpt_report.json.gz'], [], []),
+            call.download(
+                ['https://wpt.fyi/wpt_report.json.gz'],
+                [],
+                [],
+                last_attempt=False,
+                last_missing_attempt=False,
+            ),
         ])
         mock.report.update_metadata.assert_called_once_with(
             revision='21917b36553562d21c14fe086756a57cbe8a381b',
@@ -296,7 +614,13 @@ class MockProcessorTest(unittest.TestCase):
             process_report('12345', params)
         mock.assert_has_calls([
             call.update_status('654321', 'WPTFYI_PROCESSING', None, None),
-            call.download(['https://wpt.fyi/wpt_report.json.gz'], [], []),
+            call.download(
+                ['https://wpt.fyi/wpt_report.json.gz'],
+                [],
+                [],
+                last_attempt=False,
+                last_missing_attempt=False,
+            ),
             call.load_report(),
             call.update_status(
                 '654321', 'INVALID',
@@ -319,10 +643,134 @@ class MockProcessorTest(unittest.TestCase):
             process_report('12345', params)
         mock.assert_has_calls([
             call.update_status('654321', 'WPTFYI_PROCESSING', None, None),
-            call.download([], [], []),
+            call.download(
+                [], [], [], last_attempt=False, last_missing_attempt=False),
             call.update_status('654321', 'EMPTY', None, None),
         ])
         mock.create_run.assert_not_called()
+
+    @patch('processor.Processor')
+    def test_params_plumbing_download_error(self, MockProcessor):
+        mock = MockProcessor.return_value
+        mock.__enter__.return_value = mock
+        mock.download.side_effect = ArtifactDownloadError(
+            'https://wpt.fyi/wpt_report_2.json.gz',
+            'HTTP 500',
+            status_code=500,
+        )
+
+        params = MultiDict({
+            'uploader': 'blade-runner',
+            'id': '654321',
+            'results': [
+                'https://wpt.fyi/wpt_report_1.json.gz',
+                'https://wpt.fyi/wpt_report_2.json.gz',
+            ],
+        })
+        with self.assertRaises(ArtifactDownloadError):
+            process_report('12345', params)
+
+        mock.update_status.assert_called_once_with(
+            '654321', 'WPTFYI_PROCESSING', None, None)
+        mock.load_report.assert_not_called()
+        mock.create_run.assert_not_called()
+
+    @patch('processor.Processor')
+    def test_params_plumbing_missing_error_exhausted(self, MockProcessor):
+        for error, expected_msg in (
+            (
+                ArtifactNotFoundError('https://wpt.fyi/r.json.gz?sig=secret'),
+                'Failed to download https://wpt.fyi/r.json.gz: HTTP 404',
+            ),
+            (
+                ArtifactDownloadError(
+                    'https://wpt.fyi/r.json.gz?sig=secret',
+                    'HTTP 410',
+                    status_code=410,
+                ),
+                'Failed to download https://wpt.fyi/r.json.gz: HTTP 410',
+            ),
+        ):
+            with self.subTest(status_code=error.status_code):
+                mock = MockProcessor.return_value
+                mock.reset_mock()
+                mock.__enter__.return_value = mock
+                mock.download.side_effect = error
+
+                params = MultiDict({
+                    'uploader': 'blade-runner',
+                    'id': '654321',
+                    'callback_url': 'https://test.wpt.fyi/api',
+                    'results': 'https://wpt.fyi/r.json.gz?sig=secret',
+                })
+                with self.assertLogs('processor', level='ERROR'):
+                    resp = process_report(
+                        '12345', params, last_missing_attempt=True)
+                self.assertEqual(resp, '')
+                mock.update_status.assert_has_calls([
+                    call('654321', 'WPTFYI_PROCESSING', None,
+                         'https://test.wpt.fyi/api'),
+                    call('654321', 'INVALID', expected_msg,
+                         'https://test.wpt.fyi/api'),
+                ])
+                mock.load_report.assert_not_called()
+                mock.create_run.assert_not_called()
+
+    @patch('processor.Processor')
+    def test_params_plumbing_transient_not_exhausted_at_missing_limit(
+        self, MockProcessor
+    ):
+        for code in (401, 403, 429, 500, None):
+            with self.subTest(status_code=code):
+                mock = MockProcessor.return_value
+                mock.reset_mock()
+                mock.__enter__.return_value = mock
+                mock.download.side_effect = ArtifactDownloadError(
+                    'https://wpt.fyi/r.json.gz', 'transient', status_code=code)
+
+                params = MultiDict({
+                    'uploader': 'blade-runner',
+                    'id': '654321',
+                    'results': 'https://wpt.fyi/r.json.gz',
+                })
+                with self.assertRaises(ArtifactDownloadError):
+                    process_report('12345', params, last_missing_attempt=True)
+                mock.update_status.assert_called_once_with(
+                    '654321', 'WPTFYI_PROCESSING', None, None)
+
+    @patch('processor.Processor')
+    def test_params_plumbing_download_error_last_attempt(self, MockProcessor):
+        for error, expected_msg in (
+            (
+                ArtifactDownloadError(
+                    'https://wpt.fyi/r.json.gz', 'HTTP 500', status_code=500),
+                'Failed to download https://wpt.fyi/r.json.gz: HTTP 500',
+            ),
+            (
+                ArtifactNotFoundError('https://wpt.fyi/r.json.gz'),
+                'Failed to download https://wpt.fyi/r.json.gz: HTTP 404',
+            ),
+        ):
+            with self.subTest(status_code=error.status_code):
+                mock = MockProcessor.return_value
+                mock.reset_mock()
+                mock.__enter__.return_value = mock
+                mock.download.side_effect = error
+
+                params = MultiDict({
+                    'uploader': 'blade-runner',
+                    'id': '654321',
+                    'results': 'https://wpt.fyi/r.json.gz',
+                })
+                with self.assertLogs('processor', level='ERROR'):
+                    resp = process_report('12345', params, last_attempt=True)
+                self.assertEqual(resp, '')
+                mock.update_status.assert_has_calls([
+                    call('654321', 'WPTFYI_PROCESSING', None, None),
+                    call('654321', 'INVALID', expected_msg, None),
+                ])
+                mock.load_report.assert_not_called()
+                mock.create_run.assert_not_called()
 
     @patch('processor.Processor')
     def test_params_plumbing_duplicate(self, MockProcessor):
@@ -367,14 +815,13 @@ class ProcessorDownloadServerTest(unittest.TestCase):
             with open(path, 'rb') as f:
                 self.assertEqual(f.read(), b'Hello, world!')
 
-    def test_download(self):
+    @patch('processor.time.sleep')
+    def test_download(self, _sleep):
         with Processor() as p:
-            p.TIMEOUT_WAIT = 0.1  # to speed up tests
             url_404 = self.url + '/404'
-            url_timeout = self.url + '/slow'
-            with self.assertLogs(level='ERROR') as lm:
+            with self.assertLogs('processor', level='ERROR') as lm:
                 p.download(
-                    [self.url + '/download/test.txt', url_timeout],
+                    [self.url + '/download/test.txt'],
                     [url_404],
                     [])
             self.assertEqual(len(p.results), 1)
@@ -382,8 +829,94 @@ class ProcessorDownloadServerTest(unittest.TestCase):
             self.assertEqual(len(p.screenshots), 0)
             self.assertListEqual(
                 lm.output,
-                ['ERROR:processor:Timed out fetching: ' + url_timeout,
-                 'ERROR:processor:Failed to fetch (404): ' + url_404])
+                ['ERROR:processor:Failed to download ' + url_404
+                 + ': HTTP 404'])
+
+    @patch('processor.time.sleep')
+    def test_download_http_not_found(self, _sleep):
+        with Processor() as p:
+            with self.assertRaises(ArtifactNotFoundError):
+                p._download_http(self.url + '/404')
+
+    @patch('processor.time.sleep')
+    def test_download_http_gone(self, _sleep):
+        with Processor() as p:
+            with self.assertRaises(ArtifactDownloadError) as cm:
+                p._download_http(self.url + '/status/410')
+            self.assertNotIsInstance(cm.exception, ArtifactNotFoundError)
+            self.assertEqual(cm.exception.status_code, 410)
+            self.assertTrue(cm.exception.is_missing)
+
+    @patch('processor.time.sleep')
+    def test_download_http_server_error(self, _sleep):
+        with Processor() as p:
+            with self.assertRaises(ArtifactDownloadError) as cm:
+                p._download_http(self.url + '/status/500')
+            self.assertNotIsInstance(cm.exception, ArtifactNotFoundError)
+            self.assertEqual(cm.exception.status_code, 500)
+            self.assertFalse(cm.exception.is_missing)
+
+    @patch('processor.time.sleep')
+    def test_download_http_redirect_error_sanitized(self, _sleep):
+        with Processor() as p:
+            with self.assertRaises(ArtifactDownloadError) as cm:
+                p._download_http(self.url + '/redirect-error?sig=origsecret')
+            self.assertEqual(cm.exception.status_code, 403)
+            self.assertFalse(cm.exception.is_missing)
+            self.assertNotIn('origsecret', str(cm.exception))
+            self.assertNotIn('redirectsecret', str(cm.exception))
+            self.assertNotIn('origsecret', cm.exception.uri)
+            self.assertNotIn('redirectsecret', cm.exception.uri)
+            self.assertEqual(
+                str(cm.exception),
+                f'Failed to download {self.url}/redirect-error: HTTP 403',
+            )
+
+    @patch('processor.time.sleep')
+    def test_download_http_timeout(self, _sleep):
+        with Processor() as p:
+            p.TIMEOUT_WAIT = 0.1  # to speed up tests
+            with self.assertRaises(ArtifactDownloadError) as cm:
+                p._download_http(self.url + '/slow')
+            self.assertNotIsInstance(cm.exception, ArtifactNotFoundError)
+            self.assertIsNone(cm.exception.status_code)
+            self.assertFalse(cm.exception.is_missing)
+            self.assertEqual(
+                str(cm.exception),
+                f'Failed to download {self.url}/slow: ReadTimeout',
+            )
+
+    @patch('processor.time.sleep')
+    @patch('processor.Processor.update_status')
+    def test_process_partial_download(self, update_status, _sleep):
+        # Regression test for #4043 and #5157: a run with missing archives
+        # should neither be published nor marked as empty.
+        params = MultiDict({
+            'uploader': 'blade-runner',
+            'id': '654321',
+            'archives': [
+                self.url + '/download/attachment',
+                self.url + '/404?sig=secret',
+            ],
+        })
+        with self.assertRaises(ArtifactDownloadError):
+            process_report('12345', params)
+        update_status.assert_called_once_with(
+            '654321', 'WPTFYI_PROCESSING', None, None)
+
+        update_status.reset_mock()
+        with self.assertLogs('processor', level='ERROR'):
+            resp = process_report('12345', params, last_missing_attempt=True)
+        self.assertEqual(resp, '')
+        update_status.assert_has_calls([
+            call('654321', 'WPTFYI_PROCESSING', None, None),
+            call(
+                '654321',
+                'INVALID',
+                f'Failed to download {self.url}/404: HTTP 404',
+                None,
+            ),
+        ])
 
     def test_download_content_disposition(self):
         with Processor() as p:

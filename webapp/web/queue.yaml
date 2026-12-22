@@ -3,6 +3,9 @@ queue:
   target: processor
   max_concurrent_requests: 5
   rate: 1/s
+  # MAX_MISSING_ATTEMPTS and MAX_ATTEMPTS in results-processor/main.py assume
+  # this backoff schedule (including the implicit default
+  # max_backoff_seconds: 3600).
   retry_parameters:
     task_age_limit: 14d
     min_backoff_seconds: 15

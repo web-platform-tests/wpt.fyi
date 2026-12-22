@@ -34,6 +34,26 @@ def slow():
     return 'Done'
 
 
+@app.route('/status/403', methods=['GET'])
+def status_403():
+    return ('Forbidden', 403)
+
+
+@app.route('/status/410', methods=['GET'])
+def status_410():
+    return ('Gone', 410)
+
+
+@app.route('/status/500', methods=['GET'])
+def status_500():
+    return ('Internal Server Error', 500)
+
+
+@app.route('/redirect-error', methods=['GET'])
+def redirect_error():
+    return flask.redirect('/status/403?sig=redirectsecret')
+
+
 @app.route('/download/attachment', methods=['GET'])
 def download_attachment():
     return flask.send_file('artifact_test.zip',
