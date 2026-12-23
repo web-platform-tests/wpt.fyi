@@ -37,10 +37,14 @@ import config
 DEFAULT_PROJECT = 'wptdashboard'
 # These are the release channels understood by wpt.fyi.
 RELEASE_CHANNEL_LABELS = frozenset({'stable', 'beta', 'experimental'})
-# Ignore inconsistent browser minor versions for now.
-# TODO(Hexcles): Remove this when the TC decision task is implemented.
-IGNORED_CONFLICTS = frozenset({'browser_build_id', 'browser_changeset',
-                               'version', 'os_build'})
+IGNORED_CONFLICTS = frozenset({
+    # Ignore inconsistent browser minor versions for now.
+    # TODO(Hexcles): Remove this when the TC decision task is implemented.
+    'browser_build_id', 'browser_changeset',
+    'version', 'os_build',
+    # Firefox's async event defaults vary by test type within a run.
+    'remoteAsyncTouchEvents', 'remoteAsyncWheelEvents',
+})
 
 # A map of abbreviations for test statuses. This will be used
 # to convert test statuses to smaller formats to store in summary files.
