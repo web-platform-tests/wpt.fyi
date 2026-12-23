@@ -190,6 +190,8 @@ class WPTReportTest(unittest.TestCase):
                     'browser_changeset': 'r1',
                     'version': 'v1',
                     'os_build': 'b1',
+                    'remoteAsyncTouchEvents': True,
+                    'remoteAsyncWheelEvents': True,
                 },
             }, f)
         with open(tmp_path, 'rb') as f:
@@ -203,6 +205,8 @@ class WPTReportTest(unittest.TestCase):
                     'browser_changeset': 'r2',
                     'version': 'v2',
                     'os_build': 'b2',
+                    'remoteAsyncTouchEvents': False,
+                    'remoteAsyncWheelEvents': False,
                 },
             }, f)
         with open(tmp_path, 'rb') as f:
@@ -211,6 +215,8 @@ class WPTReportTest(unittest.TestCase):
         self.assertIsNone(r.run_info['browser_changeset'])
         self.assertIsNone(r.run_info['version'])
         self.assertIsNone(r.run_info['os_build'])
+        self.assertIsNone(r.run_info['remoteAsyncTouchEvents'])
+        self.assertIsNone(r.run_info['remoteAsyncWheelEvents'])
 
     def test_load_gzip_json(self):
         # This case also covers the Unicode testing of load_json().
