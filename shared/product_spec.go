@@ -84,6 +84,8 @@ func (p ProductSpec) DisplayName() string {
 		return "WebView"
 	case "deno":
 		return "Deno"
+	case "diting":
+		return "Diting"
 	case "edge":
 		return "Edge"
 	case "firefox":

@@ -346,6 +346,7 @@ class AmendMetadata extends LitLoadingState(LitPathInfo(ProductInfo(LitElement))
       'chrome',
       'chromium',
       'deno',
+      'diting',
       'edge',
       'firefox',
       'ladybird',
@@ -376,6 +377,10 @@ class AmendMetadata extends LitLoadingState(LitPathInfo(ProductInfo(LitElement))
 
     if (product === 'deno') {
       return `https://github.com/denoland/deno/issues?q="${testName}"`;
+    }
+
+    if (product === 'diting') {
+      return `https://github.com/yinnho/diting/issues?q="${testName}"`;
     }
 
     if (product === 'firefox') {

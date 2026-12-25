@@ -13,12 +13,12 @@ import { Anomalies, Flakes, Insights, ReleaseRegressions } from '../wpt-insights
 // Every browser the pickers offer, in the order they are listed.
 const ALL_BROWSERS = [
   'android_webview', 'blitz', 'chrome_android', 'chrome_ios', 'chrome',
-  'chromium', 'deno', 'edge', 'firefox_android', 'firefox', 'flow', 'ladybird',
+  'chromium', 'deno', 'diting', 'edge', 'firefox_android', 'firefox', 'flow', 'ladybird',
   'node.js', 'safari', 'servo', 'webkitgtk', 'wpewebkit', 'wktr',
 ];
 const ALL_BROWSER_LABELS = [
   'WebView', 'Blitz', 'ChromeAndroid', 'ChromeIOS', 'Chrome', 'Chromium',
-  'Deno', 'Edge', 'Firefox Android', 'Firefox', 'Flow', 'Ladybird', 'Node.js',
+  'Deno', 'Diting', 'Edge', 'Firefox Android', 'Firefox', 'Flow', 'Ladybird', 'Node.js',
   'Safari', 'Servo', 'WebKitGTK', 'WPE WebKit', 'macOS WebKit',
 ];
 
