@@ -453,6 +453,31 @@ suite('<interop-dashboard>', () => {
       assert.equal(urlQuery(), '');
       assert.deepEqual(totalRow(scoreTables(el)[0]), ['TOTAL', '99.0%', '98.1%', '97.5%', '95.5%']);
     });
+
+    test('follows the URL on Back', async() => {
+      const el = await createDashboard();
+      const [stable, experimental] = toggles(el);
+      const select = shadow(el).querySelector('#featureSelect');
+      stable.click();
+      await nextFrame();
+      select.value = 'interop-2023-grid';
+      select.dispatchEvent(new Event('change'));
+      await nextFrame();
+
+      window.history.back();
+      await waitUntil(() => el.feature === 'summary', 'expected the summary view');
+      await nextFrame();
+      assert.equal(select.value, 'summary');
+      assert.isTrue(el.stable);
+      assert.equal(urlQuery(), 'stable');
+
+      window.history.back();
+      await waitUntil(() => !el.stable, 'expected the experimental view');
+      await nextFrame();
+      assert.equal(stable.getAttribute('aria-pressed'), 'false');
+      assert.equal(experimental.getAttribute('aria-pressed'), 'true');
+      assert.equal(urlQuery(), '');
+    });
   });
 
   suite('feature chart', () => {

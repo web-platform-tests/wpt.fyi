@@ -661,6 +661,7 @@ class InteropDashboard extends LitWPTFlags(LitElement) {
 
   connectedCallback() {
     super.connectedCallback();
+    window.addEventListener('popstate', this.#onPopState);
     // Load the dashboard the first time it's connected, as Polymer's ready()
     // did.
     if (!this.#loadStarted) {
@@ -668,6 +669,26 @@ class InteropDashboard extends LitWPTFlags(LitElement) {
       this.load();
     }
   }
+
+  disconnectedCallback() {
+    window.removeEventListener('popstate', this.#onPopState);
+    super.disconnectedCallback();
+  }
+
+  // Back and Forward change the URL, so read the view from it again. The mobile
+  // view is left out: changing it loads another page.
+  #onPopState = async() => {
+    if (!this.#loaded) {
+      return;
+    }
+    const params = (new URL(document.location)).searchParams;
+    this.stable = params.get('stable') !== null && !this.isMobileScoresView;
+    this.feature = params.get('feature') || this.getYearProp('summaryFeatureName');
+    await this.updateComplete;
+    this.renderRoot.querySelector('#featureSelect').value = this.feature;
+    this.renderRoot.querySelector('#toggleStable').setAttribute('aria-pressed', this.stable);
+    this.renderRoot.querySelector('#toggleExperimental').setAttribute('aria-pressed', !this.stable);
+  };
 
   updated(changedProperties) {
     super.updated(changedProperties);
