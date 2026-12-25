@@ -28,6 +28,7 @@ const ALL_OPTIONS = [
   { value: 'chrome', label: 'Chrome', logo: '/static/chrome_64x64.png' },
   { value: 'chromium', label: 'Chromium', logo: '/static/chromium_64x64.png' },
   { value: 'deno', label: 'Deno', logo: '/static/deno_64x64.png' },
+  { value: 'diting', label: 'Diting', logo: '/static/diting_64x64.png' },
   { value: 'edge', label: 'Edge', logo: '/static/edge_64x64.png' },
   { value: 'firefox_android', label: 'Firefox Android', logo: '/static/geckoview_64x64.png' },
   { value: 'firefox', label: 'Firefox', logo: '/static/firefox_64x64.png' },
@@ -98,7 +99,7 @@ suite('<browser-picker>', () => {
     });
 
     test('offers the given products, in order, with their logos', async() => {
-      const el = await rendered(await fixture(html`<browser-picker .products=${AllProducts}></browser-picker>`), 18);
+      const el = await rendered(await fixture(html`<browser-picker .products=${AllProducts}></browser-picker>`), ALL_OPTIONS.length);
       assert.deepEqual(await options(el), ALL_OPTIONS);
     });
 
@@ -114,7 +115,7 @@ suite('<browser-picker>', () => {
     test('updates the options when the products change', async() => {
       const el = await rendered(await fixture(html`<browser-picker></browser-picker>`), 4);
       el.products = AllProducts;
-      await rendered(el, 18);
+      await rendered(el, ALL_OPTIONS.length);
       assert.deepEqual(await options(el), ALL_OPTIONS);
     });
 
@@ -146,13 +147,13 @@ suite('<browser-picker>', () => {
     });
 
     test('shows the browser set by the attribute', async() => {
-      const el = await rendered(await fixture(html`<browser-picker browser="node.js" .products=${AllProducts}></browser-picker>`), 18);
+      const el = await rendered(await fixture(html`<browser-picker browser="node.js" .products=${AllProducts}></browser-picker>`), ALL_OPTIONS.length);
       assert.equal(el.browser, 'node.js');
       assert.equal(shownValue(el), 'Node.js');
     });
 
     test('shows the browser set by the property', async() => {
-      const el = await rendered(await fixture(html`<browser-picker .products=${AllProducts}></browser-picker>`), 18);
+      const el = await rendered(await fixture(html`<browser-picker .products=${AllProducts}></browser-picker>`), ALL_OPTIONS.length);
       el.browser = 'firefox_android';
       await waitUntil(() => shownValue(el) === 'Firefox Android', `shows ${shownValue(el)}`);
       el.browser = 'safari';
@@ -165,7 +166,7 @@ suite('<browser-picker>', () => {
     });
 
     test('changes when the user chooses a browser', async() => {
-      const el = await rendered(await fixture(html`<browser-picker .products=${AllProducts}></browser-picker>`), 18);
+      const el = await rendered(await fixture(html`<browser-picker .products=${AllProducts}></browser-picker>`), ALL_OPTIONS.length);
       await choose(el, 'ladybird');
       assert.equal(el.browser, 'ladybird');
       assert.equal(shownValue(el), 'Ladybird');
@@ -366,10 +367,10 @@ suite('<browser-multi-picker>', () => {
   test('checkboxes added when the products change also update selected', async() => {
     const el = await multiPicker();
     el.products = AllProducts.filter(p => p.browser_name !== 'chrome');
-    await waitUntil(() => checkboxes(el).length === 17, 'checkboxes did not update');
+    await waitUntil(() => checkboxes(el).length === ALL_OPTIONS.length - 1, 'checkboxes did not update');
     checkbox(el, 'wktr').click();
     assert.notInclude(el.selected, 'wktr');
-    assert.lengthOf(el.selected, 16);
+    assert.lengthOf(el.selected, ALL_OPTIONS.length - 2);
     checkbox(el, 'wktr').click();
     assert.include(el.selected, 'wktr');
   });
@@ -392,7 +393,7 @@ suite('<browser-multi-picker>', () => {
       const el = await fixture(html`<wpt-anomalies></wpt-anomalies>`);
       const picker = el.shadowRoot.querySelector('browser-multi-picker');
       // The browser picker chooses chrome, so the others are every other product.
-      await waitUntil(() => checkboxes(picker).length === 17, 'the other products did not render');
+      await waitUntil(() => checkboxes(picker).length === ALL_OPTIONS.length - 1, 'the other products did not render');
       return { el, picker };
     }
 

@@ -381,6 +381,7 @@ suite('wpt-amend-metadata', () => {
       expect(appFixture.getSearchURL('/a/b.html', 'ladybird')).to.equal('https://github.com/LadybirdBrowser/ladybird/issues?q="/a/b"');
       expect(appFixture.getSearchURL('/a/b.html', 'blitz')).to.equal('https://github.com/DioxusLabs/blitz/issues?q="/a/b"');
       expect(appFixture.getSearchURL('/a/b.html', 'deno')).to.equal('https://github.com/denoland/deno/issues?q="/a/b"');
+      expect(appFixture.getSearchURL('/a/b.html', 'diting')).to.equal('https://github.com/yinnho/diting/issues?q="/a/b"');
       expect(appFixture.getSearchURL('/a/b.html', 'node.js')).to.equal('https://github.com/nodejs/node/issues?q="/a/b"');
     });
     test('hasSearchURL', () => {

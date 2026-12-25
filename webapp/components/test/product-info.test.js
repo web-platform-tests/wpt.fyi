@@ -15,6 +15,7 @@ suite('ProductInfo', () => {
   test('displayName', () => {
     expect(productInfo.displayName('chrome')).to.equal('Chrome');
     expect(productInfo.displayName('chrome-experimental')).to.equal('Chrome');
+    expect(productInfo.displayName('diting')).to.equal('Diting');
     expect(productInfo.displayName('uc')).to.equal('UC Browser');
     expect(productInfo.displayName('unknown-browser')).to.equal('unknown-browser');
   });
@@ -33,6 +34,7 @@ suite('ProductInfo', () => {
     expect(productInfo.displayLogo(undefined, undefined)).to.equal(undefined);
     expect(productInfo.displayLogo('browser', undefined)).to.equal('/static/browser_64x64.png');
     expect(productInfo.displayLogo('servo', ['nightly'])).to.equal('/static/servo_64x64.png');
+    expect(productInfo.displayLogo('diting', ['experimental'])).to.equal('/static/diting_64x64.png');
     expect(productInfo.displayLogo('chrome', ['nightly'])).to.equal('/static/chromium_64x64.png');
     expect(productInfo.displayLogo('chrome', ['dev'])).to.equal('/static/chrome-dev_64x64.png');
     expect(productInfo.displayLogo('firefox', ['stable'])).to.equal('/static/firefox_64x64.png');
@@ -164,6 +166,7 @@ for (const host of productInfoHosts) {
       assert.equal(el.displayName('chrome'), 'Chrome');
       assert.equal(el.displayLogo('chrome', ['dev']), '/static/chrome-dev_64x64.png');
       assert.equal(el.shortVersion('chrome', '120.0.6099.71'), '120');
+      assert.equal(el.shortVersion('diting', '0.19.0'), '0.19');
       assert.equal(el.getSpec({browser_name: 'chrome', labels: ['beta']}), 'chrome[beta]');
       assert.isTrue(el.computeIsLatest('latest'));
     });
