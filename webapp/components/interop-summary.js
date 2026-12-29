@@ -46,6 +46,18 @@ class InteropSummary extends LitElement {
       margin-right: auto;
     }
 
+    .summary-value {
+      width: max-content;
+      letter-spacing: -0.05em;
+      text-indent: -0.05em;
+      text-align: center;
+    }
+
+    /* Kerns the first digit of 3-digit values, the only ones wider than 2 characters. */
+    .summary-value::first-letter {
+      margin-right: clamp(-0.15em, (2ch - 100%) * 999, 0px);
+    }
+
     .smaller-summary-number {
       font-size: 3.5em;
       width: 2.5ch;
@@ -133,19 +145,19 @@ class InteropSummary extends LitElement {
         <div class="summary-number-row" id="totalSummaryRow">
           <!-- Interop -->
           <div id="interopSummary" class="summary-flex-item" tabindex="0" data-year=${this.year ?? nothing}>
-            <div class="summary-number score-number smaller-summary-number">--</div>
+            <div class="summary-number score-number smaller-summary-number"><span class="summary-value">--</span></div>
             <h3 class="summary-title">INTEROP</h3>
           </div>
           <!-- Investigations -->
           <div id="investigationSummary" class="summary-flex-item" tabindex="0">
-            <div id="investigationNumber" class="summary-number smaller-summary-number">--</div>
+            <div id="investigationNumber" class="summary-number smaller-summary-number"><span class="summary-value">--</span></div>
             <h3 class="summary-title">INVESTIGATIONS</h3>
           </div>
         </div>
         <div class="summary-number-row" id="browserSummaryRow">
           ${(this.getYearProp('browserInfo') || []).map(browserInfo => html`
             <div class="summary-flex-item" tabindex="0">
-              <div class="summary-number score-number browser-score smaller-summary-number">--</div>
+              <div class="summary-number score-number browser-score smaller-summary-number"><span class="summary-value">--</span></div>
               ${this.isChromeEdgeCombo(browserInfo) ? html`
                 <!-- Chrome/Edge -->
                 ${this.stable ? html`
@@ -191,7 +203,7 @@ class InteropSummary extends LitElement {
           `)}
           ${this.isMobileScoresView ? html`
             <div class="summary-flex-item" tabindex="0">
-              <div class="summary-number score-number browser-score smaller-summary-number">--</div>
+              <div class="summary-number score-number browser-score smaller-summary-number"><span class="summary-value">--</span></div>
               <div class="summary-browser-name">
                 <figure>
                   <img src="/static/wktr_64x64.png" width="36" alt="Safari iOS" />
@@ -286,11 +298,12 @@ class InteropSummary extends LitElement {
     return roundedScore;
   }
 
-  // Takes a summary number div and changes the value to match the score (with CountUp).
+  // Takes a summary number div and changes its value to match the score (with CountUp).
   updateSummaryScore(number, score) {
     score = this.roundScore(score);
-    const curScore = number.innerText;
-    new CountUp(number, score, {
+    const value = number.querySelector('.summary-value');
+    const curScore = value.innerText;
+    new CountUp(value, score, {
       startVal: curScore === '--' ? 0 : curScore
     }).start();
     const colors = calculateColor(score);

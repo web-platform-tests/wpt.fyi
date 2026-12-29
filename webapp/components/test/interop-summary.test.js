@@ -257,6 +257,32 @@ suite('<interop-summary>', () => {
     });
   });
 
+  suite('digit spacing', () => {
+    // The distance from the start of each digit to the start of the next.
+    function digitSteps(value) {
+      const text = value.firstChild;
+      const lefts = [...text.data].map((_, i) => {
+        const range = document.createRange();
+        range.setStart(text, i);
+        range.setEnd(text, i + 1);
+        return range.getBoundingClientRect().left;
+      });
+      return lefts.slice(1).map((left, i) => left - lefts[i]);
+    }
+
+    test('moves the first digit closer only in a 3-digit score', async() => {
+      const el = await createSummary('2024');
+      const value = el.shadowRoot.querySelector('#interopSummary .summary-value');
+      value.textContent = '99';
+      const [twoDigitStep] = digitSteps(value);
+      value.textContent = '100';
+      const [firstStep, secondStep] = digitSteps(value);
+      // Browsers may round the position of each digit to a whole pixel.
+      assert.closeTo(secondStep, twoDigitStep, 1);
+      assert.isBelow(firstStep, secondStep - 2);
+    });
+  });
+
   suite('number size', () => {
     function smallerNumbers(el) {
       return el.shadowRoot.querySelectorAll('.summary-number.smaller-summary-number').length;
