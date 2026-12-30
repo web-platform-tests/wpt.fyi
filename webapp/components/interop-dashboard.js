@@ -390,8 +390,8 @@ class InteropDashboard extends LitWPTFlags(LitElement) {
         <div class="grid-item grid-item-header">
           <h1>${this.dashboardTitle}</h1>
           <div class="channel-area">
-            <wpt-button id="toggleStable" class=${this.stableButtonClass(this.stable, this.isMobileScoresView)} @click=${this.clickStable}>Stable</wpt-button>
-            <wpt-button id="toggleExperimental" class=${this.experimentalButtonClass(this.stable, this.isMobileScoresView)} @click=${this.clickExperimental}>Experimental</wpt-button>
+            <wpt-button id="toggleStable" aria-pressed=${this.stable} class=${this.stableButtonClass(this.stable, this.isMobileScoresView)} @click=${this.clickStable}>Stable</wpt-button>
+            <wpt-button id="toggleExperimental" aria-pressed=${!this.stable} class=${this.experimentalButtonClass(this.stable, this.isMobileScoresView)} @click=${this.clickExperimental}>Experimental</wpt-button>
             <wpt-button id="toggleMobile" class=${this.mobileButtonClass(this.isMobileScoresView)} @click=${this.clickMobile} ?hidden=${!this.shouldShowMobileScoresView()}>Mobile</wpt-button>
           </div>
           <div class="text-center" id="mobileWarning" ?hidden=${!this.isMobileScoresView}>
@@ -707,12 +707,18 @@ class InteropDashboard extends LitWPTFlags(LitElement) {
 
   connectedCallback() {
     super.connectedCallback();
+    window.addEventListener('popstate', this.onPopState);
     // Load the dashboard the first time it's connected, as Polymer's ready()
     // did.
     if (!this.#loadStarted) {
       this.#loadStarted = true;
       this.load();
     }
+  }
+
+  disconnectedCallback() {
+    super.disconnectedCallback();
+    window.removeEventListener('popstate', this.onPopState);
   }
 
   updated(changedProperties) {
@@ -782,8 +788,6 @@ class InteropDashboard extends LitWPTFlags(LitElement) {
     this.requestUpdate();
     await this.updateComplete;
 
-    this.renderRoot.querySelector('#toggleStable').setAttribute('aria-pressed', this.stable);
-    this.renderRoot.querySelector('#toggleExperimental').setAttribute('aria-pressed', !this.stable);
     // Keep the block-level design for interop 2021-2022
     if (this.year === '2021' || this.year === '2022' || this.isMobileScoresView) {
       const gridContainerDiv = this.renderRoot.querySelector('.grid-container');
@@ -796,6 +800,21 @@ class InteropDashboard extends LitWPTFlags(LitElement) {
       extraDescriptionDiv.style.display = 'none';
     }
   }
+
+  // Show the view in the URL after going back or forward. Changing to or from
+  // the mobile view loads the page again, so that option stays the same.
+  onPopState = () => {
+    if (!this.#loaded) {
+      return;
+    }
+    const params = (new URL(document.location)).searchParams;
+    const summary = this.getYearProp('summaryFeatureName');
+    this.stable = params.get('stable') !== null;
+    this.embedded = params.get('embedded') !== null;
+    this.feature = params.get('feature') || summary;
+    this.renderRoot.querySelector('#featureSelect').value =
+      this.selectableFeatures.includes(this.feature) ? this.feature : summary;
+  };
 
   onFeatureSelectChange(e) {
     this.feature = e.target.value;
@@ -1086,8 +1105,6 @@ class InteropDashboard extends LitWPTFlags(LitElement) {
     } else {
       this.stable = false;
       this.isMobileScoresView = false;
-      this.renderRoot.querySelector('#toggleStable').setAttribute('aria-pressed', false);
-      this.renderRoot.querySelector('#toggleExperimental').setAttribute('aria-pressed', true);
     }
   }
 
@@ -1100,8 +1117,6 @@ class InteropDashboard extends LitWPTFlags(LitElement) {
     } else {
       this.stable = true;
       this.isMobileScoresView = false;
-      this.renderRoot.querySelector('#toggleStable').setAttribute('aria-pressed', true);
-      this.renderRoot.querySelector('#toggleExperimental').setAttribute('aria-pressed', false);
     }
   }
 

@@ -980,6 +980,32 @@ suite('<interop-dashboard>', () => {
     });
   });
 
+  test('going back and forward restores the focus area and the channel', async() => {
+    const el = await createDashboard();
+    const select = featureSelect(el);
+    const stable = shadow(el).querySelector('#toggleStable');
+    const view = () => [el.feature, select.value, el.stable, stable.getAttribute('aria-pressed')];
+    async function traverse(delta) {
+      const popstate = new Promise(resolve => window.addEventListener('popstate', resolve, { once: true }));
+      window.history.go(delta);
+      await popstate;
+      await el.updateComplete;
+    }
+    const feature = 'interop-2023-grid';
+    select.value = feature;
+    select.dispatchEvent(new Event('change'));
+    await el.updateComplete;
+    stable.click();
+    await el.updateComplete;
+
+    await traverse(-1);
+    assert.deepEqual(view(), [feature, feature, false, 'false']);
+    await traverse(-1);
+    assert.deepEqual(view(), ['summary', 'summary', false, 'false']);
+    await traverse(2);
+    assert.deepEqual(view(), [feature, feature, true, 'true']);
+  });
+
   suite('URL', () => {
     // Creates a 2023 dashboard with the URL query, letting setUp() change the
     // element before it is connected. Returns the element and each
