@@ -10,6 +10,7 @@ import { InteropDataManager } from './interop-data-manager.js';
 import { LitWPTFlags } from './wpt-flags.js';
 import { calculateColor } from './utils.js';
 import './wpt-button.js';
+import './wpt-icon.js';
 import { LitElement, css, html, nothing } from 'lit';
 import { guard } from 'lit/directives/guard.js';
 import { ifDefined } from 'lit/directives/if-defined.js';
@@ -158,9 +159,25 @@ class InteropDashboard extends LitWPTFlags(LitElement) {
         }
 
         .focus-area {
-          font-size: 24px;
-          text-align: center;
+          display: flex;
+          align-items: center;
+          justify-content: center;
+          gap: 4px;
           margin-block: 0 10px;
+        }
+
+        .focus-area-nav {
+          display: flex;
+          padding: 4px;
+          color: var(--wpt-grey-600);
+        }
+
+        .focus-area-nav:hover {
+          color: black;
+        }
+
+        .focus-area-nav:not([href]) {
+          color: var(--wpt-grey-400);
         }
 
         .prose {
@@ -241,6 +258,7 @@ class InteropDashboard extends LitWPTFlags(LitElement) {
         }
 
         #featureSelect {
+          min-width: 0;
           padding: 0.5rem;
           font-size: 16px;
         }
@@ -578,6 +596,7 @@ class InteropDashboard extends LitWPTFlags(LitElement) {
         <div class="grid-item grid-item-graph">
           <section class="focus-area-section">
             <div class="focus-area">
+              ${this.renderFeatureNavLink('Previous', 'chevron-left', -1)}
               <select id="featureSelect" @change=${this.onFeatureSelectChange}>
                 <option value="summary">${this.getSummaryOptionText()}</option>
                 ${this.getYearProp('tableSections').filter(this.filterGroupSections()).map(section => html`
@@ -590,6 +609,7 @@ class InteropDashboard extends LitWPTFlags(LitElement) {
                   </optgroup>
                 `)}
               </select>
+              ${this.renderFeatureNavLink('Next', 'chevron-right', 1)}
             </div>
 
             <div id="featureReferenceList">
@@ -622,6 +642,32 @@ class InteropDashboard extends LitWPTFlags(LitElement) {
           `)}
         </div>
       </footer>
+    `;
+  }
+
+  // A link to the option of the feature select that is `offset` places from the
+  // current one, or a disabled link if there is none.
+  renderFeatureNavLink(label, icon, offset) {
+    const features = this.selectableFeatures;
+    // The select shows the summary for an unknown feature.
+    const index = Math.max(features.indexOf(this.feature), 0);
+    const feature = features[index + offset];
+    const name = feature && (feature === this.getYearProp('summaryFeatureName')
+      ? this.getSummaryOptionText()
+      : this.getRowInfo(feature, 'description'));
+    const url = feature && this.viewUrl(feature);
+    // The tabindex keeps the focus on the link when it becomes disabled.
+    return html`
+      <a class="focus-area-nav"
+         role="link"
+         tabindex="0"
+         href=${ifDefined(url)}
+         title=${ifDefined(name)}
+         aria-label=${name ? `${label}: ${name}` : label}
+         aria-disabled=${feature ? nothing : 'true'}
+         @click=${e => this.onFeatureNavClick(e, feature)}>
+        <wpt-icon icon=${icon}></wpt-icon>
+      </a>
     `;
   }
 
@@ -680,7 +726,7 @@ class InteropDashboard extends LitWPTFlags(LitElement) {
     if (!this._urlParamsInitialized
         || changedProperties.has('embedded') || changedProperties.has('stable')
         || changedProperties.has('feature') || changedProperties.has('isMobileScoresView')) {
-      this.updateUrlParams(this.embedded, this.stable, this.feature, this.isMobileScoresView);
+      this.updateUrlParams();
     }
   }
 
@@ -753,6 +799,29 @@ class InteropDashboard extends LitWPTFlags(LitElement) {
 
   onFeatureSelectChange(e) {
     this.feature = e.target.value;
+  }
+
+  onFeatureNavClick(e, feature) {
+    if (!feature) {
+      return;
+    }
+    // Let the browser open the link in another tab or window.
+    if (e.ctrlKey || e.metaKey || e.shiftKey || e.altKey) {
+      return;
+    }
+    e.preventDefault();
+    this.renderRoot.querySelector('#featureSelect').value = feature;
+    this.feature = feature;
+  }
+
+  // The values of the feature select's options, in order.
+  get selectableFeatures() {
+    return [
+      this.getYearProp('summaryFeatureName'),
+      ...this.getYearProp('tableSections')
+        .filter(this.filterGroupSections())
+        .flatMap(section => section.rows),
+    ];
   }
 
   getSubtotalScoreStyle(section, isStable) {
@@ -960,30 +1029,13 @@ class InteropDashboard extends LitWPTFlags(LitElement) {
     return this.getBrowserScoreForFeature(browserIndex, summaryFeatureName, this.stable);
   }
 
-  updateUrlParams(embedded, isStable, feature, isMobileScoresView) {
+  updateUrlParams() {
     // Our observer may be called before the feature is set, so debounce that.
-    if (feature === undefined) {
+    if (this.feature === undefined) {
       return;
     }
 
-    const params = [];
-    if (feature && feature !== this.getYearProp('summaryFeatureName')) {
-      params.push(`feature=${feature}`);
-    }
-    if (isStable) {
-      params.push('stable');
-    }
-    if (embedded) {
-      params.push('embedded');
-    }
-    if (isMobileScoresView) {
-      params.push('mobile-view');
-    }
-
-    let url = location.pathname;
-    if (params.length) {
-      url += `?${params.join('&')}`;
-    }
+    const url = this.viewUrl(this.feature);
     // The first call comes from setting up the page: update its history entry
     // instead of adding another one for the same page.
     if (!this._urlParamsInitialized) {
@@ -992,6 +1044,25 @@ class InteropDashboard extends LitWPTFlags(LitElement) {
     } else if (url !== `${location.pathname}${location.search}`) {
       history.pushState('', '', url);
     }
+  }
+
+  // The URL of the current view, showing the given feature.
+  viewUrl(feature) {
+    const params = [];
+    if (feature && feature !== this.getYearProp('summaryFeatureName')) {
+      params.push(`feature=${feature}`);
+    }
+    if (this.stable) {
+      params.push('stable');
+    }
+    if (this.embedded) {
+      params.push('embedded');
+    }
+    if (this.isMobileScoresView) {
+      params.push('mobile-view');
+    }
+
+    return params.length ? `${location.pathname}?${params.join('&')}` : location.pathname;
   }
 
   experimentalButtonClass(stable, isMobileScoresView) {
