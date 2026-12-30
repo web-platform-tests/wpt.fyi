@@ -11,8 +11,8 @@ import { WptIcon } from '../wpt-icon.js';
 // Every icon that wpt.fyi uses.
 const USED_ICONS = [
   'add', 'arrow-drop-down', 'bug-report', 'chevron-left', 'chevron-right',
-  'compare', 'delete', 'done', 'error', 'exit-to-app', 'filter-list',
-  'help-outline', 'info', 'label', 'menu',
+  'compare', 'delete', 'done', 'error', 'exit-to-app', 'expand-more',
+  'filter-list', 'help-outline', 'info', 'label', 'menu',
 ];
 
 function svgOf(el) {

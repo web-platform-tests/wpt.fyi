@@ -258,9 +258,41 @@ class InteropDashboard extends LitWPTFlags(LitElement) {
         }
 
         #featureSelect {
+          appearance: none;
           min-width: 0;
-          padding: 0.5rem;
+          padding: 0.5rem 2.25rem 0.5rem 0.75rem;
+          border: 1px solid var(--wpt-grey-600);
+          border-radius: 3px;
+          background: white;
+          color: black;
+          font-family: inherit;
           font-size: 16px;
+          line-height: 1.25;
+          text-overflow: ellipsis;
+        }
+
+        #featureSelect:hover {
+          border-color: black;
+        }
+
+        .feature-select {
+          display: flex;
+          align-items: center;
+          position: relative;
+          min-width: 0;
+        }
+
+        .feature-select > wpt-icon {
+          position: absolute;
+          right: 0.5rem;
+          width: 20px;
+          height: 20px;
+          color: var(--wpt-grey-600);
+          pointer-events: none;
+        }
+
+        #featureSelect:hover + wpt-icon {
+          color: black;
         }
 
         #featureReferenceList {
@@ -597,18 +629,21 @@ class InteropDashboard extends LitWPTFlags(LitElement) {
           <section class="focus-area-section">
             <div class="focus-area">
               ${this.renderFeatureNavLink('Previous', 'chevron-left', -1)}
-              <select id="featureSelect" @change=${this.onFeatureSelectChange}>
-                <option value="summary">${this.getSummaryOptionText()}</option>
-                ${this.getYearProp('tableSections').filter(this.filterGroupSections()).map(section => html`
-                  <optgroup label=${section.name}>
-                    ${section.rows.map(focusArea => html`
-                      <option value=${focusArea} .selected=${guard([focusArea], () => this.isSelected(focusArea))}>
-                        ${this.getRowInfo(focusArea, 'description')}
-                      </option>
-                    `)}
-                  </optgroup>
-                `)}
-              </select>
+              <div class="feature-select">
+                <select id="featureSelect" @change=${this.onFeatureSelectChange}>
+                  <option value="summary">${this.getSummaryOptionText()}</option>
+                  ${this.getYearProp('tableSections').filter(this.filterGroupSections()).map(section => html`
+                    <optgroup label=${section.name}>
+                      ${section.rows.map(focusArea => html`
+                        <option value=${focusArea} .selected=${guard([focusArea], () => this.isSelected(focusArea))}>
+                          ${this.getRowInfo(focusArea, 'description')}
+                        </option>
+                      `)}
+                    </optgroup>
+                  `)}
+                </select>
+                <wpt-icon icon="expand-more"></wpt-icon>
+              </div>
               ${this.renderFeatureNavLink('Next', 'chevron-right', 1)}
             </div>
 
