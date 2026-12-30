@@ -39,6 +39,10 @@ function shadow(el) {
   return el.shadowRoot;
 }
 
+function featureSelect(el) {
+  return shadow(el).querySelector('#featureSelect');
+}
+
 function scoreTables(el) {
   return [...shadow(el).querySelectorAll('table.score-table')];
 }
@@ -456,10 +460,6 @@ suite('<interop-dashboard>', () => {
   });
 
   suite('feature chart', () => {
-    function featureSelect(el) {
-      return shadow(el).querySelector('#featureSelect');
-    }
-
     // The visible links. A focus area without a URL shows plain text instead,
     // and <dom-if> hides the elements it no longer shows rather than removing
     // them.
@@ -873,10 +873,6 @@ suite('<interop-dashboard>', () => {
   });
 
   suite('feature select', () => {
-    function featureSelect(el) {
-      return shadow(el).querySelector('#featureSelect');
-    }
-
     function chartFeature(el) {
       return shadow(el).querySelector('interop-feature-chart').feature;
     }
@@ -931,6 +927,83 @@ suite('<interop-dashboard>', () => {
       assert.equal(select.selectedOptions[0].parentNode.label, 'Previous Focus Areas');
       assert.lengthOf([...select.options].filter(option => option.selected), 1);
     });
+  });
+
+  suite('previous and next links', () => {
+    function navLinks(el) {
+      return [...shadow(el).querySelectorAll('.focus-area-nav')];
+    }
+
+    test('go through the options in the order of the select and stop at both ends', async() => {
+      const el = await createDashboard();
+      const select = featureSelect(el);
+      const [previous, next] = navLinks(el);
+      assert.isFalse(previous.hasAttribute('href'));
+      const visited = [select.value];
+      while (next.hasAttribute('href') && visited.length <= select.options.length) {
+        next.click();
+        await el.updateComplete;
+        assert.equal(el.feature, select.value);
+        visited.push(select.value);
+      }
+      const values = [...select.options].map(option => option.value);
+      assert.deepEqual(visited, values);
+      previous.click();
+      assert.equal(el.feature, values.at(-2));
+    });
+
+    test('link to the neighboring views, keeping the other options', async() => {
+      const el = await createDashboard(YEAR, 'stable&embedded');
+      const { options } = featureSelect(el);
+      el.feature = options[2].value;
+      await el.updateComplete;
+      const [previous, next] = navLinks(el);
+      assert.equal(new URL(previous.href).search, `?feature=${options[1].value}&stable&embedded`);
+      assert.equal(new URL(next.href).search, `?feature=${options[3].value}&stable&embedded`);
+      assert.include(next.getAttribute('aria-label'), options[3].textContent.trim());
+    });
+
+    test('leaves clicks that open another tab or window to the browser', async() => {
+      const el = await createDashboard();
+      let handled;
+      // Stops the browser from opening the link during the test.
+      el.addEventListener('click', e => {
+        handled = e.defaultPrevented;
+        e.preventDefault();
+      });
+      for (const key of ['ctrlKey', 'metaKey', 'shiftKey', 'altKey']) {
+        navLinks(el)[1].dispatchEvent(new MouseEvent('click',
+          { bubbles: true, cancelable: true, composed: true, [key]: true }));
+        assert.isFalse(handled, key);
+        assert.equal(el.feature, 'summary', key);
+      }
+    });
+  });
+
+  test('going back and forward restores the focus area and the channel', async() => {
+    const el = await createDashboard();
+    const select = featureSelect(el);
+    const stable = shadow(el).querySelector('#toggleStable');
+    const view = () => [el.feature, select.value, el.stable, stable.getAttribute('aria-pressed')];
+    async function traverse(delta) {
+      const popstate = new Promise(resolve => window.addEventListener('popstate', resolve, { once: true }));
+      window.history.go(delta);
+      await popstate;
+      await el.updateComplete;
+    }
+    const feature = 'interop-2023-grid';
+    select.value = feature;
+    select.dispatchEvent(new Event('change'));
+    await el.updateComplete;
+    stable.click();
+    await el.updateComplete;
+
+    await traverse(-1);
+    assert.deepEqual(view(), [feature, feature, false, 'false']);
+    await traverse(-1);
+    assert.deepEqual(view(), ['summary', 'summary', false, 'false']);
+    await traverse(2);
+    assert.deepEqual(view(), [feature, feature, true, 'true']);
   });
 
   suite('URL', () => {

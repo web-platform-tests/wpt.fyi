@@ -10,6 +10,7 @@ import { InteropDataManager } from './interop-data-manager.js';
 import { LitWPTFlags } from './wpt-flags.js';
 import { calculateColor } from './utils.js';
 import './wpt-button.js';
+import './wpt-icon.js';
 import { LitElement, css, html, nothing } from 'lit';
 import { guard } from 'lit/directives/guard.js';
 import { ifDefined } from 'lit/directives/if-defined.js';
@@ -86,12 +87,15 @@ class InteropDashboard extends LitWPTFlags(LitElement) {
         }
 
         .channel-area {
-          display: flex;
+          display: grid;
+          grid-auto-flow: column;
+          grid-auto-columns: minmax(max-content, 1fr);
           max-width: fit-content;
           margin-inline: auto;
           margin-block-start: 25px;
           margin-bottom: 35px;
           border-radius: 3px;
+          overflow: hidden;
           box-shadow: var(--wpt-shadow-2dp);
         }
 
@@ -105,16 +109,19 @@ class InteropDashboard extends LitWPTFlags(LitElement) {
 
         .channel-area > wpt-button {
           margin: 0;
+          border-radius: 0;
+          font-weight: 500;
         }
 
-        .channel-area > wpt-button:first-of-type {
-          border-top-right-radius: 0;
-          border-bottom-right-radius: 0;
+        .channel-area > wpt-button::part(button) {
+          padding-inline: 1em;
         }
 
-        .channel-area > wpt-button:last-of-type {
-          border-top-left-radius: 0;
-          border-bottom-left-radius: 0;
+        /* Three buttons only fit on a phone with less padding. */
+        @media (max-width: 480px) {
+          .channel-area:has(> #toggleMobile:not([hidden])) > wpt-button::part(button) {
+            padding-inline: 0.57em;
+          }
         }
 
         .unselected {
@@ -158,9 +165,25 @@ class InteropDashboard extends LitWPTFlags(LitElement) {
         }
 
         .focus-area {
-          font-size: 24px;
-          text-align: center;
+          display: flex;
+          align-items: center;
+          justify-content: center;
+          gap: 4px;
           margin-block: 0 10px;
+        }
+
+        .focus-area-nav {
+          display: flex;
+          padding: 4px;
+          color: var(--wpt-grey-600);
+        }
+
+        .focus-area-nav:hover {
+          color: black;
+        }
+
+        .focus-area-nav:not([href]) {
+          color: var(--wpt-grey-400);
         }
 
         .prose {
@@ -241,8 +264,41 @@ class InteropDashboard extends LitWPTFlags(LitElement) {
         }
 
         #featureSelect {
-          padding: 0.5rem;
+          appearance: none;
+          min-width: 0;
+          padding: 0.5rem 2.25rem 0.5rem 0.75rem;
+          border: 1px solid var(--wpt-grey-600);
+          border-radius: 3px;
+          background: white;
+          color: black;
+          font-family: inherit;
           font-size: 16px;
+          line-height: 1.25;
+          text-overflow: ellipsis;
+        }
+
+        #featureSelect:hover {
+          border-color: black;
+        }
+
+        .feature-select {
+          display: flex;
+          align-items: center;
+          position: relative;
+          min-width: 0;
+        }
+
+        .feature-select > wpt-icon {
+          position: absolute;
+          right: 0.5rem;
+          width: 20px;
+          height: 20px;
+          color: var(--wpt-grey-600);
+          pointer-events: none;
+        }
+
+        #featureSelect:hover + wpt-icon {
+          color: black;
         }
 
         #featureReferenceList {
@@ -372,8 +428,8 @@ class InteropDashboard extends LitWPTFlags(LitElement) {
         <div class="grid-item grid-item-header">
           <h1>${this.dashboardTitle}</h1>
           <div class="channel-area">
-            <wpt-button id="toggleStable" class=${this.stableButtonClass(this.stable, this.isMobileScoresView)} @click=${this.clickStable}>Stable</wpt-button>
-            <wpt-button id="toggleExperimental" class=${this.experimentalButtonClass(this.stable, this.isMobileScoresView)} @click=${this.clickExperimental}>Experimental</wpt-button>
+            <wpt-button id="toggleStable" aria-pressed=${this.stable} class=${this.stableButtonClass(this.stable, this.isMobileScoresView)} @click=${this.clickStable}>Stable</wpt-button>
+            <wpt-button id="toggleExperimental" aria-pressed=${!this.stable} class=${this.experimentalButtonClass(this.stable, this.isMobileScoresView)} @click=${this.clickExperimental}>Experimental</wpt-button>
             <wpt-button id="toggleMobile" class=${this.mobileButtonClass(this.isMobileScoresView)} @click=${this.clickMobile} ?hidden=${!this.shouldShowMobileScoresView()}>Mobile</wpt-button>
           </div>
           <div class="text-center" id="mobileWarning" ?hidden=${!this.isMobileScoresView}>
@@ -578,18 +634,23 @@ class InteropDashboard extends LitWPTFlags(LitElement) {
         <div class="grid-item grid-item-graph">
           <section class="focus-area-section">
             <div class="focus-area">
-              <select id="featureSelect" @change=${this.onFeatureSelectChange}>
-                <option value="summary">${this.getSummaryOptionText()}</option>
-                ${this.getYearProp('tableSections').filter(this.filterGroupSections()).map(section => html`
-                  <optgroup label=${section.name}>
-                    ${section.rows.map(focusArea => html`
-                      <option value=${focusArea} .selected=${guard([focusArea], () => this.isSelected(focusArea))}>
-                        ${this.getRowInfo(focusArea, 'description')}
-                      </option>
-                    `)}
-                  </optgroup>
-                `)}
-              </select>
+              ${this.renderFeatureNavLink('Previous', 'chevron-left', -1)}
+              <div class="feature-select">
+                <select id="featureSelect" @change=${this.onFeatureSelectChange}>
+                  <option value="summary">${this.getSummaryOptionText()}</option>
+                  ${this.getYearProp('tableSections').filter(this.filterGroupSections()).map(section => html`
+                    <optgroup label=${section.name}>
+                      ${section.rows.map(focusArea => html`
+                        <option value=${focusArea} .selected=${guard([focusArea], () => this.isSelected(focusArea))}>
+                          ${this.getRowInfo(focusArea, 'description')}
+                        </option>
+                      `)}
+                    </optgroup>
+                  `)}
+                </select>
+                <wpt-icon icon="expand-more"></wpt-icon>
+              </div>
+              ${this.renderFeatureNavLink('Next', 'chevron-right', 1)}
             </div>
 
             <div id="featureReferenceList">
@@ -622,6 +683,32 @@ class InteropDashboard extends LitWPTFlags(LitElement) {
           `)}
         </div>
       </footer>
+    `;
+  }
+
+  // A link to the option of the feature select that is `offset` places from the
+  // current one, or a disabled link if there is none.
+  renderFeatureNavLink(label, icon, offset) {
+    const features = this.selectableFeatures;
+    // The select shows the summary for an unknown feature.
+    const index = Math.max(features.indexOf(this.feature), 0);
+    const feature = features[index + offset];
+    const name = feature && (feature === this.getYearProp('summaryFeatureName')
+      ? this.getSummaryOptionText()
+      : this.getRowInfo(feature, 'description'));
+    const url = feature && this.viewUrl(feature);
+    // The tabindex keeps the focus on the link when it becomes disabled.
+    return html`
+      <a class="focus-area-nav"
+         role="link"
+         tabindex="0"
+         href=${ifDefined(url)}
+         title=${ifDefined(name)}
+         aria-label=${name ? `${label}: ${name}` : label}
+         aria-disabled=${feature ? nothing : 'true'}
+         @click=${e => this.onFeatureNavClick(e, feature)}>
+        <wpt-icon icon=${icon}></wpt-icon>
+      </a>
     `;
   }
 
@@ -661,12 +748,18 @@ class InteropDashboard extends LitWPTFlags(LitElement) {
 
   connectedCallback() {
     super.connectedCallback();
+    window.addEventListener('popstate', this.onPopState);
     // Load the dashboard the first time it's connected, as Polymer's ready()
     // did.
     if (!this.#loadStarted) {
       this.#loadStarted = true;
       this.load();
     }
+  }
+
+  disconnectedCallback() {
+    super.disconnectedCallback();
+    window.removeEventListener('popstate', this.onPopState);
   }
 
   updated(changedProperties) {
@@ -680,7 +773,7 @@ class InteropDashboard extends LitWPTFlags(LitElement) {
     if (!this._urlParamsInitialized
         || changedProperties.has('embedded') || changedProperties.has('stable')
         || changedProperties.has('feature') || changedProperties.has('isMobileScoresView')) {
-      this.updateUrlParams(this.embedded, this.stable, this.feature, this.isMobileScoresView);
+      this.updateUrlParams();
     }
   }
 
@@ -736,8 +829,6 @@ class InteropDashboard extends LitWPTFlags(LitElement) {
     this.requestUpdate();
     await this.updateComplete;
 
-    this.renderRoot.querySelector('#toggleStable').setAttribute('aria-pressed', this.stable);
-    this.renderRoot.querySelector('#toggleExperimental').setAttribute('aria-pressed', !this.stable);
     // Keep the block-level design for interop 2021-2022
     if (this.year === '2021' || this.year === '2022' || this.isMobileScoresView) {
       const gridContainerDiv = this.renderRoot.querySelector('.grid-container');
@@ -751,8 +842,46 @@ class InteropDashboard extends LitWPTFlags(LitElement) {
     }
   }
 
+  // Show the view in the URL after going back or forward. Changing to or from
+  // the mobile view loads the page again, so that option stays the same.
+  onPopState = () => {
+    if (!this.#loaded) {
+      return;
+    }
+    const params = (new URL(document.location)).searchParams;
+    const summary = this.getYearProp('summaryFeatureName');
+    this.stable = params.get('stable') !== null;
+    this.embedded = params.get('embedded') !== null;
+    this.feature = params.get('feature') || summary;
+    this.renderRoot.querySelector('#featureSelect').value =
+      this.selectableFeatures.includes(this.feature) ? this.feature : summary;
+  };
+
   onFeatureSelectChange(e) {
     this.feature = e.target.value;
+  }
+
+  onFeatureNavClick(e, feature) {
+    if (!feature) {
+      return;
+    }
+    // Let the browser open the link in another tab or window.
+    if (e.ctrlKey || e.metaKey || e.shiftKey || e.altKey) {
+      return;
+    }
+    e.preventDefault();
+    this.renderRoot.querySelector('#featureSelect').value = feature;
+    this.feature = feature;
+  }
+
+  // The values of the feature select's options, in order.
+  get selectableFeatures() {
+    return [
+      this.getYearProp('summaryFeatureName'),
+      ...this.getYearProp('tableSections')
+        .filter(this.filterGroupSections())
+        .flatMap(section => section.rows),
+    ];
   }
 
   getSubtotalScoreStyle(section, isStable) {
@@ -960,30 +1089,13 @@ class InteropDashboard extends LitWPTFlags(LitElement) {
     return this.getBrowserScoreForFeature(browserIndex, summaryFeatureName, this.stable);
   }
 
-  updateUrlParams(embedded, isStable, feature, isMobileScoresView) {
+  updateUrlParams() {
     // Our observer may be called before the feature is set, so debounce that.
-    if (feature === undefined) {
+    if (this.feature === undefined) {
       return;
     }
 
-    const params = [];
-    if (feature && feature !== this.getYearProp('summaryFeatureName')) {
-      params.push(`feature=${feature}`);
-    }
-    if (isStable) {
-      params.push('stable');
-    }
-    if (embedded) {
-      params.push('embedded');
-    }
-    if (isMobileScoresView) {
-      params.push('mobile-view');
-    }
-
-    let url = location.pathname;
-    if (params.length) {
-      url += `?${params.join('&')}`;
-    }
+    const url = this.viewUrl(this.feature);
     // The first call comes from setting up the page: update its history entry
     // instead of adding another one for the same page.
     if (!this._urlParamsInitialized) {
@@ -992,6 +1104,25 @@ class InteropDashboard extends LitWPTFlags(LitElement) {
     } else if (url !== `${location.pathname}${location.search}`) {
       history.pushState('', '', url);
     }
+  }
+
+  // The URL of the current view, showing the given feature.
+  viewUrl(feature) {
+    const params = [];
+    if (feature && feature !== this.getYearProp('summaryFeatureName')) {
+      params.push(`feature=${feature}`);
+    }
+    if (this.stable) {
+      params.push('stable');
+    }
+    if (this.embedded) {
+      params.push('embedded');
+    }
+    if (this.isMobileScoresView) {
+      params.push('mobile-view');
+    }
+
+    return params.length ? `${location.pathname}?${params.join('&')}` : location.pathname;
   }
 
   experimentalButtonClass(stable, isMobileScoresView) {
@@ -1015,8 +1146,6 @@ class InteropDashboard extends LitWPTFlags(LitElement) {
     } else {
       this.stable = false;
       this.isMobileScoresView = false;
-      this.renderRoot.querySelector('#toggleStable').setAttribute('aria-pressed', false);
-      this.renderRoot.querySelector('#toggleExperimental').setAttribute('aria-pressed', true);
     }
   }
 
@@ -1029,8 +1158,6 @@ class InteropDashboard extends LitWPTFlags(LitElement) {
     } else {
       this.stable = true;
       this.isMobileScoresView = false;
-      this.renderRoot.querySelector('#toggleStable').setAttribute('aria-pressed', true);
-      this.renderRoot.querySelector('#toggleExperimental').setAttribute('aria-pressed', false);
     }
   }
 

@@ -21,6 +21,7 @@ const PAPER_COLORS = {
   'grey-100': '#f5f5f5',
   'grey-200': '#eeeeee',
   'grey-300': '#e0e0e0',
+  'grey-400': '#bdbdbd',
   'grey-600': '#757575',
   'light-blue-500': '#03a9f4',
   'light-green-300': '#aed581',
