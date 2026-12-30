@@ -87,12 +87,15 @@ class InteropDashboard extends LitWPTFlags(LitElement) {
         }
 
         .channel-area {
-          display: flex;
+          display: grid;
+          grid-auto-flow: column;
+          grid-auto-columns: minmax(max-content, 1fr);
           max-width: fit-content;
           margin-inline: auto;
           margin-block-start: 25px;
           margin-bottom: 35px;
           border-radius: 3px;
+          overflow: hidden;
           box-shadow: var(--wpt-shadow-2dp);
         }
 
@@ -106,16 +109,19 @@ class InteropDashboard extends LitWPTFlags(LitElement) {
 
         .channel-area > wpt-button {
           margin: 0;
+          border-radius: 0;
+          font-weight: 500;
         }
 
-        .channel-area > wpt-button:first-of-type {
-          border-top-right-radius: 0;
-          border-bottom-right-radius: 0;
+        .channel-area > wpt-button::part(button) {
+          padding-inline: 1em;
         }
 
-        .channel-area > wpt-button:last-of-type {
-          border-top-left-radius: 0;
-          border-bottom-left-radius: 0;
+        /* Three buttons only fit on a phone with less padding. */
+        @media (max-width: 480px) {
+          .channel-area:has(> #toggleMobile:not([hidden])) > wpt-button::part(button) {
+            padding-inline: 0.57em;
+          }
         }
 
         .unselected {
